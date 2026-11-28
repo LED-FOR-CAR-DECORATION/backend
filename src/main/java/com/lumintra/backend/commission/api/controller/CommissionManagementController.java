@@ -1,5 +1,9 @@
 package com.lumintra.backend.commission.api.controller;
 
+import com.lumintra.backend.commission.api.request.CommissionConversationFilterRequest;
+import com.lumintra.backend.commission.api.response.CommissionConversationResponse.StaffConversationItem;
+import com.lumintra.backend.commission.api.response.CommissionConversationResponse.StaffConversationList;
+import com.lumintra.backend.commission.application.ListCommissionConversationsUseCase;
 import com.lumintra.backend.commission.api.request.AssignCommissionRequest;
 import com.lumintra.backend.commission.api.request.DesignerCommissionQueueFilterRequest;
 import com.lumintra.backend.commission.api.request.ReviewCommissionSubmissionRequest;
@@ -82,6 +86,7 @@ public class CommissionManagementController {
     private final ApproveCommissionRequestUseCase approveCommissionRequestUseCase;
     private final AssignCommissionToDesignerUseCase assignCommissionToDesignerUseCase;
     private final GetDesignerCommissionQueueUseCase getDesignerCommissionQueueUseCase;
+    private final ListCommissionConversationsUseCase listCommissionConversationsUseCase;
     private final SubmitCommissionDraftUseCase submitCommissionDraftUseCase;
     private final ReviewCommissionSubmissionUseCase reviewCommissionSubmissionUseCase;
     private final RejectCommissionRequestUseCase rejectCommissionRequestUseCase;
@@ -204,6 +209,26 @@ public class CommissionManagementController {
     ) {
         StaffCommissionQueueResponse response = getStaffCommissionQueueUseCase.execute(filterRequest);
         return ResponseEntity.ok(ApiResponse.success(response.items(), response.meta()));
+    }
+
+    @Operation(
+            summary = "List commission chat conversations (PERF-03)",
+            description = "Paginated internal inbox: chat-readable commissions (paid/active or COMPLETED), most recently "
+                    + "updated first, each with its latest chat message. assigned=true limits to conversations assigned "
+                    + "to the caller.",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @GetMapping("/conversations")
+    @PreAuthorize("hasAnyRole('STAFF', 'MANAGER', 'ADMIN')")
+    public ResponseEntity<ApiResponse<List<StaffConversationItem>>> listConversations(
+            Authentication authentication,
+            @Valid @ModelAttribute CommissionConversationFilterRequest filterRequest
+    ) {
+        Long employeeId = filterRequest != null && filterRequest.assignedOnly()
+                ? requireEmployeeId(authentication, MANAGEMENT_ROLES)
+                : null;
+        StaffConversationList result = listCommissionConversationsUseCase.listForStaff(employeeId, filterRequest);
+        return ResponseEntity.ok(ApiResponse.success(result.items(), result.meta()));
     }
 
     @Operation(

@@ -1,5 +1,10 @@
 package com.lumintra.backend.commission.api.controller;
 
+import static org.mockito.ArgumentMatchers.isNull;
+import com.lumintra.backend.commission.api.response.CommissionConversationResponse.CustomerConversationList;
+import com.lumintra.backend.commission.api.response.CommissionConversationResponse.CustomerConversationItem;
+import com.lumintra.backend.commission.api.request.CommissionConversationFilterRequest;
+import com.lumintra.backend.commission.application.ListCommissionConversationsUseCase;
 import com.lumintra.backend.commission.api.request.CustomerCommissionFilterRequest;
 import com.lumintra.backend.commission.api.request.SubmitCommissionRequest;
 import com.lumintra.backend.commission.api.response.ApproveDeliverableCardResponse;
@@ -88,6 +93,9 @@ class CommissionControllerTest {
 
     @MockitoBean
     private ListCommissionMessagesUseCase listCommissionMessagesUseCase;
+
+    @MockitoBean
+    private ListCommissionConversationsUseCase listCommissionConversationsUseCase;
 
     @MockitoBean
     private SendCommissionMessageUseCase sendCommissionMessageUseCase;
@@ -755,5 +763,69 @@ class CommissionControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(approveDeliverableCardUseCase);
+    }
+
+    @Test
+    @DisplayName("PERF-03 Controller UTCID01 [N]: CUSTOMER lists chat conversations with the latest message of each")
+    void listMyConversations_customer_returnsItemsWithLastMessage() throws Exception {
+        CustomerCommissionSummaryItem commission = CustomerCommissionSummaryItem.builder()
+                .commissionId(501L)
+                .title("Cyberpunk Neko Pixel Art")
+                .status(CommissionStatus.IN_PROGRESS)
+                .build();
+        CommissionMessageResponse last = CommissionMessageResponse.builder()
+                .messageId(9001L)
+                .commissionId(501L)
+                .senderRole(CommissionMessageSenderRole.STAFF)
+                .messageType(CommissionMessageType.TEXT)
+                .content("Ban nhap da xong")
+                .build();
+        PaginationMeta meta = PaginationMeta.builder().page(0).size(50).totalElements(1).totalPages(1).build();
+        when(listCommissionConversationsUseCase.listForCustomer(eq(10L), any(CommissionConversationFilterRequest.class)))
+                .thenReturn(new CustomerConversationList(List.of(new CustomerConversationItem(commission, last)), meta));
+
+        mockMvc.perform(get("/api/commissions/conversations")
+                        .with(SecurityMockMvcRequestPostProcessors.user("10").roles("CUSTOMER"))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].commission.commissionId").value(501))
+                .andExpect(jsonPath("$.data[0].lastMessage.messageId").value(9001))
+                .andExpect(jsonPath("$.data[0].lastMessage.content").value("Ban nhap da xong"))
+                .andExpect(jsonPath("$.meta.size").value(50));
+    }
+
+    @Test
+    @DisplayName("PERF-03 Controller UTCID02 [A]: STAFF cannot use the customer conversation endpoint (403)")
+    void listMyConversations_staff_returns403() throws Exception {
+        mockMvc.perform(get("/api/commissions/conversations")
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("STAFF")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(listCommissionConversationsUseCase);
+    }
+
+    @Test
+    @DisplayName("PERF-04 Controller UTCID01 [N]: after/limit are forwarded to the incremental history use case")
+    void listMessages_afterAndLimit_forwarded() throws Exception {
+        when(listCommissionMessagesUseCase.execute(eq(501L), eq(10L), eq(CommissionMessageSenderRole.CUSTOMER),
+                eq(9000L), isNull(), eq(20)))
+                .thenReturn(List.of(CommissionMessageResponse.builder().messageId(9001L).commissionId(501L).build()));
+
+        mockMvc.perform(get("/api/commissions/{id}/messages", 501L)
+                        .param("after", "9000")
+                        .param("limit", "20")
+                        .with(SecurityMockMvcRequestPostProcessors.user("10").roles("CUSTOMER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].messageId").value(9001));
+    }
+
+    @Test
+    @DisplayName("PERF-04 Controller UTCID02 [B]: limit above 200 returns 400 VALIDATION_FAILED")
+    void listMessages_limitTooLarge_returns400() throws Exception {
+        mockMvc.perform(get("/api/commissions/{id}/messages", 501L)
+                        .param("after", "9000")
+                        .param("limit", "500")
+                        .with(SecurityMockMvcRequestPostProcessors.user("10").roles("CUSTOMER")))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(listCommissionMessagesUseCase);
     }
 }

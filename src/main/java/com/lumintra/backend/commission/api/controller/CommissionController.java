@@ -1,5 +1,12 @@
 package com.lumintra.backend.commission.api.controller;
 
+import com.lumintra.backend.commission.api.request.CommissionConversationFilterRequest;
+import com.lumintra.backend.commission.api.response.CommissionConversationResponse.CustomerConversationItem;
+import com.lumintra.backend.commission.api.response.CommissionConversationResponse.CustomerConversationList;
+import com.lumintra.backend.commission.application.ListCommissionConversationsUseCase;
+import org.springframework.web.bind.annotation.RequestParam;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import com.lumintra.backend.commission.api.request.CustomerCommissionFilterRequest;
 import com.lumintra.backend.commission.api.request.SubmitCommissionRequest;
 import com.lumintra.backend.commission.api.response.ApproveDeliverableCardResponse;
@@ -61,6 +68,7 @@ public class CommissionController {
     private final GetCustomerCommissionDetailUseCase getCustomerCommissionDetailUseCase;
     private final SubmitCommissionUseCase submitCommissionUseCase;
     private final ListCommissionMessagesUseCase listCommissionMessagesUseCase;
+    private final ListCommissionConversationsUseCase listCommissionConversationsUseCase;
     private final SendCommissionMessageUseCase sendCommissionMessageUseCase;
     private final ApproveDeliverableCardUseCase approveDeliverableCardUseCase;
     private final InternalEmployeeAccessService internalEmployeeAccessService;
@@ -165,6 +173,23 @@ public class CommissionController {
                     )
             )
     })
+    @Operation(
+            summary = "List my commission chat conversations (PERF-03)",
+            description = "Paginated inbox of the authenticated customer: commissions whose chat is readable (paid/active "
+                    + "or COMPLETED), most recently updated first, each with its latest chat message. Replaces loading "
+                    + "the full history of every conversation to show the inbox preview.",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @GetMapping("/conversations")
+    public ResponseEntity<ApiResponse<List<CustomerConversationItem>>> listMyConversations(
+            Authentication authentication,
+            @Valid @ModelAttribute CommissionConversationFilterRequest filter) {
+        Long customerId = extractCustomerId(authentication);
+        CustomerConversationList result = listCommissionConversationsUseCase.listForCustomer(customerId, filter);
+        return ResponseEntity.ok(ApiResponse.success(result.items(), result.meta()));
+    }
+
     @PreAuthorize("hasRole('CUSTOMER')")
     @GetMapping("/my")
     public ResponseEntity<ApiResponse<List<CustomerCommissionSummaryItem>>> listMyCommissions(
@@ -431,7 +456,14 @@ public class CommissionController {
     public ResponseEntity<ApiResponse<List<CommissionMessageResponse>>> listCommissionMessages(
             Authentication authentication,
             @Parameter(description = "Unique commission request identifier", example = "105")
-            @PathVariable("id") @Positive(message = "id must be greater than 0") Long id) {
+            @PathVariable("id") @Positive(message = "id must be greater than 0") Long id,
+            @Parameter(description = "PERF-04: only messages with messageId greater than this (catch-up after reconnect)")
+            @RequestParam(value = "after", required = false) @Positive(message = "after must be greater than 0") Long after,
+            @Parameter(description = "PERF-04: only messages with messageId lower than this (load older page); ignored when after is set")
+            @RequestParam(value = "before", required = false) @Positive(message = "before must be greater than 0") Long before,
+            @Parameter(description = "PERF-04: page size for after/before (1-200, default 50); ignored without after/before")
+            @RequestParam(value = "limit", required = false) @Min(value = 1, message = "limit must be at least 1")
+            @Max(value = 200, message = "limit must not exceed 200") Integer limit) {
 
         boolean isCustomer = hasAuthority(authentication, "ROLE_CUSTOMER");
         CommissionMessageSenderRole callerRole = isCustomer
@@ -441,7 +473,8 @@ public class CommissionController {
                 ? extractCustomerId(authentication)
                 : requireEmployeeId(authentication);
 
-        List<CommissionMessageResponse> messages = listCommissionMessagesUseCase.execute(id, callerId, callerRole);
+        List<CommissionMessageResponse> messages =
+                listCommissionMessagesUseCase.execute(id, callerId, callerRole, after, before, limit);
         return ResponseEntity.ok(ApiResponse.success(messages));
     }
 

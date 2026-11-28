@@ -42,6 +42,23 @@ public interface CommissionRequestRepository extends JpaRepository<CommissionReq
 
     Page<CommissionRequestEntity> findAllByStatus(CommissionStatus status, Pageable pageable);
 
+    /** PERF-03: chat conversations of a customer (statuses = chat-readable). */
+    Page<CommissionRequestEntity> findAllByCustomerIdAndStatusIn(
+            Long customerId,
+            Collection<CommissionStatus> statuses,
+            Pageable pageable
+    );
+
+    /** PERF-03: all chat conversations visible to internal staff. */
+    Page<CommissionRequestEntity> findAllByStatusIn(Collection<CommissionStatus> statuses, Pageable pageable);
+
+    /** PERF-03: chat conversations assigned to one staff member. */
+    Page<CommissionRequestEntity> findAllByAssignedStaffIdAndStatusIn(
+            Long assignedStaffId,
+            Collection<CommissionStatus> statuses,
+            Pageable pageable
+    );
+
     Page<CommissionRequestEntity> findAllByAssignedDesignerId(Long assignedDesignerId, Pageable pageable);
 
     Page<CommissionRequestEntity> findAllByAssignedDesignerIdAndStatus(

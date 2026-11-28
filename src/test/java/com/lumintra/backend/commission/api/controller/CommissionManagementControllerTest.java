@@ -1,5 +1,6 @@
 package com.lumintra.backend.commission.api.controller;
 
+import com.lumintra.backend.commission.application.ListCommissionConversationsUseCase;
 import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
 import org.junit.jupiter.api.BeforeEach;
 
@@ -91,6 +92,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @ActiveProfiles("test")
 class CommissionManagementControllerTest {
+    @MockitoBean
+    private ListCommissionConversationsUseCase listCommissionConversationsUseCase;
+
     @MockitoBean
     private com.lumintra.backend.iam.domain.service.EmployeeLookupService employeeLookupService;
 

@@ -21,6 +21,21 @@ public enum CommissionStatus {
         return this == PENDING_PAYMENT || this == AWAITING_EXTRA_PAYMENT;
     }
 
+    /** Statuses whose chat history may be read: active chat states plus COMPLETED (archived, read-only). */
+    public static java.util.Set<CommissionStatus> chatReadableStatuses() {
+        java.util.EnumSet<CommissionStatus> statuses = java.util.EnumSet.noneOf(CommissionStatus.class);
+        for (CommissionStatus status : values()) {
+            if (status.isChatReadable()) {
+                statuses.add(status);
+            }
+        }
+        return statuses;
+    }
+
+    public boolean isChatReadable() {
+        return isChatActive() || this == COMPLETED;
+    }
+
     public boolean isChatActive() {
         return switch (this) {
             case PAID,
