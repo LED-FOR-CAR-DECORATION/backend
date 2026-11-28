@@ -8,7 +8,10 @@ import com.lumintra.backend.commerce.api.response.DispatchOrderResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderDetailResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderListResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderStatusResponse;
+import com.lumintra.backend.commerce.application.CountStaffOrdersByStatusUseCase;
 import com.lumintra.backend.commerce.application.DispatchOrderUseCase;
+import com.lumintra.backend.commerce.application.GetOrderFulfillmentOptionsUseCase;
+import com.lumintra.backend.commerce.api.response.OrderFulfillmentOptionsResponse;
 import com.lumintra.backend.commerce.application.GetStaffOrderDetailUseCase;
 import com.lumintra.backend.commerce.application.ListStaffOrdersUseCase;
 import com.lumintra.backend.commerce.application.UpdateStaffOrderDeliveryAddressUseCase;
@@ -81,6 +84,12 @@ class StaffOrderControllerTest {
 
     @MockitoBean
     private DispatchOrderUseCase dispatchOrderUseCase;
+
+    @MockitoBean
+    private CountStaffOrdersByStatusUseCase countStaffOrdersByStatusUseCase;
+
+    @MockitoBean
+    private GetOrderFulfillmentOptionsUseCase getOrderFulfillmentOptionsUseCase;
 
     @MockitoBean
     private JwtTokenProvider jwtTokenProvider;
@@ -785,5 +794,72 @@ class StaffOrderControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("PERF-01 UTCID03 [N]: comma-separated status and expand=detail bind to the filter")
+    void listOrders_multipleStatusesAndExpand_bind() throws Exception {
+        when(listStaffOrdersUseCase.execute(eq("7"), any(StaffOrderFilterRequest.class))).thenReturn(sampleResponse());
+
+        mockMvc.perform(get(PATH)
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("STAFF"))
+                        .param("status", "PROCESSING,SHIPPING")
+                        .param("expand", "detail")
+                        .param("size", "50"))
+                .andExpect(status().isOk());
+
+        verify(listStaffOrdersUseCase).execute("7", new StaffOrderFilterRequest(
+                List.of(OrderStatus.PROCESSING, OrderStatus.SHIPPING), null, null, "detail", 0, 50));
+    }
+
+    @Test
+    @DisplayName("PERF-01 UTCID04 [B]: unsupported expand value returns 400")
+    void listOrders_unknownExpand_returns400() throws Exception {
+        mockMvc.perform(get(PATH)
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("STAFF"))
+                        .param("expand", "everything"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("PERF-02 UTCID02 [N]: status-counts returns a status to count map")
+    void countOrdersByStatus_returnsMap() throws Exception {
+        java.util.Map<OrderStatus, Long> counts = new java.util.LinkedHashMap<>();
+        counts.put(OrderStatus.PROCESSING, 3L);
+        counts.put(OrderStatus.SHIPPING, 0L);
+        when(countStaffOrdersByStatusUseCase.execute("7")).thenReturn(counts);
+
+        mockMvc.perform(get(PATH + "/status-counts")
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.PROCESSING").value(3))
+                .andExpect(jsonPath("$.data.SHIPPING").value(0));
+    }
+
+    @Test
+    @DisplayName("PERF-02 UTCID03 [A]: customers cannot read status counts")
+    void countOrdersByStatus_customerForbidden() throws Exception {
+        mockMvc.perform(get(PATH + "/status-counts")
+                        .with(SecurityMockMvcRequestPostProcessors.user("9").roles("CUSTOMER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("PERF-05 UTCID01 [N]: fulfillment-options returns the per-line options")
+    void getFulfillmentOptions_returnsOptions() throws Exception {
+        OrderFulfillmentOptionsResponse.Device candidate = new OrderFulfillmentOptionsResponse.Device(
+                900L, 3L, "Matrix", "SN-1", "AA", "IN_STOCK", null);
+        OrderFulfillmentOptionsResponse response = new OrderFulfillmentOptionsResponse(
+                102L, OrderStatus.PROCESSING, true, 1, 0,
+                List.of(new OrderFulfillmentOptionsResponse.ItemOptions(
+                        501L, 12L, "LED", "LED", 1, 0, List.of(3L), List.of(), List.of(candidate), 1)));
+        when(getOrderFulfillmentOptionsUseCase.execute("7", 102L)).thenReturn(response);
+
+        mockMvc.perform(get(PATH + "/102/fulfillment-options")
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.linkable").value(true))
+                .andExpect(jsonPath("$.data.items[0].inStockCandidates[0].serialNumber").value("SN-1"));
     }
 }

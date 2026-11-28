@@ -1,5 +1,6 @@
 package com.lumintra.backend.commerce.api.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.lumintra.backend.commerce.domain.model.DeliveryStatus;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
 import com.lumintra.backend.commerce.domain.model.OrderType;
@@ -21,7 +22,7 @@ public record StaffOrderListResponse(
         PaginationMeta meta
 ) {
     @Schema(description = "Summary card of a physical fulfillment order for staff queue management")
-    @Builder
+    @Builder(toBuilder = true)
     public record StaffOrderSummaryItem(
             @Schema(description = "Unique order identifier", example = "102", requiredMode = Schema.RequiredMode.REQUIRED)
             Long orderId,
@@ -69,6 +70,10 @@ public record StaffOrderListResponse(
             Instant createdAt,
 
             @Schema(description = "ISO-8601 UTC timestamp when the order was last updated", example = "2026-11-10T16:50:00Z", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-            Instant updatedAt
+            Instant updatedAt,
+
+            @Schema(description = "Full staff order detail (same payload as GET /api/management/staff/orders/{id}); only present when the list is requested with expand=detail", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            StaffOrderDetailResponse detail
     ) {}
 }

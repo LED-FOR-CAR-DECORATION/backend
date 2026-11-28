@@ -11,12 +11,27 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface OrderRepository extends JpaRepository<OrderEntity, Long>, JpaSpecificationExecutor<OrderEntity> {
 
     Optional<OrderEntity> findByOrderIdAndCustomerId(Long orderId, Long customerId);
+
+    /** PERF-02: staff fulfillment queue size per status (same delivery scope as the staff order list). */
+    @Query("""
+            SELECT new com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderStatusCountRow(
+                o.status,
+                COUNT(o)
+            )
+            FROM OrderEntity o
+            WHERE EXISTS (
+                SELECT d.deliveryId FROM OrderDeliveryEntity d WHERE d.order.orderId = o.orderId
+            )
+            GROUP BY o.status
+            """)
+    List<OrderStatusCountRow> countStaffFulfillmentOrdersByStatus();
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

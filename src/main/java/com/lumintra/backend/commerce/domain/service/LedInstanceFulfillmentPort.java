@@ -2,6 +2,8 @@ package com.lumintra.backend.commerce.domain.service;
 
 import com.lumintra.backend.commerce.domain.model.FulfillmentDeviceSnapshot;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -35,4 +37,21 @@ public interface LedInstanceFulfillmentPort {
      * @param instanceId hardware instance identifier
      */
     void releaseToStock(Long instanceId);
+
+    /**
+     * PERF-05: up to {@code limit} IN_STOCK units of a model (fulfillment screen candidates), lowest id first.
+     */
+    default List<FulfillmentDeviceSnapshot> findInStockDevices(Long modelId, int limit) {
+        return List.of();
+    }
+
+    /** PERF-05: number of IN_STOCK units of a model. */
+    default long countInStockDevices(Long modelId) {
+        return 0L;
+    }
+
+    /** PERF-05: snapshots of specific units (devices already linked to an order). */
+    default List<FulfillmentDeviceSnapshot> findDevicesByInstanceIds(Collection<Long> instanceIds) {
+        return List.of();
+    }
 }

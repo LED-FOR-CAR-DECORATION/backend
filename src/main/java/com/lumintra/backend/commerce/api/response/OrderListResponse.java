@@ -1,5 +1,6 @@
 package com.lumintra.backend.commerce.api.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
 import com.lumintra.backend.commerce.domain.model.OrderType;
 import com.lumintra.backend.shared.response.PaginationMeta;
@@ -19,7 +20,7 @@ public record OrderListResponse(
         PaginationMeta meta
 ) {
     @Schema(description = "Summary card of a customer purchase order")
-    @Builder
+    @Builder(toBuilder = true)
     public record OrderSummaryItem(
             @Schema(description = "Unique order identifier", example = "102", requiredMode = Schema.RequiredMode.REQUIRED)
             Long orderId,
@@ -46,6 +47,10 @@ public record OrderListResponse(
             Instant expiresAt,
 
             @Schema(description = "ISO-8601 UTC timestamp when the order was created", example = "2026-11-10T16:45:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
-            Instant createdAt
+            Instant createdAt,
+
+            @Schema(description = "Full order detail (same payload as GET /api/orders/{id}); only present when the list is requested with expand=detail", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            OrderDetailResponse detail
     ) {}
 }

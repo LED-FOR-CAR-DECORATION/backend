@@ -56,6 +56,7 @@ public class ListStaffOrdersUseCase {
     private final ProductLookupService productLookupService;
     private final CustomerLookupService customerLookupService;
     private final OrderMapper orderMapper;
+    private final OrderDetailBatchLoader orderDetailBatchLoader;
 
     @Transactional(readOnly = true)
     public StaffOrderListResponse execute(String authenticatedSubject, StaffOrderFilterRequest request) {
@@ -142,6 +143,9 @@ public class ListStaffOrdersUseCase {
                 paymentStatusesByOrderId,
                 customersById
         );
+        if (effectiveRequest.expandDetail()) {
+            response = withDetails(response, orderPage.getContent(), customersById);
+        }
 
         log.info("Staff fulfillment queue retrieved [employeeAccountId={}] [page={}] [size={}] [totalElements={}]",
                 employeeAccountId,
@@ -150,5 +154,37 @@ public class ListStaffOrdersUseCase {
                 response.meta().getTotalElements());
 
         return response;
+    }
+
+    /** PERF-01: embed the staff order detail of every order on the page (batched, no per-order queries). */
+    private StaffOrderListResponse withDetails(
+            StaffOrderListResponse response,
+            List<OrderEntity> orders,
+            Map<Long, CustomerProfileSnapshot> customersById) {
+        OrderDetailBatchLoader.OrderDetailBatch batch = orderDetailBatchLoader.load(
+                orders.stream().map(OrderEntity::getOrderId).toList());
+        Map<Long, OrderEntity> ordersById = orders.stream()
+                .collect(Collectors.toMap(OrderEntity::getOrderId, Function.identity()));
+
+        List<StaffOrderListResponse.StaffOrderSummaryItem> items = response.items().stream()
+                .map(item -> {
+                    OrderEntity order = ordersById.get(item.orderId());
+                    if (order == null) {
+                        return item;
+                    }
+                    Long orderId = order.getOrderId();
+                    return item.toBuilder()
+                            .detail(orderMapper.toStaffOrderDetailResponse(
+                                    order,
+                                    customersById.get(order.getCustomerId()),
+                                    batch.items(orderId),
+                                    batch.productsById(),
+                                    batch.previewGifUrlsByProductId(),
+                                    batch.delivery(orderId),
+                                    batch.payment(orderId)))
+                            .build();
+                })
+                .toList();
+        return new StaffOrderListResponse(items, response.meta());
     }
 }

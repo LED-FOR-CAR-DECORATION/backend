@@ -5,10 +5,14 @@ import com.lumintra.backend.commerce.api.request.StaffOrderFilterRequest;
 import com.lumintra.backend.commerce.api.request.UpdateStaffOrderDeliveryAddressRequest;
 import com.lumintra.backend.commerce.api.request.UpdateStaffOrderStatusRequest;
 import com.lumintra.backend.commerce.api.response.DispatchOrderResponse;
+import com.lumintra.backend.commerce.api.response.OrderFulfillmentOptionsResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderDetailResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderListResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderStatusResponse;
+import com.lumintra.backend.commerce.domain.model.OrderStatus;
+import com.lumintra.backend.commerce.application.CountStaffOrdersByStatusUseCase;
 import com.lumintra.backend.commerce.application.DispatchOrderUseCase;
+import com.lumintra.backend.commerce.application.GetOrderFulfillmentOptionsUseCase;
 import com.lumintra.backend.commerce.application.GetStaffOrderDetailUseCase;
 import com.lumintra.backend.commerce.application.ListStaffOrdersUseCase;
 import com.lumintra.backend.commerce.application.UpdateStaffOrderDeliveryAddressUseCase;
@@ -41,6 +45,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @Tag(
         name = "Staff Order Fulfillment",
@@ -56,6 +61,8 @@ public class StaffOrderController {
     private final UpdateStaffOrderStatusUseCase updateStaffOrderStatusUseCase;
     private final UpdateStaffOrderDeliveryAddressUseCase updateStaffOrderDeliveryAddressUseCase;
     private final DispatchOrderUseCase dispatchOrderUseCase;
+    private final CountStaffOrdersByStatusUseCase countStaffOrdersByStatusUseCase;
+    private final GetOrderFulfillmentOptionsUseCase getOrderFulfillmentOptionsUseCase;
 
     @Operation(
             summary = "List staff order fulfillment queue",
@@ -126,6 +133,25 @@ public class StaffOrderController {
         String subject = extractAuthenticatedSubject(authentication);
         StaffOrderListResponse result = listStaffOrdersUseCase.execute(subject, request);
         return ResponseEntity.ok(ApiResponse.success(result.items(), result.meta()));
+    }
+
+    @Operation(
+            summary = "Count staff orders by status",
+            description = "Returns the number of physical fulfillment orders (orders with an order_delivery record, same scope as the list) for every order status, including statuses with 0 orders."
+    )
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Counts retrieved successfully"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Forbidden: caller is not an active internal STAFF, MANAGER, or ADMIN account",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @PreAuthorize("hasAnyRole('STAFF', 'MANAGER', 'ADMIN')")
+    @GetMapping("/status-counts")
+    public ResponseEntity<ApiResponse<Map<OrderStatus, Long>>> countOrdersByStatus(Authentication authentication) {
+        String subject = extractAuthenticatedSubject(authentication);
+        return ResponseEntity.ok(ApiResponse.success(countStaffOrdersByStatusUseCase.execute(subject)));
     }
 
     @Operation(
@@ -219,6 +245,30 @@ public class StaffOrderController {
         String subject = extractAuthenticatedSubject(authentication);
         StaffOrderDetailResponse response = getStaffOrderDetailUseCase.execute(subject, id);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @Operation(
+            summary = "Get device-linking options of an order",
+            description = "For each order line carrying LED hardware: required and linked unit counts, allowed LED models, linked devices, and IN_STOCK candidates of those models (capped per model, with the uncapped in-stock total)."
+    )
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Fulfillment options retrieved successfully"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Forbidden: caller is not an active internal STAFF, MANAGER, or ADMIN account",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Not Found: order does not exist",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @PreAuthorize("hasAnyRole('STAFF', 'MANAGER', 'ADMIN')")
+    @GetMapping("/{id}/fulfillment-options")
+    public ResponseEntity<ApiResponse<OrderFulfillmentOptionsResponse>> getFulfillmentOptions(
+            Authentication authentication,
+            @Parameter(description = "Numeric purchase order identifier", example = "102")
+            @PathVariable @Positive(message = "id must be greater than 0") Long id) {
+        String subject = extractAuthenticatedSubject(authentication);
+        return ResponseEntity.ok(ApiResponse.success(getOrderFulfillmentOptionsUseCase.execute(subject, id)));
     }
 
     @Operation(

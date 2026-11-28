@@ -11,13 +11,19 @@ import com.lumintra.backend.shared.exception.commerce.OrderFulfillmentException;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -127,5 +133,51 @@ public class LedInstanceFulfillmentPortImpl implements LedInstanceFulfillmentPor
                 LedInstanceStatus.IN_STOCK,
                 Instant.now());
         log.info("Released LED instance back to IN_STOCK [instanceId={}] [updatedRows={}]", instanceId, rows);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FulfillmentDeviceSnapshot> findInStockDevices(Long modelId, int limit) {
+        if (modelId == null || limit <= 0) {
+            return List.of();
+        }
+        return toSnapshots(ledInstanceRepository.findByModelIdAndStatusOrderByInstanceIdAsc(
+                modelId, LedInstanceStatus.IN_STOCK, Limit.of(limit)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countInStockDevices(Long modelId) {
+        return modelId == null ? 0L : ledInstanceRepository.countByModelIdAndStatus(modelId, LedInstanceStatus.IN_STOCK);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FulfillmentDeviceSnapshot> findDevicesByInstanceIds(Collection<Long> instanceIds) {
+        if (instanceIds == null || instanceIds.isEmpty()) {
+            return List.of();
+        }
+        return toSnapshots(ledInstanceRepository.findAllById(instanceIds));
+    }
+
+    private List<FulfillmentDeviceSnapshot> toSnapshots(List<LedInstanceEntity> instances) {
+        Set<Long> modelIds = instances.stream()
+                .map(LedInstanceEntity::getModelId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> modelNames = modelIds.isEmpty()
+                ? Map.of()
+                : ledModelRepository.findAllById(modelIds).stream()
+                        .filter(model -> model.getModelName() != null)
+                        .collect(Collectors.toMap(LedModelEntity::getModelId, LedModelEntity::getModelName, (a, b) -> a));
+        return instances.stream()
+                .map(instance -> new FulfillmentDeviceSnapshot(
+                        instance.getInstanceId(),
+                        instance.getModelId(),
+                        modelNames.getOrDefault(instance.getModelId(), "LED Model #" + instance.getModelId()),
+                        instance.getSerialNumber(),
+                        instance.getMacAddress(),
+                        instance.getStatus() != null ? instance.getStatus().name() : null))
+                .toList();
     }
 }

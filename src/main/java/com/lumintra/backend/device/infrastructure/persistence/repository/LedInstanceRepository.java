@@ -2,6 +2,7 @@ package com.lumintra.backend.device.infrastructure.persistence.repository;
 
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedInstanceEntity;
 import com.lumintra.backend.device.domain.model.LedInstanceStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import jakarta.persistence.LockModeType;
@@ -33,6 +34,11 @@ public interface LedInstanceRepository extends JpaRepository<LedInstanceEntity, 
     boolean existsByModelId(Long modelId);
 
     Optional<LedInstanceEntity> findBySerialNumber(String serialNumber);
+
+    /** PERF-05: in-stock candidates of one model for the staff fulfillment screen. */
+    List<LedInstanceEntity> findByModelIdAndStatusOrderByInstanceIdAsc(
+            Long modelId, LedInstanceStatus status, Limit limit);
+
 
     Optional<LedInstanceEntity> findBySerialNumberAndMacAddress(String serialNumber, String macAddress);
 

@@ -79,9 +79,12 @@ public final class OrderSpecifications {
                     .where(deliveryPredicates.toArray(new Predicate[0]));
             predicates.add(cb.exists(deliverySubquery));
 
-            // AC01 & AC02: Default fulfillment queue is PROCESSING / PARTIALLY_FULFILLED when status omitted
+            // AC01 & AC02: Default fulfillment queue is PROCESSING / PARTIALLY_FULFILLED when status omitted.
+            // PERF-01: several statuses may be requested at once (one request instead of one per status).
             if (request != null && request.status() != null) {
-                predicates.add(cb.equal(root.get("status"), request.status()));
+                predicates.add(request.status().size() == 1
+                        ? cb.equal(root.get("status"), request.status().getFirst())
+                        : root.get("status").in(request.status()));
             } else {
                 predicates.add(root.get("status").in(DEFAULT_STAFF_QUEUE_STATUSES));
             }
