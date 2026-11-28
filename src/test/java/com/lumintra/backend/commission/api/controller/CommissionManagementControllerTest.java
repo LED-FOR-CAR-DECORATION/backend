@@ -1,5 +1,6 @@
 package com.lumintra.backend.commission.api.controller;
 
+import com.lumintra.backend.commission.application.ReviewCommissionSubmissionUseCase;
 import com.lumintra.backend.commission.application.ListCommissionConversationsUseCase;
 import com.lumintra.backend.commission.application.SubmitCommissionDraftUseCase;
 import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
@@ -98,6 +99,9 @@ class CommissionManagementControllerTest {
 
     @MockitoBean
     private SubmitCommissionDraftUseCase submitCommissionDraftUseCase;
+
+    @MockitoBean
+    private ReviewCommissionSubmissionUseCase reviewCommissionSubmissionUseCase;
 
     @MockitoBean
     private com.lumintra.backend.iam.domain.service.EmployeeLookupService employeeLookupService;
