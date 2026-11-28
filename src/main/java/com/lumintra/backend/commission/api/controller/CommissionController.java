@@ -74,6 +74,23 @@ public class CommissionController {
     private final InternalEmployeeAccessService internalEmployeeAccessService;
 
     @Operation(
+            summary = "List my commission chat conversations (PERF-03)",
+            description = "Paginated inbox of the authenticated customer: commissions whose chat is readable (paid/active "
+                    + "or COMPLETED), most recently updated first, each with its latest chat message. Replaces loading "
+                    + "the full history of every conversation to show the inbox preview.",
+            security = @SecurityRequirement(name = "bearerAuth")
+    )
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @GetMapping("/conversations")
+    public ResponseEntity<ApiResponse<List<CustomerConversationItem>>> listMyConversations(
+            Authentication authentication,
+            @Valid @ModelAttribute CommissionConversationFilterRequest filter) {
+        Long customerId = extractCustomerId(authentication);
+        CustomerConversationList result = listCommissionConversationsUseCase.listForCustomer(customerId, filter);
+        return ResponseEntity.ok(ApiResponse.success(result.items(), result.meta()));
+    }
+
+    @Operation(
             summary = "List personal commission requests",
             description = "Retrieves a paginated list of custom artwork commission requests owned by the authenticated CUSTOMER account, supporting optional status filtering and sorting by submission date (`createdAt` ASC or DESC).",
             security = @SecurityRequirement(name = "bearerAuth")
@@ -173,23 +190,6 @@ public class CommissionController {
                     )
             )
     })
-    @Operation(
-            summary = "List my commission chat conversations (PERF-03)",
-            description = "Paginated inbox of the authenticated customer: commissions whose chat is readable (paid/active "
-                    + "or COMPLETED), most recently updated first, each with its latest chat message. Replaces loading "
-                    + "the full history of every conversation to show the inbox preview.",
-            security = @SecurityRequirement(name = "bearerAuth")
-    )
-    @PreAuthorize("hasRole('CUSTOMER')")
-    @GetMapping("/conversations")
-    public ResponseEntity<ApiResponse<List<CustomerConversationItem>>> listMyConversations(
-            Authentication authentication,
-            @Valid @ModelAttribute CommissionConversationFilterRequest filter) {
-        Long customerId = extractCustomerId(authentication);
-        CustomerConversationList result = listCommissionConversationsUseCase.listForCustomer(customerId, filter);
-        return ResponseEntity.ok(ApiResponse.success(result.items(), result.meta()));
-    }
-
     @PreAuthorize("hasRole('CUSTOMER')")
     @GetMapping("/my")
     public ResponseEntity<ApiResponse<List<CustomerCommissionSummaryItem>>> listMyCommissions(
