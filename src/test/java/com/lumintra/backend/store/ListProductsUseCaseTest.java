@@ -10,7 +10,9 @@ import com.lumintra.backend.store.infrastructure.persistence.entity.ProductEntit
 import com.lumintra.backend.store.infrastructure.persistence.entity.TagEntity;
 import com.lumintra.backend.store.infrastructure.persistence.mapper.ProductMapper;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductRepository;
+import com.lumintra.backend.store.infrastructure.persistence.repository.SubscriptionDetailRepository;
 import jakarta.validation.ConstraintValidatorContext;
+import com.lumintra.backend.store.infrastructure.persistence.entity.SubscriptionDetailEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -37,6 +41,9 @@ class ListProductsUseCaseTest {
 
     @Mock
     private ProductRepository productRepository;
+
+    @Mock
+    private SubscriptionDetailRepository subscriptionDetailRepository;
 
     @Mock
     private ConstraintValidatorContext validatorContext;
@@ -52,7 +59,7 @@ class ListProductsUseCaseTest {
     @BeforeEach
     void setUp() {
         ProductMapper mapper = new ProductMapper();
-        useCase = new ListProductsUseCase(productRepository, mapper);
+        useCase = new ListProductsUseCase(productRepository, mapper, subscriptionDetailRepository);
     }
 
     private ProductEntity createProduct(Long id, String name, ProductType type, BigDecimal price, ProductStatus status, String tagName) {
@@ -157,5 +164,25 @@ class ListProductsUseCaseTest {
 
         assertEquals(0, pageableCaptor.getValue().getPageNumber());
         assertEquals(10, pageableCaptor.getValue().getPageSize());
+    }
+
+    @Test
+    @DisplayName("PERF-26 UTCID01 [N]: SUBSCRIPTION items carry their plan benefits from one batch query")
+    void shouldAttachSubscriptionDetailsInOneQuery() {
+        ProductEntity plan = createProduct(2L, "VIP Monthly Pass", ProductType.SUBSCRIPTION,
+                new BigDecimal("99000.00"), ProductStatus.PUBLISHED, "membership");
+        ProductEntity led = createProduct(3L, "LED 64x32", ProductType.LED,
+                new BigDecimal("900000.00"), ProductStatus.PUBLISHED, "hardware");
+        when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(plan, led)));
+        when(subscriptionDetailRepository.findByProductIdIn(List.of(2L))).thenReturn(List.of(
+                SubscriptionDetailEntity.of(9L, 2L, "VIP_MONTH", "VIP Monthly", false, 30, true, 2, 5, null, "perks")));
+
+        ProductListResponse result = useCase.execute(new ProductFilterRequest((ProductType) null, null));
+
+        assertNotNull(result.items().get(0).subscriptionDetails());
+        assertEquals("VIP_MONTH", result.items().get(0).subscriptionDetails().planCode());
+        assertNull(result.items().get(1).subscriptionDetails());
+        org.mockito.Mockito.verify(subscriptionDetailRepository).findByProductIdIn(List.of(2L));
     }
 }

@@ -19,6 +19,7 @@ import com.lumintra.backend.store.domain.model.ProductSnapshot;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
 import com.lumintra.backend.store.domain.service.ProductLookupService;
+import com.lumintra.backend.commerce.domain.model.BundleComposition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -251,5 +256,40 @@ class AddCartItemUseCaseTest {
         assertThat(response.items()).hasSize(1);
         assertThat(response.items().get(0).productId()).isEqualTo(70L);
         assertThat(response.items().get(0).isAvailable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("UTCID11 [A]: a bundle that includes a character is limited to one unit; LED-only bundles are not")
+    void execute_bundleWithCharacter_rejectsSecondUnit() {
+        Long customerId = 42L;
+        Instant now = Instant.parse("2026-11-10T03:00:00Z");
+        ProductSnapshot bundle = new ProductSnapshot(
+                70L, "Combo Khoi Dau", ProductType.BUNDLE, null,
+                new BigDecimal("209000.00"), ProductStatus.PUBLISHED
+        );
+        CartEntity cart = CartEntity.of(101L, customerId, now);
+        CartItemEntity inCart = CartItemEntity.of(505L, cart, 70L, 1, new BigDecimal("209000.00"), now);
+
+        when(productLookupService.findSnapshotById(70L)).thenReturn(Optional.of(bundle));
+        when(cartRepository.findByCustomerId(customerId)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByCart_CartIdAndProductId(101L, 70L)).thenReturn(Optional.of(inCart));
+        when(productAvailabilityPort.findBundleComposition(70L)).thenReturn(new BundleComposition(true, true));
+
+        assertThatThrownBy(() -> addCartItemUseCase.execute(customerId, new AddCartItemRequest(70L, 1)))
+                .isInstanceOf(DigitalItemQuantityLimitException.class);
+        verify(cartItemRepository, never()).save(any());
+
+        // LED-only bundle: stock is the only limit, so a third unit is accepted.
+        when(productAvailabilityPort.findBundleComposition(70L)).thenReturn(new BundleComposition(false, true));
+        when(cartRepository.save(cart)).thenReturn(cart);
+        when(cartItemRepository.findAllByCart_CartIdOrderByAddedAtDesc(101L)).thenReturn(List.of(inCart));
+        when(productLookupService.findSnapshotsByIds(Set.of(70L))).thenReturn(Map.of(70L, bundle));
+        when(productAvailabilityPort.evaluateBundleAvailability(eq(customerId), eq(70L), anyInt()))
+                .thenReturn(AvailabilityCheckResult.availableResult());
+
+        CartResponse response = addCartItemUseCase.execute(customerId, new AddCartItemRequest(70L, 2));
+        assertThat(inCart.getQuantity()).isEqualTo(3);
+        assertThat(response.items().get(0).maxQuantity()).isNull();
+        assertThat(response.items().get(0).requiresShipping()).isTrue();
     }
 }

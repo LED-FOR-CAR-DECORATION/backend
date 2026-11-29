@@ -1,5 +1,6 @@
 package com.lumintra.backend.store.api.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.lumintra.backend.shared.response.PaginationMeta;
 import com.lumintra.backend.store.domain.model.ProductType;
 import lombok.Builder;
@@ -23,7 +24,10 @@ public record ProductListResponse(
             String thumbnailUrl,
             List<String> galleryUrls,
             List<TagItem> tags,
-            Instant createdAt
+            Instant createdAt,
+            /** Plan benefits, only on SUBSCRIPTION items, so the plan list needs no detail call per plan. */
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            ProductDetailResponse.SubscriptionDetail subscriptionDetails
     ) {
         @Builder
         public record TagItem(

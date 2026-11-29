@@ -2,6 +2,7 @@ package com.lumintra.backend.commerce.infrastructure.persistence.mapper;
 
 import com.lumintra.backend.commerce.api.response.CartResponse;
 import com.lumintra.backend.commerce.domain.model.AvailabilityCheckResult;
+import com.lumintra.backend.commerce.domain.model.CartItemLimits;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.CartEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.CartItemEntity;
 import com.lumintra.backend.store.domain.model.ProductSnapshot;
@@ -34,6 +35,17 @@ public class CartMapper {
             Map<Long, ProductSnapshot> productsById,
             Map<Long, AvailabilityCheckResult> availabilityByItemId,
             Map<Long, BigDecimal> effectiveUnitPricesByProductId) {
+        return toCartResponse(cart, items, productsById, availabilityByItemId, effectiveUnitPricesByProductId,
+                Collections.emptyMap());
+    }
+
+    public CartResponse toCartResponse(
+            CartEntity cart,
+            List<CartItemEntity> items,
+            Map<Long, ProductSnapshot> productsById,
+            Map<Long, AvailabilityCheckResult> availabilityByItemId,
+            Map<Long, BigDecimal> effectiveUnitPricesByProductId,
+            Map<Long, CartItemLimits> limitsByProductId) {
         if (cart == null) {
             return null;
         }
@@ -47,7 +59,8 @@ public class CartMapper {
                                 availabilityByItemId.get(item.getCartItemId()),
                                 effectiveUnitPricesByProductId != null
                                         ? effectiveUnitPricesByProductId.get(item.getProductId())
-                                        : null
+                                        : null,
+                                limitsByProductId != null ? limitsByProductId.get(item.getProductId()) : null
                         ))
                         .toList();
 
@@ -66,6 +79,15 @@ public class CartMapper {
             ProductSnapshot product,
             AvailabilityCheckResult availability,
             BigDecimal effectiveUnitPrice) {
+        return toCartItemResponse(item, product, availability, effectiveUnitPrice, null);
+    }
+
+    public CartResponse.CartItemResponse toCartItemResponse(
+            CartItemEntity item,
+            ProductSnapshot product,
+            AvailabilityCheckResult availability,
+            BigDecimal effectiveUnitPrice,
+            CartItemLimits limits) {
         BigDecimal currentUnitPrice = effectiveUnitPrice != null
                 ? effectiveUnitPrice
                 : (product != null && product.basePrice() != null)
@@ -93,6 +115,8 @@ public class CartMapper {
                 .isAvailable(available)
                 .unavailableReason(unavailableReason)
                 .addedAt(item.getAddedAt())
+                .maxQuantity(limits != null ? limits.maxQuantity() : null)
+                .requiresShipping(limits != null && limits.requiresShipping())
                 .build();
     }
 }

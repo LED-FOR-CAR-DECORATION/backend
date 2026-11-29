@@ -4,6 +4,7 @@ import com.lumintra.backend.character.domain.service.CharacterLookupService;
 import com.lumintra.backend.commerce.application.CustomerSubscriptionEntitlementService;
 import com.lumintra.backend.commerce.domain.model.AvailabilityCheckResult;
 import com.lumintra.backend.commerce.domain.model.BundleCheckoutInspection;
+import com.lumintra.backend.commerce.domain.model.BundleComposition;
 import com.lumintra.backend.commerce.domain.service.ProductAvailabilityPort;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.CustomerSubscriptionRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OwnedCharacterRepository;
@@ -137,6 +138,15 @@ public class DefaultProductAvailabilityAdapter implements ProductAvailabilityPor
         }
 
         return BundleCheckoutInspection.valid(containsPhysicalLed, Map.copyOf(requiredStockByModelId));
+    }
+
+    @Override
+    public BundleComposition findBundleComposition(Long productId) {
+        return bundleLookupService.findByProductId(productId)
+                .map(bundle -> new BundleComposition(
+                        bundle.items().stream().anyMatch(item -> item.itemType() == BundleItemType.CHARACTER),
+                        bundle.items().stream().anyMatch(item -> item.itemType() == BundleItemType.LED)))
+                .orElse(BundleComposition.EMPTY);
     }
 
     @Override

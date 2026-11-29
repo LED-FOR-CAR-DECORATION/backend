@@ -1,5 +1,6 @@
 package com.lumintra.backend.commerce.api.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.lumintra.backend.store.domain.model.ProductType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -55,6 +56,13 @@ public record CartResponse(
             String unavailableReason,
 
             @Schema(description = "ISO-8601 UTC timestamp when the item was added to cart", example = "2026-11-10T02:15:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
-            Instant addedAt
+            Instant addedAt,
+
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(description = "Highest quantity allowed for this line: 1 for digital products and bundles that include a character; null when only stock limits it", example = "1", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            Integer maxQuantity,
+
+            @Schema(description = "Whether this line ships physical hardware (an LED product or a bundle containing LED)", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean requiresShipping
     ) {}
 }

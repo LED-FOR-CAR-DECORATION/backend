@@ -20,6 +20,7 @@ import com.lumintra.backend.store.domain.model.ProductSnapshot;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
 import com.lumintra.backend.store.domain.service.ProductLookupService;
+import com.lumintra.backend.commerce.domain.model.BundleComposition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -326,5 +327,40 @@ class UpdateCartItemQuantityUseCaseTest {
 
         verify(cartItemRepository, never()).save(any());
         verifyNoInteractions(cartRepository);
+    }
+
+    @Test
+    @DisplayName("UTCID09 [A]: a bundle with a character cannot go above 1 but an old line of 7 can be reset to 1")
+    void execute_bundleWithCharacter_onlyAllowsOneUnit() {
+        Long customerId = 42L;
+        Instant now = Instant.parse("2026-11-10T03:00:00Z");
+        CartEntity cart = CartEntity.of(101L, customerId, now);
+        CartItemEntity bundleItem = CartItemEntity.of(524L, cart, 70L, 7, new BigDecimal("209000.00"), now);
+        ProductSnapshot bundle = new ProductSnapshot(
+                70L, "Combo Khoi Dau", ProductType.BUNDLE, null,
+                new BigDecimal("209000.00"), ProductStatus.PUBLISHED
+        );
+
+        when(cartItemRepository.findByCartItemIdAndCart_CustomerId(524L, customerId)).thenReturn(Optional.of(bundleItem));
+        when(productLookupService.findSnapshotById(70L)).thenReturn(Optional.of(bundle));
+        when(productAvailabilityPort.findBundleComposition(70L)).thenReturn(new BundleComposition(true, true));
+
+        assertThatThrownBy(() -> updateCartItemQuantityUseCase.execute(customerId, 524L, new UpdateCartItemQuantityRequest(2)))
+                .isInstanceOf(DigitalItemQuantityLimitException.class);
+        assertThat(bundleItem.getQuantity()).isEqualTo(7);
+
+        when(productAvailabilityPort.evaluateBundleAvailability(customerId, 70L, 1))
+                .thenReturn(AvailabilityCheckResult.availableResult());
+        when(cartRepository.save(cart)).thenReturn(cart);
+        when(cartItemRepository.findAllByCart_CartIdOrderByAddedAtDesc(101L)).thenReturn(List.of(bundleItem));
+        when(productLookupService.findSnapshotsByIds(Set.of(70L))).thenReturn(Map.of(70L, bundle));
+
+        CartResponse response = updateCartItemQuantityUseCase.execute(customerId, 524L, new UpdateCartItemQuantityRequest(1));
+
+        assertThat(bundleItem.getQuantity()).isEqualTo(1);
+        CartResponse.CartItemResponse line = response.items().get(0);
+        assertThat(line.isAvailable()).isTrue();
+        assertThat(line.maxQuantity()).isEqualTo(1);
+        assertThat(line.requiresShipping()).isTrue();
     }
 }

@@ -26,10 +26,19 @@ import java.util.Set;
 public class ProductMapper {
 
     public ProductListResponse toProductListResponse(Page<ProductEntity> page) {
+        return toProductListResponse(page, Collections.emptyMap());
+    }
+
+    /** {@code subscriptionDetailsByProductId} supplies plan benefits for the SUBSCRIPTION items of the page. */
+    public ProductListResponse toProductListResponse(
+            Page<ProductEntity> page, Map<Long, SubscriptionDetailEntity> subscriptionDetailsByProductId) {
         if (page == null) {
             return new ProductListResponse(Collections.emptyList(), null);
         }
-        List<ProductListResponse.ProductItem> items = toProductItemList(page.getContent());
+        List<ProductListResponse.ProductItem> items = page.getContent().stream()
+                .map(entity -> withSubscriptionDetails(toProductItem(entity),
+                        subscriptionDetailsByProductId.get(entity.getProductId())))
+                .toList();
         PaginationMeta meta = PaginationMeta.from(page);
         return new ProductListResponse(items, meta);
     }
@@ -50,6 +59,16 @@ public class ProductMapper {
                 .tags(toTagItemList(entity.getTags()))
                 .createdAt(entity.getCreatedAt())
                 .build();
+    }
+
+    private ProductListResponse.ProductItem withSubscriptionDetails(
+            ProductListResponse.ProductItem item, SubscriptionDetailEntity subscriptionDetail) {
+        if (item == null || subscriptionDetail == null || item.productType() != ProductType.SUBSCRIPTION) {
+            return item;
+        }
+        return new ProductListResponse.ProductItem(item.productId(), item.productName(), item.description(),
+                item.productType(), item.basePrice(), item.thumbnailUrl(), item.galleryUrls(), item.tags(),
+                item.createdAt(), toSubscriptionDetail(subscriptionDetail));
     }
 
     public List<ProductListResponse.ProductItem> toProductItemList(List<ProductEntity> entities) {

@@ -5,6 +5,7 @@ import com.lumintra.backend.commerce.api.response.CheckoutResponse;
 import com.lumintra.backend.commerce.domain.event.OrderCreatedEvent;
 import com.lumintra.backend.commerce.domain.model.AvailabilityCheckResult;
 import com.lumintra.backend.commerce.domain.model.BundleCheckoutInspection;
+import com.lumintra.backend.commerce.domain.model.BundleComposition;
 import com.lumintra.backend.commerce.domain.model.OrderType;
 import com.lumintra.backend.commerce.domain.model.PaymentIntentResult;
 import com.lumintra.backend.commerce.domain.model.ResolvedShippingAddress;
@@ -190,6 +191,13 @@ public class CheckoutOrderUseCase {
                 hasPhysicalGoods = true;
                 requiredLedQuantitiesByProductId.merge(product.productId(), (long) cartItem.getQuantity(), Long::sum);
             } else if (type == ProductType.BUNDLE) {
+                if (cartItem.getQuantity() > 1) {
+                    BundleComposition composition = productAvailabilityPort.findBundleComposition(product.productId());
+                    if (composition != null && composition.containsCharacter()) {
+                        throw new DigitalItemQuantityLimitException(
+                                "This bundle includes a character, so it can only be bought once per order.");
+                    }
+                }
                 BundleCheckoutInspection bundleInspection = productAvailabilityPort.inspectBundleForCheckout(customerId,
                         product.productId(), cartItem.getQuantity());
                 if (!bundleInspection.available()) {

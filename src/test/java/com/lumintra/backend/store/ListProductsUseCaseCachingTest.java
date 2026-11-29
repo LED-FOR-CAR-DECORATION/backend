@@ -9,6 +9,7 @@ import com.lumintra.backend.store.infrastructure.caching.StoreCacheEvictor;
 import com.lumintra.backend.store.infrastructure.caching.StoreCacheNames;
 import com.lumintra.backend.store.infrastructure.persistence.mapper.ProductMapper;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductRepository;
+import com.lumintra.backend.store.infrastructure.persistence.repository.SubscriptionDetailRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -86,7 +87,7 @@ class ListProductsUseCaseCachingTest {
 
         Page emptyPage = new PageImpl<>(List.of());
         when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(emptyPage);
-        when(productMapper.toProductListResponse(any())).thenReturn(mockResponse);
+        when(productMapper.toProductListResponse(any(), any())).thenReturn(mockResponse);
     }
 
     @Test
@@ -171,6 +172,15 @@ class ListProductsUseCaseCachingTest {
         @Bean
         public ProductRepository productRepository() {
             return mock(ProductRepository.class);
+        }
+
+
+        @Bean
+
+        SubscriptionDetailRepository subscriptionDetailRepository() {
+
+            return mock(SubscriptionDetailRepository.class);
+
         }
 
         @Bean

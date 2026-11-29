@@ -83,4 +83,11 @@ class ProductFilterRequestTest {
         assertThat(search.q()).isEqualTo("samurai");
         assertThat(search.cacheable()).isFalse();
     }
+
+    @Test
+    @DisplayName("PERF-26 UTCID02 [N]: plan list keys are versioned because plan items now carry subscriptionDetails")
+    void subscriptionKeyIsVersioned() {
+        assertThat(new ProductFilterRequest(ProductType.SUBSCRIPTION, null).toCacheKey())
+                .isEqualTo("p=0:s=20:t=SUBSCRIPTION:tag=ALL:min=0:max=INF:v=2");
+    }
 }
