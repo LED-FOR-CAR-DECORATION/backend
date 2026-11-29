@@ -823,18 +823,20 @@ class StaffOrderControllerTest {
     }
 
     @Test
-    @DisplayName("PERF-02 UTCID02 [N]: status-counts returns a status to count map")
-    void countOrdersByStatus_returnsMap() throws Exception {
-        java.util.Map<OrderStatus, Long> counts = new java.util.LinkedHashMap<>();
-        counts.put(OrderStatus.PROCESSING, 3L);
-        counts.put(OrderStatus.SHIPPING, 0L);
-        when(countStaffOrdersByStatusUseCase.execute("7")).thenReturn(counts);
+    @DisplayName("PERF-02 UTCID02 [N]: status-counts returns the total and one entry per status")
+    void countOrdersByStatus_returnsCounts() throws Exception {
+        when(countStaffOrdersByStatusUseCase.execute("7")).thenReturn(new com.lumintra.backend.commerce.api.response.OrderStatusCountsResponse(
+                3L, List.of(
+                        new com.lumintra.backend.commerce.api.response.OrderStatusCountsResponse.StatusCount(OrderStatus.PROCESSING, 3L),
+                        new com.lumintra.backend.commerce.api.response.OrderStatusCountsResponse.StatusCount(OrderStatus.SHIPPING, 0L))));
 
         mockMvc.perform(get(PATH + "/status-counts")
                         .with(SecurityMockMvcRequestPostProcessors.user("7").roles("STAFF")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.PROCESSING").value(3))
-                .andExpect(jsonPath("$.data.SHIPPING").value(0));
+                .andExpect(jsonPath("$.data.total").value(3))
+                .andExpect(jsonPath("$.data.counts[0].status").value("PROCESSING"))
+                .andExpect(jsonPath("$.data.counts[0].count").value(3))
+                .andExpect(jsonPath("$.data.counts[1].count").value(0));
     }
 
     @Test

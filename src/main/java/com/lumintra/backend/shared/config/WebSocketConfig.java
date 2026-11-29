@@ -1,8 +1,6 @@
 package com.lumintra.backend.shared.config;
 
 import com.lumintra.backend.shared.security.StompAuthChannelInterceptor;
-import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
@@ -16,10 +14,16 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 
 @Configuration
 @EnableWebSocketMessageBroker
-@RequiredArgsConstructor
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final StompAuthChannelInterceptor stompAuthChannelInterceptor;
+
+    /**
+     * Reuse the scheduler Spring registers for the broker instead of declaring a new TaskScheduler bean: a second
+     * TaskScheduler bean would make @Scheduled jobs (SLA, metrics snapshot, payment expiry) lose their scheduler.
+     * {@code @Lazy} because that scheduler is created by this same broker configuration.
+     */
+    private final TaskScheduler messageBrokerTaskScheduler;
 
     /**
      * Heart-beat (ms) the simple broker sends and expects. Without it a half-open socket (Wi-Fi switch, proxy idle
@@ -30,15 +34,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Value("${app.cors.allowed-origin-patterns:*}")
     private String allowedOriginPatterns;
 
-    /**
-     * Reuse the scheduler Spring registers for the broker instead of declaring a new TaskScheduler bean: a second
-     * TaskScheduler bean would make @Scheduled jobs (SLA, metrics snapshot, payment expiry) lose their scheduler.
-     */
-    private TaskScheduler messageBrokerTaskScheduler;
-
-    @Autowired
-    public void setMessageBrokerTaskScheduler(@Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler taskScheduler) {
-        this.messageBrokerTaskScheduler = taskScheduler;
+    public WebSocketConfig(
+            StompAuthChannelInterceptor stompAuthChannelInterceptor,
+            @Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler messageBrokerTaskScheduler) {
+        this.stompAuthChannelInterceptor = stompAuthChannelInterceptor;
+        this.messageBrokerTaskScheduler = messageBrokerTaskScheduler;
     }
 
     @Override

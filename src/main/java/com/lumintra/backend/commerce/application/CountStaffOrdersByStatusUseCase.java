@@ -1,5 +1,6 @@
 package com.lumintra.backend.commerce.application;
 
+import com.lumintra.backend.commerce.api.response.OrderStatusCountsResponse;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderStatusCountRow;
@@ -8,7 +9,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashMap;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -27,18 +30,19 @@ public class CountStaffOrdersByStatusUseCase {
 
     /** @return every {@link OrderStatus} in declaration order, 0 when no order has it */
     @Transactional(readOnly = true)
-    public Map<OrderStatus, Long> execute(String authenticatedSubject) {
+    public OrderStatusCountsResponse execute(String authenticatedSubject) {
         internalEmployeeAccessService.requireActiveEmployeeAccountId(authenticatedSubject, ALLOWED_ROLES);
 
-        Map<OrderStatus, Long> counts = new LinkedHashMap<>();
-        for (OrderStatus status : OrderStatus.values()) {
-            counts.put(status, 0L);
-        }
+        Map<OrderStatus, Long> totals = new EnumMap<>(OrderStatus.class);
         for (OrderStatusCountRow row : orderRepository.countStaffFulfillmentOrdersByStatus()) {
             if (row.status() != null && row.total() != null) {
-                counts.put(row.status(), row.total());
+                totals.put(row.status(), row.total());
             }
         }
-        return counts;
+        List<OrderStatusCountsResponse.StatusCount> counts = Arrays.stream(OrderStatus.values())
+                .map(status -> new OrderStatusCountsResponse.StatusCount(status, totals.getOrDefault(status, 0L)))
+                .toList();
+        long total = counts.stream().mapToLong(OrderStatusCountsResponse.StatusCount::count).sum();
+        return new OrderStatusCountsResponse(total, counts);
     }
 }

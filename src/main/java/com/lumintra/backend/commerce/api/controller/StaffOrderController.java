@@ -6,10 +6,10 @@ import com.lumintra.backend.commerce.api.request.UpdateStaffOrderDeliveryAddress
 import com.lumintra.backend.commerce.api.request.UpdateStaffOrderStatusRequest;
 import com.lumintra.backend.commerce.api.response.DispatchOrderResponse;
 import com.lumintra.backend.commerce.api.response.OrderFulfillmentOptionsResponse;
+import com.lumintra.backend.commerce.api.response.OrderStatusCountsResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderDetailResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderListResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderStatusResponse;
-import com.lumintra.backend.commerce.domain.model.OrderStatus;
 import com.lumintra.backend.commerce.application.CountStaffOrdersByStatusUseCase;
 import com.lumintra.backend.commerce.application.DispatchOrderUseCase;
 import com.lumintra.backend.commerce.application.GetOrderFulfillmentOptionsUseCase;
@@ -45,7 +45,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 
 @Tag(
         name = "Staff Order Fulfillment",
@@ -149,7 +148,7 @@ public class StaffOrderController {
     })
     @PreAuthorize("hasAnyRole('STAFF', 'MANAGER', 'ADMIN')")
     @GetMapping("/status-counts")
-    public ResponseEntity<ApiResponse<Map<OrderStatus, Long>>> countOrdersByStatus(Authentication authentication) {
+    public ResponseEntity<ApiResponse<OrderStatusCountsResponse>> countOrdersByStatus(Authentication authentication) {
         String subject = extractAuthenticatedSubject(authentication);
         return ResponseEntity.ok(ApiResponse.success(countStaffOrdersByStatusUseCase.execute(subject)));
     }

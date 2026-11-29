@@ -5,6 +5,7 @@ import com.lumintra.backend.shared.response.ApiResponse;
 import com.lumintra.backend.store.api.request.CreateStoreProductRequest;
 import com.lumintra.backend.store.api.response.CreatedStoreProductResponse;
 import com.lumintra.backend.store.api.response.ManagedStoreProductResponse;
+import com.lumintra.backend.store.api.response.ProductStatusCountsResponse;
 import com.lumintra.backend.store.application.CountManagedStoreProductsByStatusUseCase;
 import com.lumintra.backend.store.application.CreateStoreProductUseCase;
 import com.lumintra.backend.store.application.GetManagedStoreProductDetailUseCase;
@@ -37,7 +38,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @Validated
@@ -54,8 +54,8 @@ public class ManagedStoreProductController {
     @SecurityRequirement(name = "bearerAuth")
     @Operation(
             summary = "Count managed store products per status",
-            description = "PERF-15: every ProductStatus with its count (0 when empty), optionally limited to one productType. Lets the listing tabs show counts without loading every page.")
-    public ResponseEntity<ApiResponse<Map<ProductStatus, Long>>> statusCounts(
+            description = "PERF-15: {total, counts:[{status, count}]} for every ProductStatus (0 when empty), optionally limited to one productType. Lets the listing tabs show counts without loading every page.")
+    public ResponseEntity<ApiResponse<ProductStatusCountsResponse>> statusCounts(
             @RequestParam(required = false) ProductType productType) {
         return ResponseEntity.ok(ApiResponse.success(statusCountsUseCase.execute(productType)));
     }

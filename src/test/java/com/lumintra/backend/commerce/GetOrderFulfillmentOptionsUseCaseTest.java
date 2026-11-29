@@ -1,6 +1,7 @@
 package com.lumintra.backend.commerce;
 
 import com.lumintra.backend.commerce.api.response.OrderFulfillmentOptionsResponse;
+import com.lumintra.backend.commerce.api.response.OrderStatusCountsResponse;
 import com.lumintra.backend.commerce.application.CountStaffOrdersByStatusUseCase;
 import com.lumintra.backend.commerce.application.GetOrderFulfillmentOptionsUseCase;
 import com.lumintra.backend.commerce.domain.model.FulfillmentDeviceSnapshot;
@@ -140,11 +141,16 @@ class GetOrderFulfillmentOptionsUseCaseTest {
         when(orderRepository.countStaffFulfillmentOrdersByStatus())
                 .thenReturn(List.of(new OrderStatusCountRow(OrderStatus.SHIPPING, 4L)));
 
-        Map<OrderStatus, Long> counts = new CountStaffOrdersByStatusUseCase(internalEmployeeAccessService, orderRepository)
+        OrderStatusCountsResponse counts = new CountStaffOrdersByStatusUseCase(internalEmployeeAccessService, orderRepository)
                 .execute("7");
 
-        assertThat(counts).hasSize(OrderStatus.values().length);
-        assertThat(counts.get(OrderStatus.SHIPPING)).isEqualTo(4L);
-        assertThat(counts.get(OrderStatus.PROCESSING)).isZero();
+        assertThat(counts.counts()).hasSize(OrderStatus.values().length);
+        assertThat(counts.total()).isEqualTo(4L);
+        assertThat(counts.counts()).extracting(OrderStatusCountsResponse.StatusCount::status)
+                .containsExactly(OrderStatus.values());
+        assertThat(counts.counts()).filteredOn(c -> c.status() == OrderStatus.SHIPPING)
+                .extracting(OrderStatusCountsResponse.StatusCount::count).containsExactly(4L);
+        assertThat(counts.counts()).filteredOn(c -> c.status() == OrderStatus.PROCESSING)
+                .extracting(OrderStatusCountsResponse.StatusCount::count).containsExactly(0L);
     }
 }

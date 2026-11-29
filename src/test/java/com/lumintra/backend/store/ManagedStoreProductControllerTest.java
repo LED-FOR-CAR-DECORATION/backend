@@ -96,10 +96,10 @@ class ManagedStoreProductControllerTest {
                 .tags(List.of())
                 .build();
         when(detailUseCase.execute(7L)).thenReturn(item);
-        java.util.Map<ProductStatus, Long> counts = new java.util.LinkedHashMap<>();
-        counts.put(ProductStatus.PUBLISHED, 4L);
-        counts.put(ProductStatus.UNPUBLISHED, 1L);
-        when(statusCountsUseCase.execute(ProductType.CHARACTER)).thenReturn(counts);
+        when(statusCountsUseCase.execute(ProductType.CHARACTER)).thenReturn(
+                new com.lumintra.backend.store.api.response.ProductStatusCountsResponse(5L, List.of(
+                        new com.lumintra.backend.store.api.response.ProductStatusCountsResponse.StatusCount(ProductStatus.UNPUBLISHED, 1L),
+                        new com.lumintra.backend.store.api.response.ProductStatusCountsResponse.StatusCount(ProductStatus.PUBLISHED, 4L))));
 
         mvc.perform(get(PATH + "/7").with(user("1").roles("MANAGER")))
                 .andExpect(status().isOk())
@@ -107,8 +107,9 @@ class ManagedStoreProductControllerTest {
                 .andExpect(jsonPath("$.data.status").value("UNPUBLISHED"));
         mvc.perform(get(PATH + "/status-counts").param("productType", "CHARACTER").with(user("1").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.PUBLISHED").value(4))
-                .andExpect(jsonPath("$.data.UNPUBLISHED").value(1));
+                .andExpect(jsonPath("$.data.total").value(5))
+                .andExpect(jsonPath("$.data.counts[1].status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.data.counts[1].count").value(4));
 
         mvc.perform(get(PATH + "/7").with(user("1").roles("CUSTOMER"))).andExpect(status().isForbidden());
         mvc.perform(get(PATH + "/status-counts").with(user("1").roles("DESIGNER"))).andExpect(status().isForbidden());
