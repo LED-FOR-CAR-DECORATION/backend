@@ -5,9 +5,10 @@ import com.lumintra.backend.monitoring.domain.service.SystemComponentsProbe;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.search.Search;
-import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.health.actuate.endpoint.HealthDescriptor;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.stereotype.Component;
@@ -19,7 +20,6 @@ import java.util.Collection;
  * and Micrometer gauges (HikariCP pool, JVM memory, threads, process CPU).
  */
 @Component
-@RequiredArgsConstructor
 public class ActuatorSystemComponentsProbe implements SystemComponentsProbe {
 
     private static final Logger log = LoggerFactory.getLogger(ActuatorSystemComponentsProbe.class);
@@ -27,6 +27,19 @@ public class ActuatorSystemComponentsProbe implements SystemComponentsProbe {
 
     private final HealthEndpoint healthEndpoint;
     private final MeterRegistry meterRegistry;
+    private final boolean redisEnabled;
+
+    public ActuatorSystemComponentsProbe(HealthEndpoint healthEndpoint, MeterRegistry meterRegistry) {
+        this(healthEndpoint, meterRegistry, true);
+    }
+
+    @Autowired
+    public ActuatorSystemComponentsProbe(HealthEndpoint healthEndpoint, MeterRegistry meterRegistry,
+                                         @Value("${app.redis.enabled:true}") boolean redisEnabled) {
+        this.healthEndpoint = healthEndpoint;
+        this.meterRegistry = meterRegistry;
+        this.redisEnabled = redisEnabled;
+    }
 
     @Override
     public SystemComponentsStatus probe() {
@@ -37,7 +50,8 @@ public class ActuatorSystemComponentsProbe implements SystemComponentsProbe {
                         toInteger(sumGauges(meterRegistry.find("hikaricp.connections.idle"))),
                         toInteger(sumGauges(meterRegistry.find("hikaricp.connections.pending")))
                 ),
-                new SystemComponentsStatus.Redis(healthStatus("redis")),
+                // Switched off on purpose (app.redis.enabled=false): there is no health indicator to ask.
+                new SystemComponentsStatus.Redis(redisEnabled ? healthStatus("redis") : SystemComponentsStatus.STATUS_DISABLED),
                 new SystemComponentsStatus.Jvm(
                         toMb(sumGauges(meterRegistry.find("jvm.memory.used").tag("area", "heap"))),
                         toMb(sumGauges(meterRegistry.find("jvm.memory.max").tag("area", "heap"))),

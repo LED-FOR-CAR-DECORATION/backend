@@ -72,7 +72,7 @@ public record LiveSystemMetricsResponse(
     }
 
     public record RedisStatus(
-            @Schema(allowableValues = {"UP", "DOWN", "OUT_OF_SERVICE", "UNKNOWN"}, example = "UP") String status
+            @Schema(allowableValues = {"UP", "DOWN", "OUT_OF_SERVICE", "UNKNOWN", "DISABLED"}, example = "UP") String status
     ) {
     }
 
