@@ -23,8 +23,9 @@ public record MetricsHistoryRequest(
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
         OffsetDateTime to,
 
-        @Schema(description = "Period size of each point. 1d periods follow calendar days in Asia/Ho_Chi_Minh.",
-                allowableValues = {"1m", "5m", "15m", "1h", "1d"}, defaultValue = "1h")
+        @Schema(description = "Period size of each point. 1d periods follow calendar days in Asia/Ho_Chi_Minh. "
+                + "When omitted it is chosen from the range length: up to 6 h -> 1m, 1 day -> 5m, 3 days -> 15m, 14 days -> 1h, longer -> 1d.",
+                allowableValues = {"1m", "5m", "15m", "1h", "1d"})
         @Pattern(regexp = "^(1m|5m|15m|1h|1d)$", message = "interval must be one of 1m, 5m, 15m, 1h, 1d")
         String interval,
 
@@ -36,11 +37,10 @@ public record MetricsHistoryRequest(
         @Size(max = 255, message = "uri must be at most 255 characters")
         String uri
 ) {
-    public static final String DEFAULT_INTERVAL = "1h";
-
+    /** A missing interval stays {@code null}; the use case then picks one from the range length (MON-03 AC07). */
     public MetricsHistoryRequest {
-        if (interval == null || interval.isBlank()) {
-            interval = DEFAULT_INTERVAL;
+        if (interval != null && interval.isBlank()) {
+            interval = null;
         }
         if (method != null && method.isBlank()) {
             method = null;

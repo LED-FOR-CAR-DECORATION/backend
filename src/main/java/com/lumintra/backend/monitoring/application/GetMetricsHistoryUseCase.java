@@ -2,7 +2,6 @@ package com.lumintra.backend.monitoring.application;
 
 import com.lumintra.backend.monitoring.api.request.MetricsHistoryRequest;
 import com.lumintra.backend.monitoring.api.response.MetricsHistoryResponse;
-import com.lumintra.backend.monitoring.domain.model.ApiEndpointMetrics;
 import com.lumintra.backend.monitoring.domain.model.MetricsInterval;
 import com.lumintra.backend.monitoring.domain.model.MinuteMetrics;
 import com.lumintra.backend.monitoring.domain.service.ApiMetricsAccumulator;
@@ -15,7 +14,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,8 +24,9 @@ import static com.lumintra.backend.monitoring.application.MetricsFormat.roundOrZ
 import static com.lumintra.backend.monitoring.application.MetricsFormat.toDisplayTime;
 
 /**
- * MON-03: API performance trends over up to 30 days, built from the stored per-minute buckets of
- * all instances. The database adds rows up per minute; this class groups the minutes into periods.
+ * MON-03: API performance trends over any range within the last 30 days, built from the stored
+ * per-minute buckets of all instances. The database adds rows up per minute; this class groups the
+ * minutes into periods. The per-endpoint table is served separately.
  */
 @Service
 @RequiredArgsConstructor
@@ -35,7 +34,6 @@ public class GetMetricsHistoryUseCase {
 
     static final Duration RETENTION = Duration.ofDays(30);
     static final int MAX_POINTS = 1_500;
-    static final int TOP_ENDPOINTS = 10;
 
     private final ApiMetricBucketQueryRepository queryRepository;
 
@@ -45,8 +43,6 @@ public class GetMetricsHistoryUseCase {
 
     public MetricsHistoryResponse executeAt(MetricsHistoryRequest request, Instant now) {
         Instant evaluatedAt = now != null ? now : Instant.now();
-        MetricsInterval interval = MetricsInterval.fromCode(request.interval())
-                .orElseThrow(() -> new InvalidMetricsRangeException("interval must be one of 1m, 5m, 15m, 1h, 1d"));
 
         Instant from = request.from().toInstant();
         Instant to = request.to().toInstant();
@@ -61,6 +57,10 @@ public class GetMetricsHistoryUseCase {
         if (!from.isBefore(rangeEnd)) {
             throw new InvalidMetricsRangeException("from must be before the current minute");
         }
+        MetricsInterval interval = request.interval() == null
+                ? autoInterval(Duration.between(from, rangeEnd))
+                : MetricsInterval.fromCode(request.interval())
+                        .orElseThrow(() -> new InvalidMetricsRangeException("interval must be one of 1m, 5m, 15m, 1h, 1d"));
         Instant rangeStart = interval.floor(from, DISPLAY_ZONE);
         List<Instant> periodStarts = periodStarts(interval, rangeStart, rangeEnd);
 
@@ -81,18 +81,33 @@ public class GetMetricsHistoryUseCase {
             points.add(toPoint(start, perPeriod.get(start), minutesBetween(start, end)));
         }
 
-        List<MetricsHistoryResponse.EndpointItem> topEndpoints = request.uri() != null
-                ? List.of()
-                : topEndpoints(queryRepository.findEndpointTotals(rangeStart, rangeEnd, request.method()));
-
         return new MetricsHistoryResponse(
                 toDisplayTime(rangeStart),
                 toDisplayTime(rangeEnd),
                 interval.code(),
                 new MetricsHistoryResponse.Filter(request.method(), request.uri()),
                 toStats(overall, minutesBetween(rangeStart, rangeEnd)),
-                points,
-                topEndpoints);
+                points);
+    }
+
+    /**
+     * Interval used when the request leaves it out (MON-03 AC07): keeps charts readable
+     * (at most about 360 points) and always under {@link #MAX_POINTS}.
+     */
+    static MetricsInterval autoInterval(Duration range) {
+        if (range.compareTo(Duration.ofHours(6)) <= 0) {
+            return MetricsInterval.ONE_MINUTE;
+        }
+        if (range.compareTo(Duration.ofDays(1)) <= 0) {
+            return MetricsInterval.FIVE_MINUTES;
+        }
+        if (range.compareTo(Duration.ofDays(3)) <= 0) {
+            return MetricsInterval.FIFTEEN_MINUTES;
+        }
+        if (range.compareTo(Duration.ofDays(14)) <= 0) {
+            return MetricsInterval.ONE_HOUR;
+        }
+        return MetricsInterval.ONE_DAY;
     }
 
     private static List<Instant> periodStarts(MetricsInterval interval, Instant rangeStart, Instant rangeEnd) {
@@ -105,32 +120,6 @@ public class GetMetricsHistoryUseCase {
             starts.add(start);
         }
         return starts;
-    }
-
-    private static List<MetricsHistoryResponse.EndpointItem> topEndpoints(List<ApiEndpointMetrics> endpointTotals) {
-        record Ranked(ApiEndpointMetrics totals, ApiMetricsAccumulator acc) {
-        }
-        return endpointTotals.stream()
-                .map(totals -> new Ranked(totals, new ApiMetricsAccumulator().add(totals)))
-                .sorted(Comparator
-                        .comparing((Ranked ranked) -> ranked.acc().percentileLatencyMs(0.95),
-                                Comparator.nullsLast(Comparator.reverseOrder()))
-                        .thenComparing(ranked -> ranked.acc().requestCount(), Comparator.reverseOrder())
-                        .thenComparing(ranked -> ranked.totals().uriTemplate())
-                        .thenComparing(ranked -> ranked.totals().httpMethod()))
-                .limit(TOP_ENDPOINTS)
-                .map(ranked -> new MetricsHistoryResponse.EndpointItem(
-                        ranked.totals().httpMethod(),
-                        ranked.totals().uriTemplate(),
-                        ranked.acc().requestCount(),
-                        round(ranked.acc().avgLatencyMs(), 1),
-                        round(ranked.acc().percentileLatencyMs(0.95), 1),
-                        round(ranked.acc().percentileLatencyMs(0.99), 1),
-                        round(ranked.acc().maxLatencyMs(), 1),
-                        ranked.acc().clientErrorCount(),
-                        ranked.acc().serverErrorCount(),
-                        round(ranked.acc().errorRate(), 4)))
-                .toList();
     }
 
     private static MetricsHistoryResponse.Point toPoint(Instant periodStart, ApiMetricsAccumulator acc, long minutes) {

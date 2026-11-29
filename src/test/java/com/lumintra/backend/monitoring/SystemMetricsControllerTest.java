@@ -7,6 +7,7 @@ import com.lumintra.backend.monitoring.api.request.LiveSystemMetricsRequest;
 import com.lumintra.backend.monitoring.api.response.LiveSystemMetricsResponse;
 import com.lumintra.backend.monitoring.application.GetLiveSystemMetricsUseCase;
 import com.lumintra.backend.monitoring.application.GetMetricsHistoryUseCase;
+import com.lumintra.backend.monitoring.application.ListLiveEndpointMetricsUseCase;
 import com.lumintra.backend.shared.exception.GlobalExceptionHandler;
 import com.lumintra.backend.shared.security.JwtAuthenticationFilter;
 import com.lumintra.backend.shared.security.SecurityConfig;
@@ -24,7 +25,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.OffsetDateTime;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,6 +52,9 @@ class SystemMetricsControllerTest {
     private GetMetricsHistoryUseCase metricsHistoryUseCase;
 
     @MockitoBean
+    private ListLiveEndpointMetricsUseCase listLiveEndpointMetricsUseCase;
+
+    @MockitoBean
     private JwtTokenProvider jwtTokenProvider;
 
     @MockitoBean
@@ -67,8 +70,6 @@ class SystemMetricsControllerTest {
 
         mockMvc.perform(get(PATH)
                         .param("window", "5m")
-                        .param("sort", "count")
-                        .param("limit", "20")
                         .with(user("1").roles("ADMIN"))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -77,18 +78,18 @@ class SystemMetricsControllerTest {
                 .andExpect(jsonPath("$.data.instance.instanceId").value("api-1"))
                 .andExpect(jsonPath("$.data.overview.totalRequests").value(12))
                 .andExpect(jsonPath("$.data.overview.p95LatencyMs").value(200.0))
-                .andExpect(jsonPath("$.data.endpoints[0].uri").value("/api/orders/{id}"))
+                .andExpect(jsonPath("$.data.endpoints").doesNotExist())
                 .andExpect(jsonPath("$.data.components.db.status").value("UP"))
                 .andExpect(jsonPath("$.data.components.redis.status").value("DOWN"))
                 .andExpect(jsonPath("$.data.components.jvm.threadsLive").value(58));
 
         ArgumentCaptor<LiveSystemMetricsRequest> captor = ArgumentCaptor.forClass(LiveSystemMetricsRequest.class);
         verify(useCase).execute(captor.capture());
-        assertThat(captor.getValue()).isEqualTo(new LiveSystemMetricsRequest("5m", "count", 20));
+        assertThat(captor.getValue()).isEqualTo(new LiveSystemMetricsRequest("5m"));
     }
 
     @Test
-    @DisplayName("UTCID02 [N]: AC02 omitted parameters default to window=15m, sort=p95Ms, limit=10")
+    @DisplayName("UTCID02 [N]: AC02 an omitted window defaults to 15m")
     void defaults_applied() throws Exception {
         when(useCase.execute(any(LiveSystemMetricsRequest.class))).thenReturn(sampleResponse());
 
@@ -97,19 +98,16 @@ class SystemMetricsControllerTest {
 
         ArgumentCaptor<LiveSystemMetricsRequest> captor = ArgumentCaptor.forClass(LiveSystemMetricsRequest.class);
         verify(useCase).execute(captor.capture());
-        assertThat(captor.getValue()).isEqualTo(new LiveSystemMetricsRequest("15m", "p95Ms", 10));
+        assertThat(captor.getValue()).isEqualTo(new LiveSystemMetricsRequest("15m"));
     }
 
     @ParameterizedTest(name = "{0}={1}")
     @CsvSource({
             "window, 10m",
             "window, 1h",
-            "sort, latency",
-            "limit, 0",
-            "limit, 51",
-            "limit, abc"
+            "window, abc"
     })
-    @DisplayName("UTCID03 [A]: AC02 invalid window, sort or limit returns 400 VALIDATION_FAILED")
+    @DisplayName("UTCID03 [A]: AC02 an invalid window returns 400 VALIDATION_FAILED")
     void invalidParameter_returns400(String name, String value) throws Exception {
         mockMvc.perform(get(PATH)
                         .param(name, value)
@@ -152,8 +150,6 @@ class SystemMetricsControllerTest {
                         OffsetDateTime.parse("2026-11-26T23:00:00+07:00")),
                 new LiveSystemMetricsResponse.InstanceInfo("api-1", OffsetDateTime.parse("2026-11-26T22:00:00+07:00"), 3605),
                 new LiveSystemMetricsResponse.Overview(12, 2.4, 120.5, 100.0, 200.0, 200.0, 180.2, 1, 0, 0.0),
-                List.of(new LiveSystemMetricsResponse.EndpointItem(
-                        "GET", "/api/orders/{id}", 12, 120.5, 200.0, 200.0, 180.2, 1, 0, 0.0)),
                 new LiveSystemMetricsResponse.Components(
                         new LiveSystemMetricsResponse.DbStatus("UP", 1, 2, 0),
                         new LiveSystemMetricsResponse.RedisStatus("DOWN"),
