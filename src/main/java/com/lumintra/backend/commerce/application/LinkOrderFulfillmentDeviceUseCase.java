@@ -57,6 +57,13 @@ public class LinkOrderFulfillmentDeviceUseCase {
             Long orderId,
             LinkOrderFulfillmentDeviceRequest request) {
         Objects.requireNonNull(request, "request must not be null");
+        if (!request.isExactlyOneDeviceIdentifierProvided()) {
+            throw new OrderFulfillmentException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_FAILED",
+                    "Exactly one of serialNumber or qrPayload must be provided."
+            );
+        }
 
         Long employeeAccountId = internalEmployeeAccessService
                 .requireActiveEmployeeAccountId(authenticatedSubject, ALLOWED_ROLES);
@@ -128,10 +135,15 @@ public class LinkOrderFulfillmentDeviceUseCase {
                         .findModelIdByProductId(requirement.fallbackLedProductId())
                         .orElse(requirement.fallbackLedProductId());
 
-        FulfillmentDeviceSnapshot device = ledInstanceFulfillmentPort.linkAndMarkInTransit(
-                request.serialNumber(),
-                expectedModelId
-        );
+        FulfillmentDeviceSnapshot device = request.hasQrPayload()
+                ? ledInstanceFulfillmentPort.linkByQrPayloadAndMarkInTransit(
+                        request.qrPayload(),
+                        expectedModelId
+                )
+                : ledInstanceFulfillmentPort.linkAndMarkInTransit(
+                        request.serialNumber(),
+                        expectedModelId
+                );
 
         if (orderItemFulfillmentRepository.existsByInstanceId(device.instanceId())) {
             log.warn("Staff link device rejected: device already assigned [instanceId={}]", device.instanceId());

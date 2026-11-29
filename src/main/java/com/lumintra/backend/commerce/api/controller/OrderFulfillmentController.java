@@ -40,7 +40,7 @@ public class OrderFulfillmentController {
 
     @Operation(
             summary = "Scan & Link LED Instance to Order Item",
-            description = "Links a physical LED hardware unit (by Serial Number) to a specific order line item and marks it IN_TRANSIT without binding or activating warranty."
+            description = "Links a physical LED hardware unit (by either Serial Number on web OR signed factory QR payload scanned on mobile) to a specific order line item and marks it IN_TRANSIT without binding or activating warranty."
     )
     @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("hasAnyRole('STAFF', 'MANAGER', 'ADMIN')")
