@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,7 +31,6 @@ import static com.lumintra.backend.monitoring.application.MetricsFormat.toDispla
 @RequiredArgsConstructor
 public class GetMetricsHistoryUseCase {
 
-    static final Duration RETENTION = Duration.ofDays(30);
     static final int MAX_POINTS = 1_500;
 
     private final ApiMetricBucketQueryRepository queryRepository;
@@ -44,19 +42,10 @@ public class GetMetricsHistoryUseCase {
     public MetricsHistoryResponse executeAt(MetricsHistoryRequest request, Instant now) {
         Instant evaluatedAt = now != null ? now : Instant.now();
 
-        Instant from = request.from().toInstant();
-        Instant to = request.to().toInstant();
-        if (!from.isBefore(to)) {
-            throw new InvalidMetricsRangeException("from must be before to");
-        }
-        if (from.isBefore(evaluatedAt.minus(RETENTION))) {
-            throw new InvalidMetricsRangeException("from must be within the last 30 days");
-        }
-        // The current minute is still being recorded, so the range stops at its start (BR-GEN-25).
-        Instant rangeEnd = min(to, evaluatedAt.truncatedTo(ChronoUnit.MINUTES));
-        if (!from.isBefore(rangeEnd)) {
-            throw new InvalidMetricsRangeException("from must be before the current minute");
-        }
+        MetricsHistoryRange range = MetricsHistoryRange.validate(
+                request.from().toInstant(), request.to().toInstant(), evaluatedAt);
+        Instant from = range.from();
+        Instant rangeEnd = range.end();
         MetricsInterval interval = request.interval() == null
                 ? autoInterval(Duration.between(from, rangeEnd))
                 : MetricsInterval.fromCode(request.interval())

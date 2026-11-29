@@ -8,6 +8,7 @@ import com.lumintra.backend.monitoring.api.response.EndpointMetricsItem;
 import com.lumintra.backend.monitoring.api.response.EndpointMetricsListMeta;
 import com.lumintra.backend.monitoring.application.GetLiveSystemMetricsUseCase;
 import com.lumintra.backend.monitoring.application.GetMetricsHistoryUseCase;
+import com.lumintra.backend.monitoring.application.ListEndpointMetricsHistoryUseCase;
 import com.lumintra.backend.monitoring.application.ListLiveEndpointMetricsUseCase;
 import com.lumintra.backend.shared.exception.GlobalExceptionHandler;
 import com.lumintra.backend.shared.security.JwtAuthenticationFilter;
@@ -49,6 +50,9 @@ class LiveEndpointMetricsControllerTest {
 
     @MockitoBean
     private ListLiveEndpointMetricsUseCase useCase;
+
+    @MockitoBean
+    private ListEndpointMetricsHistoryUseCase listEndpointMetricsHistoryUseCase;
 
     @MockitoBean
     private GetLiveSystemMetricsUseCase liveSystemMetricsUseCase;
