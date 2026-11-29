@@ -63,6 +63,7 @@ public class SecurityConfig {
                                 "/api/auth/google",
                                 "/api/auth/refresh"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/store/products/recommendations/cart").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/store/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/commissions/pricing",

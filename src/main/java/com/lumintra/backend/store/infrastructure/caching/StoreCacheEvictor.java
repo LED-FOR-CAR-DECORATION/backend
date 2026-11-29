@@ -41,6 +41,16 @@ public class StoreCacheEvictor {
                     StoreCacheNames.PRODUCT_FACETS, ex.getMessage());
         }
         try {
+            Cache recommendationsCache = cacheManager.getCache(StoreCacheNames.RECOMMENDATIONS);
+            if (recommendationsCache != null) {
+                recommendationsCache.clear();
+                log.info("Store recommendation caches evicted [namespace={}]", StoreCacheNames.RECOMMENDATIONS);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Failed to evict store recommendation cache [namespace={}] [error={}]",
+                    StoreCacheNames.RECOMMENDATIONS, ex.getMessage());
+        }
+        try {
             Cache dashboardCache = cacheManager.getCache(DashboardCacheNames.MANAGER_KPI);
             if (dashboardCache != null) {
                 dashboardCache.clear();

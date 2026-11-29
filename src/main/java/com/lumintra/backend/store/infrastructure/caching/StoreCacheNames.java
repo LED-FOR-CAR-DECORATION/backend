@@ -33,4 +33,11 @@ public final class StoreCacheNames {
      * TTL: 15 minutes, cleared with the product list caches.
      */
     public static final String PRODUCT_FACETS = "store:product-facets";
+
+    /**
+     * Cache namespace for storefront best-sellers and newly stocked LED arrivals.
+     * Full Redis Key format: store:recommendations:{key}
+     * TTL: 10 minutes, cleared when products change.
+     */
+    public static final String RECOMMENDATIONS = "store:recommendations";
 }

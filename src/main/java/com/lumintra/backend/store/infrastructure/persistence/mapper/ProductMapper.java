@@ -5,6 +5,7 @@ import com.lumintra.backend.device.domain.model.LedModelSnapshot;
 import com.lumintra.backend.shared.response.PaginationMeta;
 import com.lumintra.backend.store.api.response.ProductDetailResponse;
 import com.lumintra.backend.store.api.response.ProductListResponse;
+import com.lumintra.backend.store.api.response.RecommendedProductResponse;
 import com.lumintra.backend.store.domain.model.BundleItemType;
 import com.lumintra.backend.store.domain.model.ProductType;
 import com.lumintra.backend.store.infrastructure.persistence.entity.BundleEntity;
@@ -58,6 +59,36 @@ public class ProductMapper {
                 .galleryUrls(entity.getGalleryUrls() != null ? entity.getGalleryUrls() : Collections.emptyList())
                 .tags(toTagItemList(entity.getTags()))
                 .createdAt(entity.getCreatedAt())
+                .build();
+    }
+
+    public RecommendedProductResponse toRecommendedProductResponse(
+            ProductEntity entity,
+            long soldCount,
+            Integer rank,
+            String reason,
+            java.time.Instant latestStockedAt,
+            LedModelSnapshot ledModel,
+            SubscriptionDetailEntity subscriptionDetail) {
+        if (entity == null) {
+            return null;
+        }
+        return RecommendedProductResponse.builder()
+                .productId(entity.getProductId())
+                .productName(entity.getProductName())
+                .description(entity.getDescription())
+                .productType(entity.getProductType())
+                .basePrice(entity.getBasePrice())
+                .thumbnailUrl(entity.getThumbnailUrl())
+                .galleryUrls(entity.getGalleryUrls() != null ? List.copyOf(entity.getGalleryUrls()) : Collections.emptyList())
+                .tags(toTagItemList(entity.getTags()))
+                .createdAt(entity.getCreatedAt())
+                .soldCount(soldCount)
+                .rank(rank)
+                .reason(reason)
+                .latestStockedAt(latestStockedAt)
+                .ledDetails(entity.getProductType() == ProductType.LED ? toLedDetail(ledModel) : null)
+                .subscriptionDetails(entity.getProductType() == ProductType.SUBSCRIPTION ? toSubscriptionDetail(subscriptionDetail) : null)
                 .build();
     }
 

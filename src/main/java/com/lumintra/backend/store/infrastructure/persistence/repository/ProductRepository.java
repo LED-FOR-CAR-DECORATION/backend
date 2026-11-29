@@ -29,6 +29,12 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long>,
     @EntityGraph(attributePaths = "tags")
     Optional<ProductEntity> findWithTagsByProductId(Long productId);
 
+    @EntityGraph(attributePaths = "tags")
+    List<ProductEntity> findAllWithTagsByProductIdIn(Collection<Long> productIds);
+
+    @EntityGraph(attributePaths = "tags")
+    List<ProductEntity> findAllWithTagsByStatus(ProductStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select product from ProductEntity product where product.productId = :id")
     Optional<ProductEntity> findForManagementUpdate(@Param("id") long id);
