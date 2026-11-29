@@ -70,6 +70,7 @@ public class ViewCartUseCase {
                 customerId, cart.getCartId(), items.size(), initialized);
 
         return cartMapper.toCartResponse(
-                cart, items, productsById, availabilityByItemId, effectiveUnitPricesByProductId);
+                cart, items, productsById, availabilityByItemId, effectiveUnitPricesByProductId,
+                cartItemAvailabilityService.resolveLimits(productsById));
     }
 }

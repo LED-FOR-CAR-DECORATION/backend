@@ -2,6 +2,7 @@ package com.lumintra.backend.commerce.domain.service;
 
 import com.lumintra.backend.commerce.domain.model.AvailabilityCheckResult;
 import com.lumintra.backend.commerce.domain.model.BundleCheckoutInspection;
+import com.lumintra.backend.commerce.domain.model.BundleComposition;
 import com.lumintra.backend.store.domain.model.ProductSnapshot;
 import com.lumintra.backend.store.domain.model.ProductType;
 
@@ -20,6 +21,9 @@ public interface ProductAvailabilityPort {
     AvailabilityCheckResult evaluateBundleAvailability(Long customerId, Long productId, int requestedQuantity);
 
     BundleCheckoutInspection inspectBundleForCheckout(Long customerId, Long productId, int requestedQuantity);
+
+    /** Item kinds of the bundle sold as {@code productId}; {@link BundleComposition#EMPTY} when it is not a bundle. */
+    BundleComposition findBundleComposition(Long productId);
 
     default BigDecimal resolveEffectiveUnitPrice(Long customerId, ProductSnapshot product) {
         return product != null ? product.basePrice() : BigDecimal.ZERO;

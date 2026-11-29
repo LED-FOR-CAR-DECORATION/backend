@@ -93,7 +93,8 @@ public class AddCartItemUseCase {
                 customerId, savedCart.getCartId(), product.productId(), request.quantity());
 
         return cartMapper.toCartResponse(
-                savedCart, allItems, productsById, availabilityByItemId, effectiveUnitPricesByProductId);
+                savedCart, allItems, productsById, availabilityByItemId, effectiveUnitPricesByProductId,
+                cartItemAvailabilityService.resolveLimits(productsById));
     }
 
     private void handleDigitalProduct(
@@ -143,6 +144,9 @@ public class AddCartItemUseCase {
             }
             if (AvailabilityCheckResult.REASON_OUT_OF_STOCK.equals(reason)) {
                 throw new InsufficientStockException("Requested bundle quantity exceeds available hardware stock.");
+            }
+            if (AvailabilityCheckResult.REASON_QUANTITY_LIMIT.equals(reason)) {
+                throw new DigitalItemQuantityLimitException("This bundle includes a character, so it can only be bought once per order.");
             }
             throw new ProductNotAvailableException("Bundle is unavailable or outside its active window.");
         }
