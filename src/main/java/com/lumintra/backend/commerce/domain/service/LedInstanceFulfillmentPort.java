@@ -32,6 +32,21 @@ public interface LedInstanceFulfillmentPort {
     );
 
     /**
+     * Verifies the signed factory QR payload via HMAC-SHA256, resolves the physical LED instance
+     * by its verified (serialNumber, macAddress) pair, validates that it is currently IN_STOCK
+     * and matches the expected hardware model ID, and atomically transitions it to IN_TRANSIT
+     * without binding to a customer account or activating warranty.
+     *
+     * @param qrPayload compact signed factory QR JSON payload
+     * @param expectedModelId expected LED model ID from the order line item
+     * @return snapshot of the resolved and transitioned LED instance
+     */
+    FulfillmentDeviceSnapshot linkByQrPayloadAndMarkInTransit(
+            String qrPayload,
+            Long expectedModelId
+    );
+
+    /**
      * Reverts an LED hardware unit from IN_TRANSIT back to IN_STOCK (e.g. upon unlinking/cancellation).
      *
      * @param instanceId hardware instance identifier

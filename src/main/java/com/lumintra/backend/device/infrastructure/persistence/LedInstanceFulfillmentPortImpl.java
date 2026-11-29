@@ -3,6 +3,8 @@ package com.lumintra.backend.device.infrastructure.persistence;
 import com.lumintra.backend.commerce.domain.model.FulfillmentDeviceSnapshot;
 import com.lumintra.backend.commerce.domain.service.LedInstanceFulfillmentPort;
 import com.lumintra.backend.device.domain.model.LedInstanceStatus;
+import com.lumintra.backend.device.domain.model.VerifiedDeviceQrPayload;
+import com.lumintra.backend.device.domain.service.FactoryQrPayloadService;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedInstanceEntity;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedModelEntity;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedInstanceRepository;
@@ -33,6 +35,7 @@ public class LedInstanceFulfillmentPortImpl implements LedInstanceFulfillmentPor
 
         private final LedInstanceRepository ledInstanceRepository;
         private final LedModelRepository ledModelRepository;
+        private final FactoryQrPayloadService factoryQrPayloadService;
 
     @Override
     @Transactional(readOnly = true)
@@ -64,6 +67,38 @@ public class LedInstanceFulfillmentPortImpl implements LedInstanceFulfillmentPor
                         "LED instance not found for serial number: " + trimmed + "."
                 ));
 
+        return reserveAndMarkInTransit(instance, expectedModelId);
+    }
+
+    @Override
+    @Transactional
+    public FulfillmentDeviceSnapshot linkByQrPayloadAndMarkInTransit(
+            String qrPayload,
+            Long expectedModelId) {
+        if (qrPayload == null || qrPayload.isBlank()) {
+            throw new OrderFulfillmentException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_FAILED",
+                    "qrPayload must be provided."
+            );
+        }
+
+        VerifiedDeviceQrPayload verified = factoryQrPayloadService.parseAndVerifyQrPayload(qrPayload);
+        LedInstanceEntity instance = ledInstanceRepository
+                .findBySerialNumberAndMacAddress(verified.serialNumber(), verified.macAddress())
+                .orElseThrow(() -> new OrderFulfillmentException(
+                        HttpStatus.NOT_FOUND,
+                        "DEVICE_NOT_FOUND",
+                        "LED instance not found for verified QR serial/MAC: "
+                                + verified.serialNumber() + " (" + verified.macAddress() + ")."
+                ));
+
+        return reserveAndMarkInTransit(instance, expectedModelId);
+    }
+
+    private FulfillmentDeviceSnapshot reserveAndMarkInTransit(
+            LedInstanceEntity instance,
+            Long expectedModelId) {
         if (instance.getStatus() != LedInstanceStatus.IN_STOCK) {
             log.warn("LED instance link rejected: not in IN_STOCK [instanceId={}] [status={}]",
                     instance.getInstanceId(), instance.getStatus());
