@@ -1,6 +1,8 @@
 package com.lumintra.backend.shared.caching;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.support.NoOpCacheManager;
 import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.interceptor.CacheErrorHandler;
@@ -19,8 +21,16 @@ import java.time.Duration;
 @EnableCaching
 public class RedisConfig implements CachingConfigurer {
 
+    /**
+     * Redis-backed caches by default. With {@code app.redis.enabled=false} every {@code @Cacheable} call goes
+     * straight to the database (no Redis attempt, no timeout), which is what we want when measuring queries.
+     */
     @Bean
-    public CacheManager cacheManager(RedisConnectionFactory connectionFactory) {
+    public CacheManager cacheManager(RedisConnectionFactory connectionFactory,
+                                     @Value("${app.redis.enabled:true}") boolean redisEnabled) {
+        if (!redisEnabled) {
+            return new NoOpCacheManager();
+        }
         // default TTL is 15min
         RedisCacheConfiguration defaultCacheConfig = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(Duration.ofMinutes(15))

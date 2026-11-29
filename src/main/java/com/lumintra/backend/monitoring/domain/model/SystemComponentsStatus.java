@@ -9,6 +9,8 @@ public record SystemComponentsStatus(Database db, Redis redis, Jvm jvm) {
     public static final String STATUS_UP = "UP";
     public static final String STATUS_DOWN = "DOWN";
     public static final String STATUS_UNKNOWN = "UNKNOWN";
+    /** The component is switched off by configuration (Redis with app.redis.enabled=false). */
+    public static final String STATUS_DISABLED = "DISABLED";
 
     public record Database(String status, Integer activeConnections, Integer idleConnections, Integer pendingConnections) {
     }

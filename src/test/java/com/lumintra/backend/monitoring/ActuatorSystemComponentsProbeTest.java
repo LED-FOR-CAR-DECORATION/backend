@@ -80,6 +80,20 @@ class ActuatorSystemComponentsProbeTest {
     }
 
     @Test
+    @DisplayName("UTCID05 [N]: AC07 Redis switched off by app.redis.enabled=false is reported as DISABLED without a health check")
+    void probe_redisDisabled_reportsDisabled() {
+        HealthDescriptor dbHealth = descriptor(Status.UP);
+        when(healthEndpoint.healthForPath("db")).thenReturn(dbHealth);
+        ActuatorSystemComponentsProbe disabledProbe = new ActuatorSystemComponentsProbe(healthEndpoint, registry, false);
+
+        SystemComponentsStatus status = disabledProbe.probe();
+
+        assertThat(status.redis().status()).isEqualTo("DISABLED");
+        assertThat(status.db().status()).isEqualTo("UP");
+        org.mockito.Mockito.verify(healthEndpoint, org.mockito.Mockito.never()).healthForPath("redis");
+    }
+
+    @Test
     @DisplayName("UTCID03 [B]: AC07 a component without a health indicator is UNKNOWN and missing gauges are null")
     void probe_missingIndicatorAndGauges() {
         HealthDescriptor dbHealth = descriptor(Status.UP);
