@@ -98,6 +98,10 @@ public record ProductFilterRequest(
         if (sort != null) {
             key += ":sort=" + sort;
         }
+        // Plan lists now carry subscriptionDetails: a new key so entries cached without them are not served.
+        if (productType == ProductType.SUBSCRIPTION) {
+            key += ":v=2";
+        }
         return key;
     }
 
