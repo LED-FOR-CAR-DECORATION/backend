@@ -5,7 +5,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-@Schema(description = "API performance over a time range, from stored per-minute summaries of all backend instances")
+@Schema(description = "API performance over a time range, from stored per-minute summaries of all backend instances. "
+        + "The per-endpoint table is served separately.")
 public record MetricsHistoryResponse(
         @Schema(description = "Start of the first period", example = "2026-11-27T00:00:00+07:00")
         OffsetDateTime from,
@@ -17,9 +18,7 @@ public record MetricsHistoryResponse(
         @Schema(description = "Figures over the whole range")
         Stats summary,
         @Schema(description = "One point per period, oldest first. Periods without traffic have zero counts and null latencies.")
-        List<Point> points,
-        @Schema(description = "Top 10 endpoints by p95 latency over the range. Empty when filtering by uri.")
-        List<EndpointItem> topEndpoints
+        List<Point> points
 ) {
 
     public record Filter(
@@ -59,17 +58,4 @@ public record MetricsHistoryResponse(
     ) {
     }
 
-    public record EndpointItem(
-            @Schema(example = "GET") String method,
-            @Schema(example = "/api/store/products") String uri,
-            @Schema(example = "320") long count,
-            @Schema(example = "240.6") Double avgLatencyMs,
-            @Schema(example = "1000.0") Double p95LatencyMs,
-            @Schema(example = "2000.0") Double p99LatencyMs,
-            @Schema(example = "1889.3") Double maxLatencyMs,
-            @Schema(example = "0") long clientErrors,
-            @Schema(example = "0") long serverErrors,
-            @Schema(example = "0.0") Double errorRate
-    ) {
-    }
 }

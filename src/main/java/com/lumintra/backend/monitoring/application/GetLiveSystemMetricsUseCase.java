@@ -14,12 +14,6 @@ import org.springframework.stereotype.Service;
 import java.lang.management.ManagementFactory;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
 
 import static com.lumintra.backend.monitoring.application.MetricsFormat.round;
 import static com.lumintra.backend.monitoring.application.MetricsFormat.roundOrZero;
@@ -27,7 +21,7 @@ import static com.lumintra.backend.monitoring.application.MetricsFormat.toDispla
 
 /**
  * MON-02: builds the live metrics view from the in-memory snapshots of MON-01 (no database queries)
- * plus the current component health.
+ * plus the current component health. The per-endpoint table is served separately by MON-05.
  */
 @Service
 public class GetLiveSystemMetricsUseCase {
@@ -63,42 +57,20 @@ public class GetLiveSystemMetricsUseCase {
 
     public LiveSystemMetricsResponse executeAt(LiveSystemMetricsRequest request, Instant now) {
         Instant generatedAt = now != null ? now : Instant.now();
-        List<MetricSnapshot> snapshots = buffer.getAll();
-
-        // The window ends at the latest completed minute that has a snapshot, so a request made just
-        // before the scheduler runs does not count an unrecorded minute as zero traffic.
-        Instant windowEnd = snapshots.isEmpty()
-                ? generatedAt.truncatedTo(ChronoUnit.MINUTES)
-                : snapshots.getLast().bucketStart().plus(1, ChronoUnit.MINUTES);
-        Instant requestedStart = windowEnd.minus(parseWindow(request.window()));
-        List<MetricSnapshot> inWindow = snapshots.stream()
-                .filter(snapshot -> !snapshot.bucketStart().isBefore(requestedStart))
-                .toList();
-        Instant windowStart = inWindow.isEmpty() ? windowEnd : inWindow.getFirst().bucketStart();
+        LiveMetricsWindow window = LiveMetricsWindow.resolve(buffer.getAll(), request.window(), generatedAt);
 
         ApiMetricsAccumulator overall = new ApiMetricsAccumulator();
-        Map<String, EndpointTotals> perEndpoint = new LinkedHashMap<>();
-        for (MetricSnapshot snapshot : inWindow) {
+        for (MetricSnapshot snapshot : window.snapshots()) {
             for (ApiEndpointMetrics metrics : snapshot.endpoints()) {
                 overall.add(metrics);
-                perEndpoint.computeIfAbsent(metrics.httpMethod() + " " + metrics.uriTemplate(),
-                                ignored -> new EndpointTotals(metrics.httpMethod(), metrics.uriTemplate()))
-                        .accumulator().add(metrics);
             }
         }
-
-        long minutes = Duration.between(windowStart, windowEnd).toMinutes();
+        long minutes = window.minutes();
         double requestsPerMinute = minutes > 0 ? (double) overall.requestCount() / minutes : 0.0;
-
-        List<LiveSystemMetricsResponse.EndpointItem> endpoints = perEndpoint.values().stream()
-                .sorted(comparatorFor(request.sort()))
-                .limit(request.limit())
-                .map(GetLiveSystemMetricsUseCase::toEndpointItem)
-                .toList();
 
         return new LiveSystemMetricsResponse(
                 toDisplayTime(generatedAt),
-                new LiveSystemMetricsResponse.WindowInfo(toDisplayTime(windowStart), toDisplayTime(windowEnd)),
+                new LiveSystemMetricsResponse.WindowInfo(toDisplayTime(window.start()), toDisplayTime(window.end())),
                 new LiveSystemMetricsResponse.InstanceInfo(
                         instanceId.value(),
                         toDisplayTime(instanceStartedAt),
@@ -114,46 +86,8 @@ public class GetLiveSystemMetricsUseCase {
                         overall.clientErrorCount(),
                         overall.serverErrorCount(),
                         round(overall.errorRate(), 4)),
-                endpoints,
                 toComponents(componentsProbe.probe())
         );
-    }
-
-    static Duration parseWindow(String window) {
-        return switch (window) {
-            case "5m" -> Duration.ofMinutes(5);
-            case "60m" -> Duration.ofMinutes(60);
-            default -> Duration.ofMinutes(15);
-        };
-    }
-
-    /** Highest value first; ties go to the busier endpoint, then alphabetical uri and method. */
-    private static Comparator<EndpointTotals> comparatorFor(String sort) {
-        Function<EndpointTotals, Double> key = switch (sort) {
-            case "count" -> totals -> (double) totals.accumulator().requestCount();
-            case "avgMs" -> totals -> totals.accumulator().avgLatencyMs();
-            case "errorRate" -> totals -> totals.accumulator().errorRate();
-            default -> totals -> totals.accumulator().percentileLatencyMs(0.95);
-        };
-        return Comparator.comparing(key, Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(totals -> totals.accumulator().requestCount(), Comparator.reverseOrder())
-                .thenComparing(EndpointTotals::uri)
-                .thenComparing(EndpointTotals::method);
-    }
-
-    private static LiveSystemMetricsResponse.EndpointItem toEndpointItem(EndpointTotals totals) {
-        ApiMetricsAccumulator acc = totals.accumulator();
-        return new LiveSystemMetricsResponse.EndpointItem(
-                totals.method(),
-                totals.uri(),
-                acc.requestCount(),
-                round(acc.avgLatencyMs(), 1),
-                round(acc.percentileLatencyMs(0.95), 1),
-                round(acc.percentileLatencyMs(0.99), 1),
-                round(acc.maxLatencyMs(), 1),
-                acc.clientErrorCount(),
-                acc.serverErrorCount(),
-                round(acc.errorRate(), 4));
     }
 
     private static LiveSystemMetricsResponse.Components toComponents(SystemComponentsStatus status) {
@@ -165,11 +99,5 @@ public class GetLiveSystemMetricsUseCase {
                 new LiveSystemMetricsResponse.RedisStatus(status.redis().status()),
                 new LiveSystemMetricsResponse.JvmStatus(
                         round(jvm.heapUsedMb(), 1), round(jvm.heapMaxMb(), 1), jvm.threadsLive(), round(jvm.cpuUsage(), 4)));
-    }
-
-    private record EndpointTotals(String method, String uri, ApiMetricsAccumulator accumulator) {
-        EndpointTotals(String method, String uri) {
-            this(method, uri, new ApiMetricsAccumulator());
-        }
     }
 }

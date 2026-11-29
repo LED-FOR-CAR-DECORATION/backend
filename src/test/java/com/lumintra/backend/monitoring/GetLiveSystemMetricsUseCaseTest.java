@@ -53,7 +53,7 @@ class GetLiveSystemMetricsUseCaseTest {
             addSnapshot(minute, endpoint("GET", "/api/cart", 1, 0, 0, 10.0, 10.0, 0));
         }
 
-        LiveSystemMetricsResponse response = useCase.executeAt(request("5m", null, null), NOW);
+        LiveSystemMetricsResponse response = useCase.executeAt(request("5m"), NOW);
 
         assertThat(response.window().from()).isEqualTo(OffsetDateTime.parse("2026-11-26T22:55:00+07:00"));
         assertThat(response.window().to()).isEqualTo(OffsetDateTime.parse("2026-11-26T23:00:00+07:00"));
@@ -68,7 +68,7 @@ class GetLiveSystemMetricsUseCaseTest {
         addSnapshot(58);
         addSnapshot(59, endpoint("GET", "/api/cart", 3, 0, 0, 30.0, 10.0, 0));
 
-        LiveSystemMetricsResponse response = useCase.executeAt(request("60m", null, null), NOW);
+        LiveSystemMetricsResponse response = useCase.executeAt(request("60m"), NOW);
 
         assertThat(response.window().from()).isEqualTo(OffsetDateTime.parse("2026-11-26T22:57:00+07:00"));
         assertThat(response.window().to()).isEqualTo(OffsetDateTime.parse("2026-11-26T23:00:00+07:00"));
@@ -79,7 +79,7 @@ class GetLiveSystemMetricsUseCaseTest {
     @Test
     @DisplayName("UTCID03 [B]: AC03 with no snapshots yet, totals are zero, latencies null and the window is empty")
     void noSnapshots_returnsEmptyFigures() {
-        LiveSystemMetricsResponse response = useCase.executeAt(request(null, null, null), NOW);
+        LiveSystemMetricsResponse response = useCase.executeAt(request(null), NOW);
 
         assertThat(response.window().from()).isEqualTo(response.window().to());
         assertThat(response.window().to()).isEqualTo(OffsetDateTime.parse("2026-11-26T23:00:00+07:00"));
@@ -90,13 +90,12 @@ class GetLiveSystemMetricsUseCaseTest {
         assertThat(overview.p95LatencyMs()).isNull();
         assertThat(overview.maxLatencyMs()).isNull();
         assertThat(overview.errorRate()).isNull();
-        assertThat(response.endpoints()).isEmpty();
     }
 
     @Test
     @DisplayName("UTCID04 [N]: AC04 generatedAt, instance id, start time and uptime are returned in Asia/Ho_Chi_Minh")
     void instanceInfo_returned() {
-        LiveSystemMetricsResponse response = useCase.executeAt(request(null, null, null), NOW);
+        LiveSystemMetricsResponse response = useCase.executeAt(request(null), NOW);
 
         assertThat(response.generatedAt()).isEqualTo(OffsetDateTime.parse("2026-11-26T23:00:05+07:00"));
         assertThat(response.generatedAt().getOffset().getId()).isEqualTo("+07:00");
@@ -113,7 +112,7 @@ class GetLiveSystemMetricsUseCaseTest {
                 endpoint("POST", "/api/cart/items", 2, 0, 0, 1200.0, 1100.0, 8));
         addSnapshot(59, endpoint("GET", "/api/orders", 10, 0, 1, 500.0, 90.0, 2));
 
-        LiveSystemMetricsResponse.Overview overview = useCase.executeAt(request("15m", null, null), NOW).overview();
+        LiveSystemMetricsResponse.Overview overview = useCase.executeAt(request("15m"), NOW).overview();
 
         assertThat(overview.totalRequests()).isEqualTo(20);
         assertThat(overview.clientErrorCount()).isEqualTo(2);
@@ -128,82 +127,11 @@ class GetLiveSystemMetricsUseCaseTest {
     }
 
     @Test
-    @DisplayName("UTCID06 [N]: AC06 the same endpoint across minutes is merged into one entry")
-    void endpoints_mergedAcrossMinutes() {
-        addSnapshot(58, endpoint("GET", "/api/orders", 4, 1, 0, 400.0, 150.0, 3));
-        addSnapshot(59, endpoint("GET", "/api/orders", 6, 0, 3, 600.0, 180.0, 3));
-
-        List<LiveSystemMetricsResponse.EndpointItem> endpoints = useCase.executeAt(request(null, null, null), NOW).endpoints();
-
-        assertThat(endpoints).singleElement().satisfies(item -> {
-            assertThat(item.method()).isEqualTo("GET");
-            assertThat(item.uri()).isEqualTo("/api/orders");
-            assertThat(item.count()).isEqualTo(10);
-            assertThat(item.avgLatencyMs()).isEqualTo(100.0);
-            assertThat(item.p95LatencyMs()).isEqualTo(180.0);
-            assertThat(item.maxLatencyMs()).isEqualTo(180.0);
-            assertThat(item.clientErrors()).isEqualTo(1);
-            assertThat(item.serverErrors()).isEqualTo(3);
-            assertThat(item.errorRate()).isEqualTo(0.3);
-        });
-    }
-
-    @Test
-    @DisplayName("UTCID07 [N]: AC06 sort=count orders by request count, highest first")
-    void sortByCount() {
-        addSnapshot(59,
-                endpoint("GET", "/api/a", 1, 0, 0, 900.0, 900.0, 7),
-                endpoint("GET", "/api/b", 9, 0, 0, 90.0, 10.0, 0),
-                endpoint("GET", "/api/c", 5, 0, 0, 50.0, 10.0, 0));
-
-        assertThat(uris(useCase.executeAt(request(null, "count", null), NOW)))
-                .containsExactly("/api/b", "/api/c", "/api/a");
-    }
-
-    @Test
-    @DisplayName("UTCID08 [N]: AC06 the default sort is p95 latency, highest first")
-    void defaultSortIsP95() {
-        addSnapshot(59,
-                endpoint("GET", "/api/fast", 9, 0, 0, 90.0, 10.0, 0),
-                endpoint("GET", "/api/slow", 1, 0, 0, 900.0, 900.0, 7),
-                endpoint("GET", "/api/medium", 5, 0, 0, 500.0, 150.0, 3));
-
-        assertThat(uris(useCase.executeAt(request(null, null, null), NOW)))
-                .containsExactly("/api/slow", "/api/medium", "/api/fast");
-    }
-
-    @Test
-    @DisplayName("UTCID09 [N]: AC06 sort=avgMs and sort=errorRate order by those values; ties go to the busier endpoint")
-    void sortByAvgAndErrorRate() {
-        addSnapshot(59,
-                endpoint("GET", "/api/a", 10, 0, 5, 1000.0, 200.0, 3),
-                endpoint("GET", "/api/b", 2, 0, 1, 1000.0, 600.0, 6),
-                endpoint("GET", "/api/c", 4, 0, 0, 40.0, 10.0, 0));
-
-        assertThat(uris(useCase.executeAt(request(null, "avgMs", null), NOW)))
-                .containsExactly("/api/b", "/api/a", "/api/c");
-        // a and b both have errorRate 0.5; a has more requests
-        assertThat(uris(useCase.executeAt(request(null, "errorRate", null), NOW)))
-                .containsExactly("/api/a", "/api/b", "/api/c");
-    }
-
-    @Test
-    @DisplayName("UTCID10 [B]: AC06 the endpoint list is capped at limit")
-    void limitCapsEndpoints() {
-        addSnapshot(59,
-                endpoint("GET", "/api/a", 3, 0, 0, 30.0, 10.0, 0),
-                endpoint("GET", "/api/b", 2, 0, 0, 20.0, 10.0, 0),
-                endpoint("GET", "/api/c", 1, 0, 0, 10.0, 10.0, 0));
-
-        assertThat(uris(useCase.executeAt(request(null, "count", 2), NOW))).containsExactly("/api/a", "/api/b");
-    }
-
-    @Test
-    @DisplayName("UTCID11 [N]: AC08 latencies are rounded to 1 decimal place and the error rate to 4")
+    @DisplayName("UTCID06 [N]: AC08 latencies are rounded to 1 decimal place and the error rate to 4")
     void rounding() {
         addSnapshot(59, endpoint("GET", "/api/orders", 3, 0, 1, 100.0, 50.06, 1));
 
-        LiveSystemMetricsResponse response = useCase.executeAt(request(null, null, null), NOW);
+        LiveSystemMetricsResponse response = useCase.executeAt(request(null), NOW);
 
         assertThat(response.overview().avgLatencyMs()).isEqualTo(33.3);
         assertThat(response.overview().maxLatencyMs()).isEqualTo(50.1);
@@ -211,14 +139,14 @@ class GetLiveSystemMetricsUseCaseTest {
     }
 
     @Test
-    @DisplayName("UTCID12 [N]: AC07 component health from the probe is returned, with JVM figures rounded")
+    @DisplayName("UTCID07 [N]: AC07 component health from the probe is returned, with JVM figures rounded")
     void components_mapped() {
         when(componentsProbe.probe()).thenReturn(new SystemComponentsStatus(
                 new SystemComponentsStatus.Database("DOWN", 0, 0, 2),
                 new SystemComponentsStatus.Redis("UP"),
                 new SystemComponentsStatus.Jvm(412.456, null, 58, 0.123456)));
 
-        LiveSystemMetricsResponse.Components components = useCase.executeAt(request(null, null, null), NOW).components();
+        LiveSystemMetricsResponse.Components components = useCase.executeAt(request(null), NOW).components();
 
         assertThat(components.db().status()).isEqualTo("DOWN");
         assertThat(components.db().pendingConnections()).isEqualTo(2);
@@ -230,12 +158,12 @@ class GetLiveSystemMetricsUseCaseTest {
     }
 
     @Test
-    @DisplayName("UTCID13 [B]: AC03 a request made before the scheduler records the current minute uses the latest snapshot as the window end")
+    @DisplayName("UTCID08 [B]: AC03 a request made before the scheduler records the current minute uses the latest snapshot as the window end")
     void windowEnd_anchoredOnLatestSnapshot() {
         addSnapshot(58, endpoint("GET", "/api/cart", 2, 0, 0, 20.0, 10.0, 0));
 
         // two minutes after the latest snapshot's minute, e.g. the 16:00 run has not happened yet
-        LiveSystemMetricsResponse response = useCase.executeAt(request("5m", null, null), Instant.parse("2026-11-26T16:00:00.200Z"));
+        LiveSystemMetricsResponse response = useCase.executeAt(request("5m"), Instant.parse("2026-11-26T16:00:00.200Z"));
 
         assertThat(response.window().to()).isEqualTo(OffsetDateTime.parse("2026-11-26T22:59:00+07:00"));
         assertThat(response.overview().requestsPerMinute()).isEqualTo(2.0);
@@ -253,13 +181,10 @@ class GetLiveSystemMetricsUseCaseTest {
         return new ApiEndpointMetrics(method, uri, count, client, server, totalMs, maxMs, slots);
     }
 
-    private static LiveSystemMetricsRequest request(String window, String sort, Integer limit) {
-        return new LiveSystemMetricsRequest(window, sort, limit);
+    private static LiveSystemMetricsRequest request(String window) {
+        return new LiveSystemMetricsRequest(window);
     }
 
-    private static List<String> uris(LiveSystemMetricsResponse response) {
-        return response.endpoints().stream().map(LiveSystemMetricsResponse.EndpointItem::uri).toList();
-    }
 
     private static SystemComponentsStatus healthyComponents() {
         return new SystemComponentsStatus(

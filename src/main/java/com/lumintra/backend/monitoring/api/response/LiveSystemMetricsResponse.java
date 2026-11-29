@@ -3,17 +3,14 @@ package com.lumintra.backend.monitoring.api.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.OffsetDateTime;
-import java.util.List;
 
-@Schema(description = "Live API traffic, latency, errors and component health for the backend instance that served the request")
+@Schema(description = "Live API traffic, latency, errors and component health for the backend instance that served the request. The per-endpoint table is GET /api/management/admin/system/metrics/endpoints.")
 public record LiveSystemMetricsResponse(
         @Schema(description = "When this response was built", example = "2026-11-26T22:45:03+07:00")
         OffsetDateTime generatedAt,
         WindowInfo window,
         InstanceInfo instance,
         Overview overview,
-        @Schema(description = "Endpoints with traffic in the window, sorted by the requested field and capped at limit")
-        List<EndpointItem> endpoints,
         Components components
 ) {
 
@@ -46,19 +43,6 @@ public record LiveSystemMetricsResponse(
     ) {
     }
 
-    public record EndpointItem(
-            @Schema(example = "GET") String method,
-            @Schema(example = "/api/management/designer/characters/my") String uri,
-            @Schema(example = "64") long count,
-            @Schema(example = "715.0") Double avgLatencyMs,
-            @Schema(example = "1000.0") Double p95LatencyMs,
-            @Schema(example = "1180.4") Double p99LatencyMs,
-            @Schema(example = "1180.4") Double maxLatencyMs,
-            @Schema(example = "0") long clientErrors,
-            @Schema(example = "0") long serverErrors,
-            @Schema(description = "Server errors (5xx) divided by requests, from 0 to 1", example = "0.0") Double errorRate
-    ) {
-    }
 
     public record Components(DbStatus db, RedisStatus redis, JvmStatus jvm) {
     }
