@@ -179,7 +179,7 @@ class ApproveDeliverableCardUseCaseTest {
         assertThat(message.getCommissionId()).isEqualTo(105L);
         assertThat(message.getSenderRole()).isEqualTo(CommissionMessageSenderRole.SYSTEM);
         assertThat(message.getMessageType()).isEqualTo(CommissionMessageType.SYSTEM);
-        assertThat(message.getContent()).contains("version 2");
+        assertThat(message.getContent()).contains("phiên bản 2");
 
         ArgumentCaptor<CommissionMessageResponse> broadcastCaptor = ArgumentCaptor.forClass(CommissionMessageResponse.class);
         verify(chatBroadcastPort).broadcastMessage(eq(105L), broadcastCaptor.capture());
