@@ -12,6 +12,10 @@ import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBr
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.stream.Stream;
+
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
@@ -31,7 +35,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
      */
     static final long[] HEARTBEAT_MS = {10_000L, 10_000L};
 
-    @Value("${app.cors.allowed-origin-patterns:*}")
+    /** Exact origins allowed for REST (see SecurityConfig); the handshake must accept them too. */
+    @Value("${app.cors.allowed-origins:}")
+    private String allowedOrigins;
+
+    @Value("${app.cors.allowed-origin-patterns:}")
     private String allowedOriginPatterns;
 
     public WebSocketConfig(
@@ -51,11 +59,25 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        String[] patterns = (allowedOriginPatterns == null || allowedOriginPatterns.isBlank())
-                ? new String[]{"*"}
-                : allowedOriginPatterns.split("\\s*,\\s*");
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns(patterns);
+                .setAllowedOriginPatterns(resolveAllowedOriginPatterns(allowedOrigins, allowedOriginPatterns));
+    }
+
+    /**
+     * Origins allowed to open the STOMP handshake: the same exact origins and patterns as REST CORS. Reading only
+     * the patterns let localhost through but rejected the deployed site (https://www.lumintra.shop) with 403, so
+     * chat never connected there. An exact origin is also a valid origin pattern. Nothing configured keeps the
+     * previous default of allowing any origin.
+     */
+    static String[] resolveAllowedOriginPatterns(String origins, String patterns) {
+        String[] merged = Stream.of(origins, patterns)
+                .filter(Objects::nonNull)
+                .flatMap(value -> Arrays.stream(value.split(",")))
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .distinct()
+                .toArray(String[]::new);
+        return merged.length == 0 ? new String[]{"*"} : merged;
     }
 
     @Override
