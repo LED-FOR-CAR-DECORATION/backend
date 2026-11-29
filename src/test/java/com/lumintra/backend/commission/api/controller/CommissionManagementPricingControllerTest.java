@@ -264,9 +264,30 @@ class CommissionManagementPricingControllerTest {
                 .andExpect(jsonPath("$.data.tiers[1].isActive").value(false))
                 .andExpect(jsonPath("$.data.rules[0].configCode").value("FORMAT_TYPE"))
                 .andExpect(jsonPath("$.data.rules[0].isSystem").value(true))
-                .andExpect(jsonPath("$.data.rules[0].optionCount").value(2));
+                .andExpect(jsonPath("$.data.rules[0].optionCount").value(2))
+                .andExpect(jsonPath("$.data.ruleDetails").doesNotExist());
 
         verify(getManagementCommissionPricingUseCase).execute();
+    }
+
+    @Test
+    @DisplayName("PERF-22 [N/A]: expand=rules calls the expanded use case; other values are rejected")
+    void getManagementPricing_expandRules() throws Exception {
+        ManagementCommissionPricingResponse base = buildSampleManagementSummaryResponse();
+        ManagementCommissionPricingResponse expanded = new ManagementCommissionPricingResponse(
+                base.tiers(), base.rules(), List.of(ManagementPricingRuleResponse.builder()
+                        .configId(1L).configCode("FORMAT_TYPE").options(List.of()).build()));
+        when(getManagementCommissionPricingUseCase.execute(true)).thenReturn(expanded);
+
+        mockMvc.perform(get(BASE_PATH).param("expand", "rules")
+                        .with(SecurityMockMvcRequestPostProcessors.user("1").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ruleDetails[0].configCode").value("FORMAT_TYPE"));
+        verify(getManagementCommissionPricingUseCase).execute(true);
+
+        mockMvc.perform(get(BASE_PATH).param("expand", "tiers")
+                        .with(SecurityMockMvcRequestPostProcessors.user("1").roles("MANAGER")))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

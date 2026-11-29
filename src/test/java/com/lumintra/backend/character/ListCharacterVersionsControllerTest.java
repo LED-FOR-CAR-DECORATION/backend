@@ -52,6 +52,35 @@ class ListCharacterVersionsControllerTest {
     @MockitoBean
     private Tracer tracer;
 
+    @MockitoBean
+    private com.lumintra.backend.character.application.GetCharacterDetailUseCase getCharacterDetailUseCase;
+
+    @Test
+    @DisplayName("PERF-12 [N]: GET /api/management/characters/{id} returns summary + versions; manager flag is passed")
+    void getCharacter_returnsDetail() throws Exception {
+        var summary = new com.lumintra.backend.character.api.response.DesignerCharacterItem(
+                12L, "Samurai", null, null, null, 1, null, Instant.parse("2026-11-10T09:00:00Z"));
+        var version = new CharacterVersionResponse(25L, 1, "https://cdn/v1.gif", 8, 100, 1024, true, false,
+                null, null, Instant.parse("2026-11-10T09:00:00Z"));
+        when(getCharacterDetailUseCase.execute("4", false, 12L)).thenReturn(
+                new com.lumintra.backend.character.api.response.CharacterDetailResponse(summary, List.of(version)));
+        when(getCharacterDetailUseCase.execute("1", true, 12L)).thenReturn(
+                new com.lumintra.backend.character.api.response.CharacterDetailResponse(summary, List.of()));
+
+        mockMvc.perform(get("/api/management/characters/{id}", 12L)
+                        .with(SecurityMockMvcRequestPostProcessors.user("4").roles("DESIGNER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.character.characterId").value(12))
+                .andExpect(jsonPath("$.data.versions[0].versionId").value(25));
+        mockMvc.perform(get("/api/management/characters/{id}", 12L)
+                        .with(SecurityMockMvcRequestPostProcessors.user("1").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.versions").isEmpty());
+        mockMvc.perform(get("/api/management/characters/{id}", 12L)
+                        .with(SecurityMockMvcRequestPostProcessors.user("9").roles("CUSTOMER")))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     @DisplayName("CHR-06 [N]: DESIGNER retrieves own character versions successfully -> 200 OK")
     void listVersions_whenValidDesignerOwner_shouldReturnVersions() throws Exception {

@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -124,8 +125,13 @@ public class CommissionManagementPricingController {
                     )
             )
     })
-    public ResponseEntity<ApiResponse<ManagementCommissionPricingResponse>> getManagementPricing() {
-        ManagementCommissionPricingResponse response = getManagementCommissionPricingUseCase.execute();
+    public ResponseEntity<ApiResponse<ManagementCommissionPricingResponse>> getManagementPricing(
+            @Parameter(description = "PERF-22: `rules` also returns ruleDetails (every rule with its options), replacing one GET /rules/{ruleId} per rule", example = "rules")
+            @RequestParam(name = "expand", required = false)
+            @jakarta.validation.constraints.Pattern(regexp = "^rules$", message = "expand only supports 'rules'") String expand) {
+        ManagementCommissionPricingResponse response = expand == null
+                ? getManagementCommissionPricingUseCase.execute()
+                : getManagementCommissionPricingUseCase.execute(true);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

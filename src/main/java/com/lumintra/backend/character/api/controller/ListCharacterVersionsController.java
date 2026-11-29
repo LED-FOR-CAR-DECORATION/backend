@@ -1,6 +1,8 @@
 package com.lumintra.backend.character.api.controller;
 
+import com.lumintra.backend.character.api.response.CharacterDetailResponse;
 import com.lumintra.backend.character.api.response.CharacterVersionResponse;
+import com.lumintra.backend.character.application.GetCharacterDetailUseCase;
 import com.lumintra.backend.character.application.ListCharacterVersionsUseCase;
 import com.lumintra.backend.shared.exception.ErrorResponse;
 import com.lumintra.backend.shared.response.ApiResponse;
@@ -38,6 +40,32 @@ import java.util.List;
 public class ListCharacterVersionsController {
 
     private final ListCharacterVersionsUseCase listCharacterVersionsUseCase;
+    private final GetCharacterDetailUseCase getCharacterDetailUseCase;
+
+    @Operation(
+            summary = "Get one character with its versions",
+            description = "PERF-12: the character summary (same shape as the designer list item) and all versions, newest first. DESIGNER sees only own characters (403 otherwise); MANAGER/ADMIN see any. 404 when the character does not exist."
+    )
+    @SecurityRequirement(name = "bearerAuth")
+    @GetMapping("/api/management/characters/{id}")
+    @PreAuthorize("hasAnyRole('DESIGNER', 'MANAGER', 'ADMIN')")
+    public ResponseEntity<ApiResponse<CharacterDetailResponse>> getCharacter(
+            @Parameter(description = "Unique identifier of the character", required = true, example = "12")
+            @PathVariable("id") @Positive(message = "Character ID must be a positive integer.") Long id,
+            Authentication authentication
+    ) {
+        if (authentication == null || !authentication.isAuthenticated() || authentication instanceof AnonymousAuthenticationToken) {
+            throw new AuthenticationCredentialsNotFoundException("Authentication is required.");
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                getCharacterDetailUseCase.execute(authentication.getName(), isManagerOrAdmin(authentication), id)));
+    }
+
+    private static boolean isManagerOrAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(auth -> "ROLE_MANAGER".equals(auth) || "ROLE_ADMIN".equals(auth));
+    }
 
     @Operation(
             summary = "List character versions with store status",

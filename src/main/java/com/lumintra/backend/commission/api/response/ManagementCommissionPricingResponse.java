@@ -1,5 +1,6 @@
 package com.lumintra.backend.commission.api.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 
@@ -12,5 +13,9 @@ public record ManagementCommissionPricingResponse(
         List<ManagementPricingTierSummaryResponse> tiers,
 
         @Schema(description = "Summary list of all configuration rules (system and custom rules, active and inactive)")
-        List<ManagementPricingRuleSummaryResponse> rules
+        List<ManagementPricingRuleSummaryResponse> rules,
+
+        @Schema(description = "PERF-22: full detail of every rule (same items as GET /rules/{ruleId}), only with expand=rules", nullable = true)
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        List<ManagementPricingRuleResponse> ruleDetails
 ) {}
