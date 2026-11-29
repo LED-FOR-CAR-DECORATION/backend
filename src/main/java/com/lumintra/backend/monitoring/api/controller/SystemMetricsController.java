@@ -1,5 +1,6 @@
 package com.lumintra.backend.monitoring.api.controller;
 
+import com.lumintra.backend.monitoring.api.request.HistoryEndpointMetricsRequest;
 import com.lumintra.backend.monitoring.api.request.LiveEndpointMetricsRequest;
 import com.lumintra.backend.monitoring.api.request.LiveSystemMetricsRequest;
 import com.lumintra.backend.monitoring.api.request.MetricsHistoryRequest;
@@ -8,6 +9,7 @@ import com.lumintra.backend.monitoring.api.response.LiveSystemMetricsResponse;
 import com.lumintra.backend.monitoring.api.response.MetricsHistoryResponse;
 import com.lumintra.backend.monitoring.application.GetLiveSystemMetricsUseCase;
 import com.lumintra.backend.monitoring.application.GetMetricsHistoryUseCase;
+import com.lumintra.backend.monitoring.application.ListEndpointMetricsHistoryUseCase;
 import com.lumintra.backend.monitoring.application.ListLiveEndpointMetricsUseCase;
 import com.lumintra.backend.shared.exception.ErrorResponse;
 import com.lumintra.backend.shared.response.ApiResponse;
@@ -41,6 +43,7 @@ public class SystemMetricsController {
     private final GetLiveSystemMetricsUseCase getLiveSystemMetricsUseCase;
     private final GetMetricsHistoryUseCase getMetricsHistoryUseCase;
     private final ListLiveEndpointMetricsUseCase listLiveEndpointMetricsUseCase;
+    private final ListEndpointMetricsHistoryUseCase listEndpointMetricsHistoryUseCase;
 
     @Operation(
             summary = "Get live system metrics",
@@ -232,5 +235,67 @@ public class SystemMetricsController {
     public ResponseEntity<ApiResponse<MetricsHistoryResponse>> getMetricsHistory(
             @Valid @ModelAttribute MetricsHistoryRequest request) {
         return ResponseEntity.ok(ApiResponse.success(getMetricsHistoryUseCase.execute(request)));
+    }
+
+    @Operation(
+            summary = "List endpoint metrics history",
+            description = """
+                    Returns every endpoint (HTTP method + route template) that received requests in a range within the \
+                    last 30 days, with count, requests per minute, latency (avg, p50/p95/p99, max) and errors, as a page \
+                    that can be sorted and filtered by any column (same paging, sorting and filters as the live list). \
+                    Figures add up the stored per-minute summaries of every backend instance. 'from' is rounded down to \
+                    its minute and 'to' is cut off at the start of the current minute; 'meta' returns the range used \
+                    next to the paging fields (MON-06)."""
+    )
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "Endpoint metrics history retrieved successfully. A page past the end returns an empty list."
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "400",
+                    description = "Bad Request: missing or malformed from/to, paging, sort or filter values, or a min greater "
+                            + "than its max (VALIDATION_FAILED); or a range that is reversed, older than 30 days or starts "
+                            + "in the current minute or later (INVALID_METRICS_RANGE)",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(
+                                    name = "Range too old",
+                                    value = """
+                                            {
+                                              "code": "INVALID_METRICS_RANGE",
+                                              "message": "from must be within the last 30 days",
+                                              "status": 400,
+                                              "timestamp": "2026-11-29T03:00:00Z",
+                                              "traceId": "trace-12345"
+                                            }
+                                            """
+                            )
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized: missing, expired, or invalid JWT authentication token",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "403",
+                    description = "Forbidden: caller is not an ADMIN (BR-GEN-22)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))
+            )
+    })
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/history/endpoints")
+    public ResponseEntity<ApiResponse<List<EndpointMetricsItem>>> listEndpointMetricsHistory(
+            @Valid @ModelAttribute HistoryEndpointMetricsRequest request) {
+        ListEndpointMetricsHistoryUseCase.Result result = listEndpointMetricsHistoryUseCase.execute(request);
+        return ResponseEntity.ok(ApiResponse.success(result.items(), result.meta()));
     }
 }

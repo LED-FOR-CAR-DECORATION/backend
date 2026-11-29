@@ -7,6 +7,7 @@ import com.lumintra.backend.monitoring.api.request.MetricsHistoryRequest;
 import com.lumintra.backend.monitoring.api.response.MetricsHistoryResponse;
 import com.lumintra.backend.monitoring.application.GetLiveSystemMetricsUseCase;
 import com.lumintra.backend.monitoring.application.GetMetricsHistoryUseCase;
+import com.lumintra.backend.monitoring.application.ListEndpointMetricsHistoryUseCase;
 import com.lumintra.backend.monitoring.application.ListLiveEndpointMetricsUseCase;
 import com.lumintra.backend.shared.exception.GlobalExceptionHandler;
 import com.lumintra.backend.shared.exception.monitoring.InvalidMetricsRangeException;
@@ -57,6 +58,9 @@ class MetricsHistoryControllerTest {
 
     @MockitoBean
     private ListLiveEndpointMetricsUseCase listLiveEndpointMetricsUseCase;
+
+    @MockitoBean
+    private ListEndpointMetricsHistoryUseCase listEndpointMetricsHistoryUseCase;
 
     @MockitoBean
     private JwtTokenProvider jwtTokenProvider;
