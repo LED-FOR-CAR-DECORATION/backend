@@ -26,10 +26,10 @@ public class ListProductsUseCase {
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
 
-    @Cacheable(value = StoreCacheNames.PRODUCTS, key = "#request.toCacheKey()", unless = "#result == null")
+    @Cacheable(value = StoreCacheNames.PRODUCTS, key = "#request.toCacheKey()", condition = "#request.cacheable()", unless = "#result == null")
     @Transactional(readOnly = true)
     public ProductListResponse execute(ProductFilterRequest request) {
-        Pageable pageable = PageRequest.of(request.page(), request.size());
+        Pageable pageable = PageRequest.of(request.page(), request.size(), ProductSpecifications.toSort(request.sort()));
 
         Page<ProductEntity> productPage = productRepository.findAll(
                 ProductSpecifications.withFilter(request),

@@ -41,26 +41,31 @@ public class ListManagedStoreProductsUseCase {
         );
 
         List<ManagedStoreProductResponse.Item> items = resultPage.getContent().stream()
-                .map(entity -> ManagedStoreProductResponse.Item.builder()
-                        .productId(entity.getProductId())
-                        .productName(entity.getProductName())
-                        .description(entity.getDescription())
-                        .productType(entity.getProductType())
-                        .status(entity.getStatus())
-                        .basePrice(entity.getBasePrice())
-                        .thumbnailUrl(entity.getThumbnailUrl())
-                        .galleryUrls(entity.getGalleryUrls() != null
-                                ? List.copyOf(entity.getGalleryUrls())
-                                : Collections.emptyList())
-                        .tags(productMapper.toTagItemList(entity.getTags()))
-                        .createdAt(entity.getCreatedAt())
-                        .updatedAt(entity.getUpdatedAt())
-                        .build())
+                .map(entity -> toItem(entity, productMapper))
                 .toList();
 
         return ManagedStoreProductResponse.builder()
                 .items(items)
                 .meta(PaginationMeta.from(resultPage))
+                .build();
+    }
+
+    /** Shared with {@link GetManagedStoreProductDetailUseCase} so list and detail stay identical. */
+    static ManagedStoreProductResponse.Item toItem(ProductEntity entity, ProductMapper productMapper) {
+        return ManagedStoreProductResponse.Item.builder()
+                .productId(entity.getProductId())
+                .productName(entity.getProductName())
+                .description(entity.getDescription())
+                .productType(entity.getProductType())
+                .status(entity.getStatus())
+                .basePrice(entity.getBasePrice())
+                .thumbnailUrl(entity.getThumbnailUrl())
+                .galleryUrls(entity.getGalleryUrls() != null
+                        ? List.copyOf(entity.getGalleryUrls())
+                        : Collections.emptyList())
+                .tags(productMapper.toTagItemList(entity.getTags()))
+                .createdAt(entity.getCreatedAt())
+                .updatedAt(entity.getUpdatedAt())
                 .build();
     }
 }

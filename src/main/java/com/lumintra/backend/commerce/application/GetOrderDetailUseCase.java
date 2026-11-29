@@ -105,7 +105,8 @@ public class GetOrderDetailUseCase {
         return response;
     }
 
-    private boolean shouldBuildActivePaymentInstructions(
+    /** Shared with {@link ListOrdersUseCase} so `expand=detail` returns the same payment instructions. */
+    static boolean shouldBuildActivePaymentInstructions(
             OrderEntity order,
             PaymentTransactionEntity payment,
             Instant now) {

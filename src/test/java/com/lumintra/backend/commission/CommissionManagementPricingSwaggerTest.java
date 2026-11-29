@@ -48,7 +48,7 @@ class CommissionManagementPricingSwaggerTest {
         assertThat(preAuth).isNotNull();
         assertThat(preAuth.value()).contains("MANAGER", "ADMIN");
 
-        Method summaryMethod = CommissionManagementPricingController.class.getMethod("getManagementPricing");
+        Method summaryMethod = CommissionManagementPricingController.class.getMethod("getManagementPricing", String.class);
         assertMethodOpenApi(summaryMethod, "200", ManagementCommissionPricingResponse.class, "200", "401", "403", "500");
 
         Method tierDetailMethod = CommissionManagementPricingController.class.getMethod("getManagementPricingTierDetail", Long.class);

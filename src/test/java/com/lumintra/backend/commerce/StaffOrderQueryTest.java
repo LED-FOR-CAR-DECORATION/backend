@@ -1,5 +1,7 @@
 package com.lumintra.backend.commerce;
 
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderStatusCountRow;
+
 import com.lumintra.backend.commerce.api.request.StaffOrderFilterRequest;
 import com.lumintra.backend.commerce.domain.model.DeliveryStatus;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
@@ -190,5 +192,59 @@ class StaffOrderQueryTest {
 
         assertThat(paymentRows).hasSize(2);
         assertThat(paymentRows.getFirst().status()).isEqualTo(PaymentStatus.SUCCESS);
+    }
+
+    @Test
+    @DisplayName("PERF-01 UTCID01 [N]: several statuses are matched in one query and still require a delivery record")
+    void withStaffFulfillmentFilter_multipleStatuses_matchesAnyOfThem() {
+        OrderEntity processing = persistOrder(401L, OrderType.PHYSICAL, OrderStatus.PROCESSING, true, DeliveryStatus.PENDING);
+        OrderEntity shipping = persistOrder(402L, OrderType.PHYSICAL, OrderStatus.SHIPPING, true, DeliveryStatus.SHIPPING);
+        persistOrder(403L, OrderType.PHYSICAL, OrderStatus.COMPLETED, true, DeliveryStatus.DELIVERED);
+        persistOrder(404L, OrderType.DIGITAL, OrderStatus.SHIPPING, false, null);
+        entityManager.clear();
+
+        StaffOrderFilterRequest filter = new StaffOrderFilterRequest(
+                List.of(OrderStatus.PROCESSING, OrderStatus.SHIPPING), null, null, null, 0, 10);
+        Page<OrderEntity> page = orderRepository.findAll(
+                OrderSpecifications.withStaffFulfillmentFilter(filter), PageRequest.of(0, 10, DEFAULT_SORT));
+
+        assertThat(page.getContent()).extracting(OrderEntity::getOrderId)
+                .containsExactlyInAnyOrder(processing.getOrderId(), shipping.getOrderId());
+    }
+
+    @Test
+    @DisplayName("PERF-02 UTCID01 [N]: status counts only include orders with a delivery record")
+    void countStaffFulfillmentOrdersByStatus_groupsDeliveryOrders() {
+        persistOrder(501L, OrderType.PHYSICAL, OrderStatus.PROCESSING, true, DeliveryStatus.PENDING);
+        persistOrder(502L, OrderType.PHYSICAL, OrderStatus.PROCESSING, true, DeliveryStatus.PENDING);
+        persistOrder(503L, OrderType.PHYSICAL, OrderStatus.SHIPPING, true, DeliveryStatus.SHIPPING);
+        persistOrder(504L, OrderType.DIGITAL, OrderStatus.PROCESSING, false, null);
+        entityManager.clear();
+
+        List<OrderStatusCountRow> rows = orderRepository.countStaffFulfillmentOrdersByStatus();
+
+        assertThat(rows).extracting(OrderStatusCountRow::status, OrderStatusCountRow::total)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(OrderStatus.PROCESSING, 2L),
+                        org.assertj.core.groups.Tuple.tuple(OrderStatus.SHIPPING, 1L));
+    }
+
+    @Test
+    @DisplayName("PERF-01 UTCID02 [N]: batch lookups return deliveries and latest-first payments of several orders")
+    void batchDetailLookups_returnRowsOfEveryOrder() {
+        OrderEntity first = persistOrder(601L, OrderType.PHYSICAL, OrderStatus.PROCESSING, true, DeliveryStatus.PENDING);
+        OrderEntity second = persistOrder(602L, OrderType.PHYSICAL, OrderStatus.PROCESSING, true, DeliveryStatus.ASSIGNED);
+        persistPayment(first.getOrderId(), PaymentStatus.FAILED, "TX-B1");
+        persistPayment(first.getOrderId(), PaymentStatus.SUCCESS, "TX-B2");
+        persistPayment(second.getOrderId(), PaymentStatus.PENDING, "TX-B3");
+        entityManager.clear();
+
+        List<Long> ids = List.of(first.getOrderId(), second.getOrderId());
+        assertThat(orderDeliveryRepository.findAllByOrder_OrderIdIn(ids)).hasSize(2);
+        List<PaymentTransactionEntity> payments =
+                paymentTransactionRepository.findAllByOrderIdInOrderByCreatedAtDescPaymentIdDesc(ids);
+        assertThat(payments).hasSize(3);
+        assertThat(payments.stream().filter(p -> p.getOrderId().equals(first.getOrderId())).findFirst())
+                .get().extracting(PaymentTransactionEntity::getTransactionCode).isEqualTo("TX-B2");
     }
 }

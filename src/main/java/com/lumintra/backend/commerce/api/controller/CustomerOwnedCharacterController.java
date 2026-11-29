@@ -9,6 +9,7 @@ import com.lumintra.backend.shared.exception.ErrorResponse;
 import com.lumintra.backend.shared.exception.iam.InvalidCredentialsException;
 import com.lumintra.backend.shared.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -24,6 +25,7 @@ import org.springframework.security.authentication.AuthenticationCredentialsNotF
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -98,10 +100,14 @@ public class CustomerOwnedCharacterController {
     @GetMapping("/api/customer/characters/owned")
     @PreAuthorize("hasRole('CUSTOMER')")
     public ResponseEntity<ApiResponse<List<CustomerOwnedCharacterResponse>>> listOwnedCharacters(
+            @Parameter(description = "PERF-07: also return accepted artwork of completed commissions (sourceType=COMMISSION, characterId null), merged by date", example = "true")
+            @RequestParam(name = "includeCommissions", defaultValue = "false") boolean includeCommissions,
             Authentication authentication
     ) {
         Long customerId = extractCustomerId(authentication);
-        List<CustomerOwnedCharacterResponse> ownedCharacters = listCustomerOwnedCharactersUseCase.execute(customerId);
+        List<CustomerOwnedCharacterResponse> ownedCharacters = includeCommissions
+                ? listCustomerOwnedCharactersUseCase.execute(customerId, true)
+                : listCustomerOwnedCharactersUseCase.execute(customerId);
         return ResponseEntity.ok(ApiResponse.success(ownedCharacters));
     }
 

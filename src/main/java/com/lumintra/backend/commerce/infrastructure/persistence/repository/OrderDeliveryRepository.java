@@ -19,6 +19,9 @@ public interface OrderDeliveryRepository extends JpaRepository<OrderDeliveryEnti
 
     Optional<OrderDeliveryEntity> findByOrder_OrderId(Long orderId);
 
+    /** PERF-01: deliveries of a whole page of orders (list `expand=detail`). */
+    List<OrderDeliveryEntity> findAllByOrder_OrderIdIn(Collection<Long> orderIds);
+
     Optional<OrderDeliveryEntity> findFirstByTrackingNumberOrderByDeliveryIdDesc(String trackingNumber);
 
     @Query("""

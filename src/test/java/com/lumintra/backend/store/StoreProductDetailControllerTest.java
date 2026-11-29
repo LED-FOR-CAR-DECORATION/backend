@@ -9,6 +9,7 @@ import com.lumintra.backend.shared.security.SecurityConfig;
 import com.lumintra.backend.store.api.controller.StoreProductController;
 import com.lumintra.backend.store.api.response.ProductDetailResponse;
 import com.lumintra.backend.store.application.GetProductDetailUseCase;
+import com.lumintra.backend.store.application.GetProductFacetsUseCase;
 import com.lumintra.backend.store.application.ListProductsUseCase;
 import com.lumintra.backend.store.domain.model.BundleItemType;
 import com.lumintra.backend.store.domain.model.ProductStatus;
@@ -47,6 +48,9 @@ class StoreProductDetailControllerTest {
 
     @MockitoBean
     private GetProductDetailUseCase getProductDetailUseCase;
+
+    @MockitoBean
+    private GetProductFacetsUseCase getProductFacetsUseCase;
 
     @MockitoBean
     private JwtTokenProvider jwtTokenProvider;

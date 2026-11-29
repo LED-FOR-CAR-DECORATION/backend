@@ -4,6 +4,8 @@ import com.lumintra.backend.character.domain.model.CharacterVersionSnapshot;
 import com.lumintra.backend.character.domain.service.CharacterLookupService;
 import com.lumintra.backend.commerce.api.response.CustomerActiveSubscriptionResponse;
 import com.lumintra.backend.commerce.api.response.CustomerOwnedCharacterResponse;
+import com.lumintra.backend.commerce.domain.model.CommissionArtworkSnapshot;
+import com.lumintra.backend.commerce.domain.service.CustomerCommissionArtworkLookupService;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OwnedCharacterEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
@@ -33,6 +35,44 @@ public class ListCustomerOwnedCharactersUseCase {
     private final CharacterLookupService characterLookupService;
     private final ProductLookupService productLookupService;
     private final CustomerSubscriptionEntitlementService customerSubscriptionEntitlementService;
+    private final CustomerCommissionArtworkLookupService customerCommissionArtworkLookupService;
+
+    /**
+     * PERF-07: purchases plus accepted commission artwork, newest first. The client used to page through completed
+     * commissions and load each detail to find the accepted image.
+     */
+    @Transactional(readOnly = true)
+    public List<CustomerOwnedCharacterResponse> execute(Long customerId, boolean includeCommissions) {
+        List<CustomerOwnedCharacterResponse> owned = execute(customerId);
+        if (!includeCommissions) {
+            return owned;
+        }
+        List<CommissionArtworkSnapshot> artwork = customerCommissionArtworkLookupService.findAcceptedArtwork(customerId);
+        if (artwork.isEmpty()) {
+            return owned;
+        }
+        List<CustomerOwnedCharacterResponse> merged = new ArrayList<>(owned);
+        for (CommissionArtworkSnapshot item : artwork) {
+            merged.add(new CustomerOwnedCharacterResponse(
+                    null,
+                    item.title(),
+                    item.imageUrl(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    item.targetMatrixDimensions() != null ? "Commission · " + item.targetMatrixDimensions() : "Commission",
+                    item.totalPrice(),
+                    item.completedAt(),
+                    false,
+                    CustomerOwnedCharacterResponse.SOURCE_COMMISSION,
+                    item.commissionId(),
+                    item.submissionId()));
+        }
+        merged.sort(Comparator.comparing(CustomerOwnedCharacterResponse::purchasedAt,
+                Comparator.nullsLast(Comparator.reverseOrder())));
+        return merged;
+    }
 
     @Transactional(readOnly = true)
     public List<CustomerOwnedCharacterResponse> execute(Long customerId) {

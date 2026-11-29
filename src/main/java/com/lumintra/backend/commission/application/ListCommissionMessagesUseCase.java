@@ -3,6 +3,7 @@ package com.lumintra.backend.commission.application;
 import com.lumintra.backend.commission.api.response.CommissionMessageResponse;
 import com.lumintra.backend.commission.domain.model.CommissionMessageSenderRole;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionMessageEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.mapper.CommissionMessageMapper;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionMessageRepository;
@@ -13,9 +14,12 @@ import com.lumintra.backend.shared.exception.commission. InvalidCommissionStatus
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -31,12 +35,65 @@ public class ListCommissionMessagesUseCase {
     private final CommissionMessageRepository commissionMessageRepository;
     private final CommissionMessageMapper commissionMessageMapper;
 
+    /** PERF-04: default and maximum page size when {@code after}/{@code before} is used. */
+    public static final int DEFAULT_PAGE_LIMIT = 50;
+    public static final int MAX_PAGE_LIMIT = 200;
+
+    /** Full chronological history (original CMS-11 contract). */
     @Transactional(readOnly = true)
     public List<CommissionMessageResponse> execute(
             Long commissionId,
             Long callerId,
             CommissionMessageSenderRole callerRole) {
+        return execute(commissionId, callerId, callerRole, null, null, null);
+    }
 
+    /**
+     * PERF-04: incremental history. {@code afterMessageId} returns messages newer than that id (catch-up after a
+     * reconnect), {@code beforeMessageId} returns the page older than that id (scroll back). Both are returned oldest
+     * first. Without either, the full history is returned as before.
+     */
+    @Transactional(readOnly = true)
+    public List<CommissionMessageResponse> execute(
+            Long commissionId,
+            Long callerId,
+            CommissionMessageSenderRole callerRole,
+            Long afterMessageId,
+            Long beforeMessageId,
+            Integer limit) {
+
+        requireReadableChat(commissionId, callerId, callerRole);
+
+        if (afterMessageId == null && beforeMessageId == null) {
+            return commissionMessageRepository.findAllByCommissionIdOrderByCreatedAtAsc(commissionId)
+                    .stream()
+                    .map(commissionMessageMapper::toResponse)
+                    .toList();
+        }
+
+        Limit pageLimit = Limit.of(normalizeLimit(limit));
+        if (afterMessageId != null) {
+            return commissionMessageRepository
+                    .findByCommissionIdAndMessageIdGreaterThanOrderByMessageIdAsc(commissionId, afterMessageId, pageLimit)
+                    .stream()
+                    .map(commissionMessageMapper::toResponse)
+                    .toList();
+        }
+
+        List<CommissionMessageEntity> newestFirst = new ArrayList<>(commissionMessageRepository
+                .findByCommissionIdAndMessageIdLessThanOrderByMessageIdDesc(commissionId, beforeMessageId, pageLimit));
+        Collections.reverse(newestFirst);
+        return newestFirst.stream().map(commissionMessageMapper::toResponse).toList();
+    }
+
+    static int normalizeLimit(Integer limit) {
+        if (limit == null || limit <= 0) {
+            return DEFAULT_PAGE_LIMIT;
+        }
+        return Math.min(limit, MAX_PAGE_LIMIT);
+    }
+
+    private void requireReadableChat(Long commissionId, Long callerId, CommissionMessageSenderRole callerRole) {
         CommissionRequestEntity commission = commissionRequestRepository.findById(commissionId)
                 .orElseThrow(() -> new CommissionNotFoundException("Commission request not found with id: " + commissionId));
 
@@ -49,15 +106,10 @@ public class ListCommissionMessagesUseCase {
 
         // AC02: Return chronological messages once status is at least PAID (active chat states + COMPLETED)
         CommissionStatus status = commission.getStatus();
-        if (status == null || (!status.isChatActive() && status != CommissionStatus.COMPLETED)) {
+        if (status == null || !status.isChatReadable()) {
             throw new InvalidCommissionStatusTransitionException(
                     "Commission chat history is not available in status: " + status
             );
         }
-
-        return commissionMessageRepository.findAllByCommissionIdOrderByCreatedAtAsc(commissionId)
-                .stream()
-                .map(commissionMessageMapper::toResponse)
-                .toList();
     }
 }

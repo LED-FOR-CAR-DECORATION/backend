@@ -18,6 +18,11 @@ public interface CommissionSubmissionRepository extends JpaRepository<Commission
 
     Optional<CommissionSubmissionEntity> findTopByCommissionIdOrderByVersionNumberDesc(Long commissionId);
 
+    /** PERF-07: accepted submissions of many commissions in one query. */
+    List<CommissionSubmissionEntity> findAllBySubmissionIdInAndStatus(
+            Collection<Long> submissionIds,
+            CommissionSubmissionStatus status);
+
     Optional<CommissionSubmissionEntity> findBySubmissionIdAndCommissionId(Long submissionId, Long commissionId);
 
     Optional<CommissionSubmissionEntity> findTopByCommissionIdAndStatusOrderByVersionNumberDesc(

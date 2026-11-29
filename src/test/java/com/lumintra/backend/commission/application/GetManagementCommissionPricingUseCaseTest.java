@@ -37,6 +37,9 @@ class GetManagementCommissionPricingUseCaseTest {
     @Mock
     private CommissionPriceConfigRepository configRepository;
 
+    @Mock
+    private com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPriceOptionRepository optionRepository;
+
     private GetManagementCommissionPricingUseCase useCase;
 
     private CommissionPricingTierEntity customTier;
@@ -56,7 +59,7 @@ class GetManagementCommissionPricingUseCaseTest {
     void setUp() {
         PricingInvariantValidator validator = new PricingInvariantValidator();
         CommissionPricingMapper mapper = new CommissionPricingMapper(validator);
-        useCase = new GetManagementCommissionPricingUseCase(tierRepository, configRepository, mapper);
+        useCase = new GetManagementCommissionPricingUseCase(tierRepository, configRepository, mapper, optionRepository);
 
         formatConfig = CommissionPriceConfigEntity.builder()
                 .configId(10L)
@@ -286,5 +289,38 @@ class GetManagementCommissionPricingUseCaseTest {
         assertThat(response).isNotNull();
         assertThat(response.tiers()).isEmpty();
         assertThat(response.rules()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("PERF-22 UTCID05 [N]: expand=rules returns every rule detail with options and parent codes, parents loaded once")
+    void execute_expandRules_returnsDetailsWithParents() {
+        when(tierRepository.findAllByOrderByDisplayOrderAsc()).thenReturn(List.of(basicTier, customTier));
+        when(configRepository.findAllWithOptionsOrderByDisplayOrderAsc())
+                .thenReturn(List.of(formatConfig, animationFramesConfig, inactiveCustomConfig));
+        when(optionRepository.findAllById(java.util.Set.of(2L))).thenReturn(List.of(animatedOption));
+
+        ManagementCommissionPricingResponse response = useCase.execute(true);
+
+        assertThat(response.rules()).hasSize(3);
+        assertThat(response.ruleDetails()).hasSize(3);
+        var format = response.ruleDetails().getFirst();
+        assertThat(format.description()).isEqualTo("Chọn định dạng ảnh tĩnh hoặc ảnh động GIF");
+        assertThat(format.options()).extracting(o -> o.optionCode())
+                .containsExactly("STATIC_IMAGE", "ANIMATED_GIF", "DEPRECATED_OPT");
+        var frames = response.ruleDetails().get(1);
+        assertThat(frames.dependsOnRuleKey()).isEqualTo("FORMAT_TYPE");
+        assertThat(frames.dependsOnOptionCode()).isEqualTo("ANIMATED_GIF");
+        assertThat(response.ruleDetails().get(2).options()).isEmpty();
+        org.mockito.Mockito.verify(configRepository, org.mockito.Mockito.never()).findAllByOrderByDisplayOrderAsc();
+    }
+
+    @Test
+    @DisplayName("PERF-22 UTCID06 [N]: without expand the overview has no ruleDetails and no option lookup")
+    void execute_withoutExpand_hasNoDetails() {
+        when(tierRepository.findAllByOrderByDisplayOrderAsc()).thenReturn(List.of());
+        when(configRepository.findAllByOrderByDisplayOrderAsc()).thenReturn(List.of(formatConfig));
+
+        assertThat(useCase.execute().ruleDetails()).isNull();
+        org.mockito.Mockito.verifyNoInteractions(optionRepository);
     }
 }

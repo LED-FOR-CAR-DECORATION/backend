@@ -1,5 +1,6 @@
 package com.lumintra.backend.commerce.api.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -38,8 +39,43 @@ public record CustomerOwnedCharacterResponse(
         Instant purchasedAt,
 
         @Schema(description = "True when access is granted via an active All-Access subscription rather than individual purchase", example = "false")
-        boolean unlockedBySubscription
+        boolean unlockedBySubscription,
+
+        @Schema(description = "Where the item comes from: ORDER (store purchase), GRANT (granted without order), SUBSCRIPTION (All-Access) or COMMISSION (accepted commission artwork, only with includeCommissions=true)", example = "ORDER")
+        String sourceType,
+
+        @Schema(description = "Commission identifier (COMMISSION items only)", example = "31", nullable = true)
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Long commissionId,
+
+        @Schema(description = "Accepted submission identifier (COMMISSION items only)", example = "77", nullable = true)
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Long submissionId
 ) {
+    public static final String SOURCE_ORDER = "ORDER";
+    public static final String SOURCE_GRANT = "GRANT";
+    public static final String SOURCE_SUBSCRIPTION = "SUBSCRIPTION";
+    public static final String SOURCE_COMMISSION = "COMMISSION";
+
+    public CustomerOwnedCharacterResponse(
+            Long characterId,
+            String characterName,
+            String previewGifUrl,
+            Integer frameCount,
+            Integer frameDelayMs,
+            Long orderId,
+            Long storeProductId,
+            String productName,
+            BigDecimal purchasedPrice,
+            Instant purchasedAt,
+            boolean unlockedBySubscription
+    ) {
+        this(characterId, characterName, previewGifUrl, frameCount, frameDelayMs,
+                orderId, storeProductId, productName, purchasedPrice, purchasedAt, unlockedBySubscription,
+                unlockedBySubscription ? SOURCE_SUBSCRIPTION : (orderId != null ? SOURCE_ORDER : SOURCE_GRANT),
+                null, null);
+    }
+
     public CustomerOwnedCharacterResponse(
             Long characterId,
             String characterName,

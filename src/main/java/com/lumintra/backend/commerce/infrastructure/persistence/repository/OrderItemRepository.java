@@ -25,6 +25,9 @@ public interface OrderItemRepository extends JpaRepository<OrderItemEntity, Long
 
     List<OrderItemEntity> findAllByOrder_OrderIdOrderByOrderItemIdAsc(Long orderId);
 
+    /** PERF-01: line items of a whole page of orders (list `expand=detail`). */
+    List<OrderItemEntity> findAllByOrder_OrderIdInOrderByOrderItemIdAsc(Collection<Long> orderIds);
+
     boolean existsByProductId(Long productId);
     @Query("SELECT oi FROM OrderItemEntity oi JOIN FETCH oi.order WHERE oi.orderItemId IN :orderItemIds")
     List<OrderItemEntity> findWithOrderByOrderItemIdIn(@Param("orderItemIds") Collection<Long> orderItemIds);

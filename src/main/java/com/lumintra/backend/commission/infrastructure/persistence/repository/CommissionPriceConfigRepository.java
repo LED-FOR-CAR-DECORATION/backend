@@ -25,6 +25,10 @@ public interface CommissionPriceConfigRepository extends JpaRepository<Commissio
 
     List<CommissionPriceConfigEntity> findAllByOrderByDisplayOrderAsc();
 
+    /** PERF-22: every rule (active and inactive) with its options in one query. */
+    @Query("SELECT DISTINCT c FROM CommissionPriceConfigEntity c LEFT JOIN FETCH c.options ORDER BY c.displayOrder ASC")
+    List<CommissionPriceConfigEntity> findAllWithOptionsOrderByDisplayOrderAsc();
+
     @Query("SELECT DISTINCT c FROM CommissionPriceConfigEntity c LEFT JOIN FETCH c.options o WHERE c.isActive = true ORDER BY c.displayOrder ASC")
     List<CommissionPriceConfigEntity> findActiveWithActiveOptions();
 

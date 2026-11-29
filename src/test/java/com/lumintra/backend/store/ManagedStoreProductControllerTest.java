@@ -17,7 +17,9 @@ import com.lumintra.backend.shared.security.SecurityConfig;
 import com.lumintra.backend.store.api.controller.ManagedStoreProductController;
 import com.lumintra.backend.store.api.response.CreatedStoreProductResponse;
 import com.lumintra.backend.store.api.response.ManagedStoreProductResponse;
+import com.lumintra.backend.store.application.CountManagedStoreProductsByStatusUseCase;
 import com.lumintra.backend.store.application.CreateStoreProductUseCase;
+import com.lumintra.backend.store.application.GetManagedStoreProductDetailUseCase;
 import com.lumintra.backend.store.application.ListManagedStoreProductsUseCase;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
@@ -44,6 +46,8 @@ class ManagedStoreProductControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean CreateStoreProductUseCase useCase;
     @MockitoBean ListManagedStoreProductsUseCase listUseCase;
+    @MockitoBean GetManagedStoreProductDetailUseCase detailUseCase;
+    @MockitoBean CountManagedStoreProductsByStatusUseCase statusCountsUseCase;
     @MockitoBean JwtTokenProvider jwt;
     @MockitoBean TokenBlacklistService blacklist;
     @MockitoBean Tracer tracer;
@@ -79,6 +83,37 @@ class ManagedStoreProductControllerTest {
         mvc.perform(get(PATH).with(user("1").roles("CUSTOMER"))).andExpect(status().isForbidden());
         mvc.perform(get(PATH).param("status", "INVALID").with(user("1").roles("MANAGER")))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void perf15_detailAndStatusCountsForManagers() throws Exception {
+        var item = ManagedStoreProductResponse.Item.builder()
+                .productId(7L)
+                .productName("Draft")
+                .productType(ProductType.CHARACTER)
+                .status(ProductStatus.UNPUBLISHED)
+                .galleryUrls(List.of())
+                .tags(List.of())
+                .build();
+        when(detailUseCase.execute(7L)).thenReturn(item);
+        when(statusCountsUseCase.execute(ProductType.CHARACTER)).thenReturn(
+                new com.lumintra.backend.store.api.response.ProductStatusCountsResponse(5L, List.of(
+                        new com.lumintra.backend.store.api.response.ProductStatusCountsResponse.StatusCount(ProductStatus.UNPUBLISHED, 1L),
+                        new com.lumintra.backend.store.api.response.ProductStatusCountsResponse.StatusCount(ProductStatus.PUBLISHED, 4L))));
+
+        mvc.perform(get(PATH + "/7").with(user("1").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.productId").value(7))
+                .andExpect(jsonPath("$.data.status").value("UNPUBLISHED"));
+        mvc.perform(get(PATH + "/status-counts").param("productType", "CHARACTER").with(user("1").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(5))
+                .andExpect(jsonPath("$.data.counts[1].status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.data.counts[1].count").value(4));
+
+        mvc.perform(get(PATH + "/7").with(user("1").roles("CUSTOMER"))).andExpect(status().isForbidden());
+        mvc.perform(get(PATH + "/status-counts").with(user("1").roles("DESIGNER"))).andExpect(status().isForbidden());
+        mvc.perform(get(PATH + "/0").with(user("1").roles("MANAGER"))).andExpect(status().isBadRequest());
     }
 
     @Test

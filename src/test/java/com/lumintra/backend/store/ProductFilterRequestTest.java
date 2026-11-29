@@ -6,6 +6,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -55,5 +56,31 @@ class ProductFilterRequestTest {
         ProductFilterRequest req2 = new ProductFilterRequest(ProductType.CHARACTER, "anime", new BigDecimal("50.00"), null, 0, 20);
 
         assertThat(req1.toCacheKey()).isEqualTo(req2.toCacheKey());
+    }
+
+    @Test
+    @DisplayName("PERF-09 UTCID05 [N]: tags are normalized and appended to the key; equivalent lists share a key")
+    void tagsAndSort_areAppendedToKey() {
+        ProductFilterRequest req1 = new ProductFilterRequest(null, null, List.of("Anime, cyberpunk", " ANIME "), null, null, null, "priceAsc", 0, 20);
+        ProductFilterRequest req2 = new ProductFilterRequest(null, null, List.of("cyberpunk", "anime"), null, null, null, "priceAsc", 0, 20);
+
+        assertThat(req1.tags()).containsExactly("anime", "cyberpunk");
+        assertThat(req1.toCacheKey()).isEqualTo("p=0:s=20:t=ALL:tag=ALL:min=0:max=INF:tags=anime,cyberpunk:sort=priceAsc");
+        assertThat(req1.toCacheKey()).isEqualTo(req2.toCacheKey());
+    }
+
+    @Test
+    @DisplayName("PERF-09 UTCID06 [B]: blank tags/q/sort behave as omitted; free-text searches are not cacheable")
+    void blankValues_areIgnored_andSearchIsNotCacheable() {
+        ProductFilterRequest blank = new ProductFilterRequest(null, null, List.of(" ", ""), "  ", null, null, " ", 0, 20);
+        assertThat(blank.tags()).isNull();
+        assertThat(blank.q()).isNull();
+        assertThat(blank.sort()).isNull();
+        assertThat(blank.cacheable()).isTrue();
+        assertThat(blank.toCacheKey()).isEqualTo("p=0:s=20:t=ALL:tag=ALL:min=0:max=INF");
+
+        ProductFilterRequest search = new ProductFilterRequest(null, null, null, " samurai ", null, null, null, 0, 20);
+        assertThat(search.q()).isEqualTo("samurai");
+        assertThat(search.cacheable()).isFalse();
     }
 }

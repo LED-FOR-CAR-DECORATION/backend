@@ -15,6 +15,9 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
     Optional<PaymentTransactionEntity> findFirstByOrderIdOrderByCreatedAtDescPaymentIdDesc(Long orderId);
 
+    /** PERF-01: payments of a whole page of orders, latest first (list `expand=detail`). */
+    List<PaymentTransactionEntity> findAllByOrderIdInOrderByCreatedAtDescPaymentIdDesc(Collection<Long> orderIds);
+
     @Query("""
             SELECT new com.lumintra.backend.commerce.infrastructure.persistence.repository.PaymentSummaryRow(
                 pt.orderId,

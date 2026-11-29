@@ -1,6 +1,7 @@
 package com.lumintra.backend.commerce;
 
 import com.lumintra.backend.commerce.api.request.StaffOrderFilterRequest;
+import com.lumintra.backend.commerce.api.response.StaffOrderDetailResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderListResponse;
 import com.lumintra.backend.commerce.application.ListStaffOrdersUseCase;
 import com.lumintra.backend.commerce.domain.model.DeliveryStatus;
@@ -79,6 +80,9 @@ class ListStaffOrdersUseCaseTest {
     @Mock
     private CustomerLookupService customerLookupService;
 
+    @Mock
+    private com.lumintra.backend.commerce.application.OrderDetailBatchLoader orderDetailBatchLoader;
+
     private ListStaffOrdersUseCase useCase;
 
     @BeforeEach
@@ -91,7 +95,8 @@ class ListStaffOrdersUseCaseTest {
                 paymentTransactionRepository,
                 productLookupService,
                 customerLookupService,
-                new OrderMapper()
+                new OrderMapper(),
+                orderDetailBatchLoader
         );
     }
 
@@ -264,5 +269,34 @@ class ListStaffOrdersUseCaseTest {
         assertThatThrownBy(() -> useCase.execute("7", new StaffOrderFilterRequest()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("PostgreSQL timeout");
+    }
+
+    @Test
+    @DisplayName("PERF-01 UTCID05 [N]: expand=detail embeds the staff detail with the customer profile from the page lookup")
+    void execute_expandDetail_embedsStaffDetail() {
+        OrderEntity order = OrderEntity.of(
+                102L, 15L, 10L,
+                new BigDecimal("250000.00"), BigDecimal.ZERO, new BigDecimal("250000.00"),
+                OrderType.PHYSICAL, OrderStatus.PROCESSING, Instant.parse("2026-11-10T17:00:00Z"));
+        order.setCreatedAt(Instant.parse("2026-11-10T16:45:00Z"));
+        when(internalEmployeeAccessService.requireActiveEmployeeAccountId("7", ALLOWED_ROLES)).thenReturn(7L);
+        when(orderRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(order), PageRequest.of(0, 10), 1));
+        when(orderItemRepository.findSummaryRowsByOrderIds(List.of(102L))).thenReturn(List.of());
+        when(orderDeliveryRepository.findSummaryRowsByOrderIds(List.of(102L))).thenReturn(List.of());
+        when(paymentTransactionRepository.findSummaryRowsByOrderIds(List.of(102L))).thenReturn(List.of());
+        when(customerLookupService.findProfilesByCustomerIds(Set.of(15L)))
+                .thenReturn(Map.of(15L, new CustomerProfileSnapshot(15L, "Nguyen Van A", "0909111222", "customer@example.com")));
+        when(orderDetailBatchLoader.load(List.of(102L))).thenReturn(
+                new com.lumintra.backend.commerce.application.OrderDetailBatchLoader.OrderDetailBatch(
+                        Map.of(), Map.of(), Map.of(), Map.of(), Map.of()));
+
+        StaffOrderListResponse response = useCase.execute("7", new StaffOrderFilterRequest(
+                List.of(OrderStatus.PROCESSING), null, null, "detail", 0, 10));
+
+        StaffOrderDetailResponse detail = response.items().getFirst().detail();
+        assertThat(detail).isNotNull();
+        assertThat(detail.orderId()).isEqualTo(102L);
+        assertThat(detail.customer().fullName()).isEqualTo("Nguyen Van A");
     }
 }

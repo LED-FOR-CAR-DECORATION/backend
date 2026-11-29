@@ -107,7 +107,8 @@ public class LinkOrderFulfillmentDeviceUseCase {
         ProductSnapshot product = productLookupService.findSnapshotById(orderItem.getProductId())
                 .orElseThrow(() -> new ProductNotFoundException("Product not found: " + orderItem.getProductId()));
 
-        HardwareItemRequirement requirement = resolveItemRequirement(orderItem, product);
+        FulfillmentRequirements.Requirement requirement =
+                FulfillmentRequirements.resolve(orderItem, product, bundleLookupService);
 
         long currentItemFulfilled = orderItemFulfillmentRepository.countByOrderItem_OrderItemId(orderItem.getOrderItemId());
         if (currentItemFulfilled >= requirement.requiredCount()) {
@@ -207,44 +208,4 @@ public class LinkOrderFulfillmentDeviceUseCase {
         return total;
     }
 
-    private HardwareItemRequirement resolveItemRequirement(OrderItemEntity orderItem, ProductSnapshot product) {
-        if (product.productType() == ProductType.LED) {
-            return new HardwareItemRequirement(null, product.productId(), orderItem.getQuantity());
-        }
-
-        if (product.productType() == ProductType.BUNDLE) {
-            BundleSnapshot bundle = bundleLookupService.findByProductId(product.productId())
-                    .orElseThrow(() -> new OrderFulfillmentException(
-                            HttpStatus.BAD_REQUEST,
-                            "PHYSICAL_HARDWARE_NOT_REQUIRED",
-                            "Bundle information not found for product: " + product.productId()
-                    ));
-
-            List<BundleSnapshot.BundleItemSnapshot> ledItems = bundle.items() != null
-                    ? bundle.items().stream()
-                    .filter(bi -> bi.itemType() == BundleItemType.LED && bi.modelId() != null)
-                    .toList()
-                    : List.of();
-
-            if (ledItems.isEmpty()) {
-                throw new OrderFulfillmentException(
-                        HttpStatus.BAD_REQUEST,
-                        "PHYSICAL_HARDWARE_NOT_REQUIRED",
-                        "OrderItem " + orderItem.getOrderItemId() + " does not contain physical LED hardware."
-                );
-            }
-
-            BundleSnapshot.BundleItemSnapshot primaryLed = ledItems.getFirst();
-            long requiredCount = (long) primaryLed.quantity() * orderItem.getQuantity();
-            return new HardwareItemRequirement(primaryLed.modelId(), null, requiredCount);
-        }
-
-        throw new OrderFulfillmentException(
-                HttpStatus.BAD_REQUEST,
-                "PHYSICAL_HARDWARE_NOT_REQUIRED",
-                "OrderItem " + orderItem.getOrderItemId() + " is a digital item and does not require physical hardware fulfillment."
-        );
-    }
-
-    private record HardwareItemRequirement(Long explicitModelId, Long fallbackLedProductId, long requiredCount) {}
 }

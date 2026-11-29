@@ -67,13 +67,21 @@ class ListOrdersUseCaseTest {
 
     private ListOrdersUseCase listOrdersUseCase;
 
+    @Mock
+    private com.lumintra.backend.commerce.application.OrderDetailBatchLoader orderDetailBatchLoader;
+
+    @Mock
+    private com.lumintra.backend.commerce.domain.service.PaymentInstructionPort paymentInstructionPort;
+
     @BeforeEach
     void setUp() {
         listOrdersUseCase = new ListOrdersUseCase(
                 orderRepository,
                 orderItemRepository,
                 productLookupService,
-                new OrderMapper()
+                new OrderMapper(),
+                orderDetailBatchLoader,
+                paymentInstructionPort
         );
     }
 
@@ -318,5 +326,47 @@ class ListOrdersUseCaseTest {
                 .hasMessageContaining("Database connection failed");
 
         verifyNoInteractions(orderItemRepository, productLookupService);
+    }
+
+    @Test
+    @DisplayName("PERF-06 UTCID01 [N]: expand=detail embeds the order detail using one batch load for the page")
+    void execute_expandDetail_embedsDetailFromBatch() {
+        OrderEntity order = OrderEntity.of(
+                102L, 42L, 10L,
+                new BigDecimal("250000.00"), BigDecimal.ZERO, new BigDecimal("250000.00"),
+                OrderType.PHYSICAL, OrderStatus.PROCESSING, Instant.parse("2026-11-10T17:00:00Z"));
+        order.setCreatedAt(Instant.parse("2026-11-10T16:45:00Z"));
+        Page<OrderEntity> page = new PageImpl<>(List.of(order), PageRequest.of(0, 10), 1);
+        when(orderRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
+        when(orderItemRepository.findSummaryRowsByOrderIds(List.of(102L))).thenReturn(List.of());
+        when(orderDetailBatchLoader.load(List.of(102L))).thenReturn(
+                new com.lumintra.backend.commerce.application.OrderDetailBatchLoader.OrderDetailBatch(
+                        Map.of(), Map.of(), Map.of(), Map.of(), Map.of()));
+
+        OrderListResponse response = listOrdersUseCase.execute(
+                42L, new OrderFilterRequest(null, null, null, "detail", 0, 10));
+
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.items().getFirst().detail()).isNotNull();
+        assertThat(response.items().getFirst().detail().orderId()).isEqualTo(102L);
+        verify(orderDetailBatchLoader).load(List.of(102L));
+    }
+
+    @Test
+    @DisplayName("PERF-06 UTCID02 [N]: without expand no detail is loaded")
+    void execute_withoutExpand_skipsBatch() {
+        OrderEntity order = OrderEntity.of(
+                103L, 42L, null,
+                new BigDecimal("1000.00"), BigDecimal.ZERO, new BigDecimal("1000.00"),
+                OrderType.DIGITAL, OrderStatus.COMPLETED, null);
+        order.setCreatedAt(Instant.parse("2026-11-10T16:45:00Z"));
+        when(orderRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(order), PageRequest.of(0, 10), 1));
+        when(orderItemRepository.findSummaryRowsByOrderIds(List.of(103L))).thenReturn(List.of());
+
+        OrderListResponse response = listOrdersUseCase.execute(42L, new OrderFilterRequest());
+
+        assertThat(response.items().getFirst().detail()).isNull();
+        org.mockito.Mockito.verifyNoInteractions(orderDetailBatchLoader);
     }
 }
