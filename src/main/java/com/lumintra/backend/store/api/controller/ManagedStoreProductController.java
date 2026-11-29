@@ -5,7 +5,9 @@ import com.lumintra.backend.shared.response.ApiResponse;
 import com.lumintra.backend.store.api.request.CreateStoreProductRequest;
 import com.lumintra.backend.store.api.response.CreatedStoreProductResponse;
 import com.lumintra.backend.store.api.response.ManagedStoreProductResponse;
+import com.lumintra.backend.store.application.CountManagedStoreProductsByStatusUseCase;
 import com.lumintra.backend.store.application.CreateStoreProductUseCase;
+import com.lumintra.backend.store.application.GetManagedStoreProductDetailUseCase;
 import com.lumintra.backend.store.application.ListManagedStoreProductsUseCase;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
@@ -19,6 +21,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 
 import lombok.RequiredArgsConstructor;
 
@@ -27,12 +30,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @Validated
@@ -41,6 +46,30 @@ import java.util.List;
 public class ManagedStoreProductController {
     private final CreateStoreProductUseCase useCase;
     private final ListManagedStoreProductsUseCase listUseCase;
+    private final GetManagedStoreProductDetailUseCase detailUseCase;
+    private final CountManagedStoreProductsByStatusUseCase statusCountsUseCase;
+
+    @GetMapping("/api/management/admin/store/products/status-counts")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
+            summary = "Count managed store products per status",
+            description = "PERF-15: every ProductStatus with its count (0 when empty), optionally limited to one productType. Lets the listing tabs show counts without loading every page.")
+    public ResponseEntity<ApiResponse<Map<ProductStatus, Long>>> statusCounts(
+            @RequestParam(required = false) ProductType productType) {
+        return ResponseEntity.ok(ApiResponse.success(statusCountsUseCase.execute(productType)));
+    }
+
+    @GetMapping("/api/management/admin/store/products/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
+            summary = "Get one managed store product",
+            description = "PERF-15: same item shape as the managed list, in any status (UNPUBLISHED, PUBLISHED, ARCHIVED, DELETED). Not cached. 404 when the product does not exist.")
+    public ResponseEntity<ApiResponse<ManagedStoreProductResponse.Item>> detail(
+            @PathVariable @Positive(message = "id must be greater than 0") Long id) {
+        return ResponseEntity.ok(ApiResponse.success(detailUseCase.execute(id)));
+    }
 
     @GetMapping("/api/management/admin/store/products")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")

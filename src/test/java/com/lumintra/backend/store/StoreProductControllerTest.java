@@ -7,6 +7,7 @@ import com.lumintra.backend.store.api.controller.StoreProductController;
 import com.lumintra.backend.store.api.request.ProductFilterRequest;
 import com.lumintra.backend.store.api.response.ProductListResponse;
 import com.lumintra.backend.store.application.GetProductDetailUseCase;
+import com.lumintra.backend.store.application.GetProductFacetsUseCase;
 import com.lumintra.backend.store.application.ListProductsUseCase;
 import com.lumintra.backend.store.domain.model.ProductType;
 import io.micrometer.tracing.Tracer;
@@ -41,11 +42,14 @@ class StoreProductControllerTest {
     private GetProductDetailUseCase getProductDetailUseCase;
 
     @Mock
+    private GetProductFacetsUseCase getProductFacetsUseCase;
+
+    @Mock
     private Tracer tracer;
 
     @BeforeEach
     void setUp() {
-        StoreProductController controller = new StoreProductController(listProductsUseCase, getProductDetailUseCase);
+        StoreProductController controller = new StoreProductController(listProductsUseCase, getProductDetailUseCase, getProductFacetsUseCase);
         GlobalExceptionHandler exceptionHandler = new GlobalExceptionHandler(tracer);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(exceptionHandler)
@@ -181,5 +185,46 @@ class StoreProductControllerTest {
         mockMvc.perform(get("/api/store/products"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PRICE_RANGE"));
+    }
+
+    @Test
+    @DisplayName("PERF-09: GET /api/store/products/facets returns counts for the requested type")
+    void facets_returnsCounts() throws Exception {
+        when(getProductFacetsUseCase.execute(com.lumintra.backend.store.domain.model.ProductType.CHARACTER))
+                .thenReturn(new com.lumintra.backend.store.api.response.ProductFacetsResponse(
+                        2,
+                        List.of(new com.lumintra.backend.store.api.response.ProductFacetsResponse.TypeCount(
+                                com.lumintra.backend.store.domain.model.ProductType.CHARACTER, 2)),
+                        List.of(new com.lumintra.backend.store.api.response.ProductFacetsResponse.TagCount("Anime", 2)),
+                        new java.math.BigDecimal("50000"),
+                        new java.math.BigDecimal("80000")));
+
+        mockMvc.perform(get("/api/store/products/facets").param("productType", "CHARACTER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.tags[0].name").value("Anime"))
+                .andExpect(jsonPath("$.data.maxPrice").value(80000));
+    }
+
+    @Test
+    @DisplayName("PERF-09: q, tags and sort bind to the filter; unknown sort is rejected")
+    void list_bindsSearchParams_andRejectsUnknownSort() throws Exception {
+        when(listProductsUseCase.execute(any())).thenReturn(new ProductListResponse(List.of(),
+                new com.lumintra.backend.shared.response.PaginationMeta(0, 20, 0L, 0, false, false)));
+
+        mockMvc.perform(get("/api/store/products")
+                        .param("q", "samurai")
+                        .param("tags", "Anime,Cyberpunk")
+                        .param("sort", "priceDesc"))
+                .andExpect(status().isOk());
+        org.mockito.ArgumentCaptor<com.lumintra.backend.store.api.request.ProductFilterRequest> captor =
+                org.mockito.ArgumentCaptor.forClass(com.lumintra.backend.store.api.request.ProductFilterRequest.class);
+        org.mockito.Mockito.verify(listProductsUseCase).execute(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().q()).isEqualTo("samurai");
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().tags()).containsExactly("anime", "cyberpunk");
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().sort()).isEqualTo("priceDesc");
+
+        mockMvc.perform(get("/api/store/products").param("sort", "random"))
+                .andExpect(status().isBadRequest());
     }
 }

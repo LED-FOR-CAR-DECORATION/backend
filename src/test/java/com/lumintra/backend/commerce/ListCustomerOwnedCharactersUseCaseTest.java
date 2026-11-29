@@ -6,8 +6,10 @@ import com.lumintra.backend.commerce.api.response.CustomerActiveSubscriptionResp
 import com.lumintra.backend.commerce.api.response.CustomerOwnedCharacterResponse;
 import com.lumintra.backend.commerce.application.CustomerSubscriptionEntitlementService;
 import com.lumintra.backend.commerce.application.ListCustomerOwnedCharactersUseCase;
+import com.lumintra.backend.commerce.domain.model.CommissionArtworkSnapshot;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
 import com.lumintra.backend.commerce.domain.model.OrderType;
+import com.lumintra.backend.commerce.domain.service.CustomerCommissionArtworkLookupService;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OwnedCharacterEntity;
@@ -54,6 +56,9 @@ class ListCustomerOwnedCharactersUseCaseTest {
 
     @Mock
     private CustomerSubscriptionEntitlementService customerSubscriptionEntitlementService;
+
+    @Mock
+    private CustomerCommissionArtworkLookupService customerCommissionArtworkLookupService;
 
     @InjectMocks
     private ListCustomerOwnedCharactersUseCase listCustomerOwnedCharactersUseCase;
@@ -313,5 +318,42 @@ class ListCustomerOwnedCharactersUseCaseTest {
         assertThat(result.get(1).productName()).isEqualTo("Lumintra All-Access VIP Pass");
         assertThat(result.get(1).purchasedPrice()).isEqualByComparingTo("0");
         assertThat(result.get(1).unlockedBySubscription()).isTrue();
+    }
+
+    @Test
+    @DisplayName("PERF-07 UTCID01 [N]: includeCommissions merges accepted commission artwork newest first")
+    void execute_includeCommissions_mergesArtworkNewestFirst() {
+        when(ownedCharacterRepository.findByCustomerIdAndIsRevokedFalseOrderByGrantedAtDesc(customerId))
+                .thenReturn(Collections.emptyList());
+        when(customerSubscriptionEntitlementService.findActiveAllAccessSubscription(customerId))
+                .thenReturn(java.util.Optional.empty());
+        when(customerCommissionArtworkLookupService.findAcceptedArtwork(customerId)).thenReturn(List.of(
+                new CommissionArtworkSnapshot(1L, 11L, "Old", null, "https://cdn/old.png",
+                        new BigDecimal("100000"), Instant.parse("2026-10-01T00:00:00Z")),
+                new CommissionArtworkSnapshot(2L, 22L, "New", "64x32", "https://cdn/new.png",
+                        new BigDecimal("200000"), Instant.parse("2026-11-01T00:00:00Z"))));
+
+        List<CustomerOwnedCharacterResponse> result = listCustomerOwnedCharactersUseCase.execute(customerId, true);
+
+        assertThat(result).extracting(CustomerOwnedCharacterResponse::characterName).containsExactly("New", "Old");
+        CustomerOwnedCharacterResponse newest = result.getFirst();
+        assertThat(newest.sourceType()).isEqualTo(CustomerOwnedCharacterResponse.SOURCE_COMMISSION);
+        assertThat(newest.characterId()).isNull();
+        assertThat(newest.commissionId()).isEqualTo(2L);
+        assertThat(newest.submissionId()).isEqualTo(22L);
+        assertThat(newest.productName()).isEqualTo("Commission · 64x32");
+        assertThat(result.get(1).productName()).isEqualTo("Commission");
+    }
+
+    @Test
+    @DisplayName("PERF-07 UTCID02 [N]: without includeCommissions the commission module is not queried")
+    void execute_withoutCommissions_skipsArtworkLookup() {
+        when(ownedCharacterRepository.findByCustomerIdAndIsRevokedFalseOrderByGrantedAtDesc(customerId))
+                .thenReturn(Collections.emptyList());
+        when(customerSubscriptionEntitlementService.findActiveAllAccessSubscription(customerId))
+                .thenReturn(java.util.Optional.empty());
+
+        assertThat(listCustomerOwnedCharactersUseCase.execute(customerId, false)).isEmpty();
+        verifyNoInteractions(customerCommissionArtworkLookupService);
     }
 }

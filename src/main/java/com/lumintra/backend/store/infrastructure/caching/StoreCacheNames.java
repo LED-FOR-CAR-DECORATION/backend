@@ -26,4 +26,11 @@ public final class StoreCacheNames {
      * TTL: 60 minutes
      */
     public static final String TAGS = "store:tags";
+
+    /**
+     * PERF-09: cache namespace for catalog facets (counts per type/tag, price range).
+     * Full Redis Key format: store:product-facets:{productType|ALL}
+     * TTL: 15 minutes, cleared with the product list caches.
+     */
+    public static final String PRODUCT_FACETS = "store:product-facets";
 }

@@ -34,6 +34,11 @@ public interface CommissionRequestRepository extends JpaRepository<CommissionReq
 
     Page<CommissionRequestEntity> findAllByCustomerId(Long customerId, Pageable pageable);
 
+    /** PERF-07: completed commissions of a customer that have an accepted submission. */
+    List<CommissionRequestEntity> findAllByCustomerIdAndStatusAndApprovedSubmissionIdIsNotNullOrderByUpdatedAtDescCommissionIdDesc(
+            Long customerId,
+            CommissionStatus status);
+
     Page<CommissionRequestEntity> findAllByCustomerIdAndStatus(
             Long customerId,
             CommissionStatus status,

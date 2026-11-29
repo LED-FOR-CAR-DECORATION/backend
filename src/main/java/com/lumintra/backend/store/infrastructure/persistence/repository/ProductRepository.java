@@ -32,4 +32,41 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long>,
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select product from ProductEntity product where product.productId = :id")
     Optional<ProductEntity> findForManagementUpdate(@Param("id") long id);
+
+    /** PERF-09: product count per type. */
+    @Query("""
+            select new com.lumintra.backend.store.infrastructure.persistence.repository.ProductTypeCountRow(p.productType, count(p))
+            from ProductEntity p
+            where p.status = :status
+            group by p.productType
+            """)
+    List<ProductTypeCountRow> countFacetTypes(@Param("status") ProductStatus status);
+
+    /** PERF-09: product count per tag, limited to the given types. */
+    @Query("""
+            select new com.lumintra.backend.store.infrastructure.persistence.repository.ProductTagCountRow(t.name, count(distinct p.productId))
+            from ProductEntity p join p.tags t
+            where p.status = :status and p.productType in :types
+            group by t.name
+            """)
+    List<ProductTagCountRow> countFacetTags(@Param("status") ProductStatus status,
+                                                   @Param("types") Collection<ProductType> types);
+
+    /** PERF-09: price bounds and product count, limited to the given types. */
+    @Query("""
+            select new com.lumintra.backend.store.infrastructure.persistence.repository.ProductPriceRangeRow(min(p.basePrice), max(p.basePrice), count(p))
+            from ProductEntity p
+            where p.status = :status and p.productType in :types
+            """)
+    ProductPriceRangeRow findFacetPriceRange(@Param("status") ProductStatus status,
+                                                    @Param("types") Collection<ProductType> types);
+
+    /** PERF-15: product count per status, limited to the given types. */
+    @Query("""
+            select new com.lumintra.backend.store.infrastructure.persistence.repository.ProductStatusCountRow(p.status, count(p))
+            from ProductEntity p
+            where p.productType in :types
+            group by p.status
+            """)
+    List<ProductStatusCountRow> countByStatusForTypes(@Param("types") Collection<ProductType> types);
 }

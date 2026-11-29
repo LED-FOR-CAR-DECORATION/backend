@@ -4,9 +4,12 @@ import com.lumintra.backend.shared.exception.ErrorResponse;
 import com.lumintra.backend.shared.response.ApiResponse;
 import com.lumintra.backend.store.api.request.ProductFilterRequest;
 import com.lumintra.backend.store.api.response.ProductDetailResponse;
+import com.lumintra.backend.store.api.response.ProductFacetsResponse;
 import com.lumintra.backend.store.api.response.ProductListResponse;
 import com.lumintra.backend.store.application.GetProductDetailUseCase;
+import com.lumintra.backend.store.application.GetProductFacetsUseCase;
 import com.lumintra.backend.store.application.ListProductsUseCase;
+import com.lumintra.backend.store.domain.model.ProductType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -34,12 +38,24 @@ public class StoreProductController {
 
     private final ListProductsUseCase listProductsUseCase;
     private final GetProductDetailUseCase getProductDetailUseCase;
+    private final GetProductFacetsUseCase getProductFacetsUseCase;
 
     @GetMapping("/products")
     public ResponseEntity<ApiResponse<List<ProductListResponse.ProductItem>>> listProducts(
             @Valid @ModelAttribute ProductFilterRequest request) {
         ProductListResponse result = listProductsUseCase.execute(request);
         return ResponseEntity.ok(ApiResponse.success(result.items(), result.meta()));
+    }
+
+    @Operation(
+            summary = "Catalog facets",
+            description = "PERF-09: published product count per type, per tag (within productType) and the price range (within productType), for the storefront filter panel. Cached and cleared with the product list."
+    )
+    @GetMapping("/products/facets")
+    public ResponseEntity<ApiResponse<ProductFacetsResponse>> getProductFacets(
+            @Parameter(description = "Limit tag counts and price range to one product type", example = "LED")
+            @RequestParam(name = "productType", required = false) ProductType productType) {
+        return ResponseEntity.ok(ApiResponse.success(getProductFacetsUseCase.execute(productType)));
     }
 
     @Operation(

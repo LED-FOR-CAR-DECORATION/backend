@@ -91,9 +91,32 @@ class CustomerOwnedCharacterControllerTest {
                 .andExpect(jsonPath("$.data[0].storeProductId").value(28))
                 .andExpect(jsonPath("$.data[0].productName").value("Samurai Cat Animated Edition"))
                 .andExpect(jsonPath("$.data[0].purchasedPrice").value(50000.00))
-                .andExpect(jsonPath("$.data[0].purchasedAt").value("2026-11-15T17:00:00Z"));
+                .andExpect(jsonPath("$.data[0].purchasedAt").value("2026-11-15T17:00:00Z"))
+                .andExpect(jsonPath("$.data[0].sourceType").value("ORDER"))
+                .andExpect(jsonPath("$.data[0].commissionId").doesNotExist());
 
         verify(listCustomerOwnedCharactersUseCase).execute(42L);
+    }
+
+    @Test
+    @DisplayName("PERF-07: includeCommissions=true returns commission artwork with sourceType and ids")
+    void listOwnedCharacters_withCommissions_returnsCommissionItems() throws Exception {
+        CustomerOwnedCharacterResponse artwork = new CustomerOwnedCharacterResponse(
+                null, "My Dragon", "https://cdn/x.gif", null, null, null, null, "Commission · 64x32",
+                new BigDecimal("300000.00"), Instant.parse("2026-11-20T10:00:00Z"), false,
+                CustomerOwnedCharacterResponse.SOURCE_COMMISSION, 31L, 77L);
+        when(listCustomerOwnedCharactersUseCase.execute(42L, true)).thenReturn(List.of(artwork));
+
+        mockMvc.perform(get("/api/customer/characters/owned")
+                        .param("includeCommissions", "true")
+                        .with(SecurityMockMvcRequestPostProcessors.user("42").roles("CUSTOMER"))
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].sourceType").value("COMMISSION"))
+                .andExpect(jsonPath("$.data[0].commissionId").value(31))
+                .andExpect(jsonPath("$.data[0].submissionId").value(77));
+
+        verify(listCustomerOwnedCharactersUseCase).execute(42L, true);
     }
 
     @Test

@@ -31,6 +31,16 @@ public class StoreCacheEvictor {
                     StoreCacheNames.PRODUCTS, ex.getMessage());
         }
         try {
+            Cache facetsCache = cacheManager.getCache(StoreCacheNames.PRODUCT_FACETS);
+            if (facetsCache != null) {
+                facetsCache.clear();
+                log.info("Product facet caches evicted [namespace={}]", StoreCacheNames.PRODUCT_FACETS);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Failed to evict product facet cache [namespace={}] [error={}]",
+                    StoreCacheNames.PRODUCT_FACETS, ex.getMessage());
+        }
+        try {
             Cache dashboardCache = cacheManager.getCache(DashboardCacheNames.MANAGER_KPI);
             if (dashboardCache != null) {
                 dashboardCache.clear();

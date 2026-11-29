@@ -22,6 +22,7 @@ public class StoreTagUpdatedCacheListener {
         clear(StoreCacheNames.TAGS);
         clear(StoreCacheNames.PRODUCTS);
         clear(StoreCacheNames.PRODUCT);
+        clear(StoreCacheNames.PRODUCT_FACETS);
     }
 
     private void clear(String namespace) {

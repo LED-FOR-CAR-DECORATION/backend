@@ -16,8 +16,10 @@ public interface ManagedBundleRepository extends JpaRepository<BundleEntity, Lon
                     select new com.lumintra.backend.store.api.response.ManagedBundleResponse(
                         bundle.bundleId, bundle.productId, bundle.bundleName, bundle.description,
                         bundle.originalPrice, bundle.bundlePrice, bundle.status,
-                        (select count(item) from BundleItemEntity item where item.bundle = bundle))
+                        (select count(item) from BundleItemEntity item where item.bundle = bundle),
+                        product.thumbnailUrl, coalesce(product.updatedAt, product.createdAt))
                     from BundleEntity bundle
+                    left join ProductEntity product on product.productId = bundle.productId
                     where :status is null or bundle.status = :status
                     order by bundle.bundleId desc
                     """,
