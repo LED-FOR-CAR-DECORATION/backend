@@ -7,6 +7,8 @@ import com.lumintra.backend.monitoring.api.request.MetricsHistoryRequest;
 import com.lumintra.backend.monitoring.api.response.MetricsHistoryResponse;
 import com.lumintra.backend.monitoring.application.GetLiveSystemMetricsUseCase;
 import com.lumintra.backend.monitoring.application.GetMetricsHistoryUseCase;
+import com.lumintra.backend.monitoring.application.ListEndpointMetricsHistoryUseCase;
+import com.lumintra.backend.monitoring.application.ListLiveEndpointMetricsUseCase;
 import com.lumintra.backend.shared.exception.GlobalExceptionHandler;
 import com.lumintra.backend.shared.exception.monitoring.InvalidMetricsRangeException;
 import com.lumintra.backend.shared.security.JwtAuthenticationFilter;
@@ -55,6 +57,12 @@ class MetricsHistoryControllerTest {
     private GetLiveSystemMetricsUseCase liveSystemMetricsUseCase;
 
     @MockitoBean
+    private ListLiveEndpointMetricsUseCase listLiveEndpointMetricsUseCase;
+
+    @MockitoBean
+    private ListEndpointMetricsHistoryUseCase listEndpointMetricsHistoryUseCase;
+
+    @MockitoBean
     private JwtTokenProvider jwtTokenProvider;
 
     @MockitoBean
@@ -83,7 +91,7 @@ class MetricsHistoryControllerTest {
                 .andExpect(jsonPath("$.data.points[0].periodStart").value(FROM))
                 .andExpect(jsonPath("$.data.points[1].requestCount").value(0))
                 .andExpect(jsonPath("$.data.points[1].avgLatencyMs").value(org.hamcrest.Matchers.nullValue()))
-                .andExpect(jsonPath("$.data.topEndpoints[0].uri").value("/api/orders"));
+                .andExpect(jsonPath("$.data.topEndpoints").doesNotExist());
 
         ArgumentCaptor<MetricsHistoryRequest> captor = ArgumentCaptor.forClass(MetricsHistoryRequest.class);
         verify(useCase).execute(captor.capture());
@@ -96,7 +104,7 @@ class MetricsHistoryControllerTest {
     }
 
     @Test
-    @DisplayName("UTCID02 [N]: AC02 interval defaults to 1h and the uri filter is passed through")
+    @DisplayName("UTCID02 [N]: AC02/AC07 an omitted interval is passed on as empty (chosen by the use case) and the uri filter is passed through")
     void defaults_andUriFilter() throws Exception {
         when(useCase.execute(any(MetricsHistoryRequest.class))).thenReturn(sampleResponse());
 
@@ -109,7 +117,7 @@ class MetricsHistoryControllerTest {
 
         ArgumentCaptor<MetricsHistoryRequest> captor = ArgumentCaptor.forClass(MetricsHistoryRequest.class);
         verify(useCase).execute(captor.capture());
-        assertThat(captor.getValue().interval()).isEqualTo("1h");
+        assertThat(captor.getValue().interval()).isNull();
         assertThat(captor.getValue().uri()).isEqualTo("/api/orders/{id}");
     }
 
@@ -188,7 +196,6 @@ class MetricsHistoryControllerTest {
                 summary,
                 List.of(
                         new MetricsHistoryResponse.Point(OffsetDateTime.parse(FROM), 5, 0.0, 120.0, 100.0, 200.0, 200.0, 180.0, 1, 0, 0.0),
-                        new MetricsHistoryResponse.Point(OffsetDateTime.parse(TO), 0, 0.0, null, null, null, null, null, 0, 0, null)),
-                List.of(new MetricsHistoryResponse.EndpointItem("GET", "/api/orders", 5, 120.0, 200.0, 200.0, 180.0, 1, 0, 0.0)));
+                        new MetricsHistoryResponse.Point(OffsetDateTime.parse(TO), 0, 0.0, null, null, null, null, null, 0, 0, null)));
     }
 }

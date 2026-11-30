@@ -17,7 +17,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,7 +54,6 @@ class GetMetricsHistoryUseCaseTest {
                 minute("2026-11-28T02:01:00Z", 4, 0, 1, 400.0, 150.0, 3),
                 minute("2026-11-28T02:03:00Z", 6, 2, 0, 300.0, 90.0, 2),
                 minute("2026-11-28T02:12:00Z", 5, 0, 0, 50.0, 10.0, 0)));
-        when(queryRepository.findEndpointTotals(from, to, null)).thenReturn(List.of());
 
         MetricsHistoryResponse response = useCase.executeAt(request(from, to, "5m", null, null), NOW);
 
@@ -90,7 +88,6 @@ class GetMetricsHistoryUseCaseTest {
         when(queryRepository.findMinuteTotals(from, to, null, null)).thenReturn(List.of(
                 minute("2026-11-28T02:01:00Z", 15, 0, 3, 1500.0, 900.0, 7),
                 minute("2026-11-28T02:07:00Z", 5, 1, 0, 100.0, 20.0, 0)));
-        when(queryRepository.findEndpointTotals(from, to, null)).thenReturn(List.of());
 
         MetricsHistoryResponse.Stats summary = useCase.executeAt(request(from, to, "5m", null, null), NOW).summary();
 
@@ -116,7 +113,6 @@ class GetMetricsHistoryUseCaseTest {
                 minute("2026-11-26T16:59:00Z", 2, 0, 0, 20.0, 10.0, 0),
                 // 00:00 on the 27th in Vietnam
                 minute("2026-11-26T17:00:00Z", 3, 0, 0, 30.0, 10.0, 0)));
-        when(queryRepository.findEndpointTotals(rangeStart, to, null)).thenReturn(List.of());
 
         MetricsHistoryResponse response = useCase.executeAt(request(from, to, "1d", null, null), NOW);
 
@@ -133,7 +129,6 @@ class GetMetricsHistoryUseCaseTest {
         Instant currentMinute = Instant.parse("2026-11-28T03:30:00Z");
         when(queryRepository.findMinuteTotals(from, currentMinute, null, null)).thenReturn(List.of(
                 minute("2026-11-28T03:10:00Z", 60, 0, 0, 600.0, 10.0, 0)));
-        when(queryRepository.findEndpointTotals(from, currentMinute, null)).thenReturn(List.of());
 
         MetricsHistoryResponse response = useCase.executeAt(
                 request(from, Instant.parse("2026-11-28T05:00:00Z"), "1h", null, null), NOW);
@@ -146,56 +141,19 @@ class GetMetricsHistoryUseCaseTest {
     }
 
     @Test
-    @DisplayName("UTCID05 [N]: AC05 top endpoints are the 10 highest by p95 latency")
-    void topEndpoints_top10ByP95() {
-        Instant from = Instant.parse("2026-11-28T02:00:00Z");
-        Instant to = Instant.parse("2026-11-28T03:00:00Z");
-        List<ApiEndpointMetrics> totals = new ArrayList<>();
-        for (int slot = 0; slot < 12; slot++) {
-            totals.add(endpoint("GET", "/api/e" + slot, 10, 0, 0, 100.0, 20_000.0, slot));
-        }
-        when(queryRepository.findMinuteTotals(from, to, null, null)).thenReturn(List.of());
-        when(queryRepository.findEndpointTotals(from, to, null)).thenReturn(totals);
-
-        List<MetricsHistoryResponse.EndpointItem> top = useCase.executeAt(request(from, to, "1h", null, null), NOW).topEndpoints();
-
-        assertThat(top).hasSize(10);
-        assertThat(top).extracting(MetricsHistoryResponse.EndpointItem::uri)
-                .startsWith("/api/e11", "/api/e10", "/api/e9")
-                .doesNotContain("/api/e0", "/api/e1");
-        assertThat(top.getFirst().p95LatencyMs()).isEqualTo(5000.0);
-    }
-
-    @Test
-    @DisplayName("UTCID06 [N]: AC02/AC05 filtering by uri passes method and uri to the query and leaves topEndpoints empty")
-    void uriFilter_noTopEndpoints() {
+    @DisplayName("UTCID05 [N]: AC02 method and uri filters are passed to the query and echoed in filter")
+    void filters_passedThrough() {
         Instant from = Instant.parse("2026-11-28T02:00:00Z");
         Instant to = Instant.parse("2026-11-28T03:00:00Z");
         when(queryRepository.findMinuteTotals(from, to, "GET", "/api/orders/{id}")).thenReturn(List.of());
 
         MetricsHistoryResponse response = useCase.executeAt(request(from, to, "1h", "GET", "/api/orders/{id}"), NOW);
 
-        assertThat(response.topEndpoints()).isEmpty();
         assertThat(response.filter()).isEqualTo(new MetricsHistoryResponse.Filter("GET", "/api/orders/{id}"));
-        verify(queryRepository, never()).findEndpointTotals(any(), any(), any());
     }
 
     @Test
-    @DisplayName("UTCID07 [N]: AC02 a method-only filter still returns top endpoints for that method")
-    void methodFilter_topEndpointsForMethod() {
-        Instant from = Instant.parse("2026-11-28T02:00:00Z");
-        Instant to = Instant.parse("2026-11-28T03:00:00Z");
-        when(queryRepository.findMinuteTotals(from, to, "POST", null)).thenReturn(List.of());
-        when(queryRepository.findEndpointTotals(from, to, "POST"))
-                .thenReturn(List.of(endpoint("POST", "/api/cart/items", 3, 0, 0, 30.0, 10.0, 0)));
-
-        MetricsHistoryResponse response = useCase.executeAt(request(from, to, "1h", "POST", null), NOW);
-
-        assertThat(response.topEndpoints()).extracting(MetricsHistoryResponse.EndpointItem::uri).containsExactly("/api/cart/items");
-    }
-
-    @Test
-    @DisplayName("UTCID08 [A]: AC02 from not before to is rejected with INVALID_METRICS_RANGE")
+    @DisplayName("UTCID06 [A]: AC02 from not before to is rejected with INVALID_METRICS_RANGE")
     void fromNotBeforeTo_rejected() {
         Instant at = Instant.parse("2026-11-28T02:00:00Z");
 
@@ -206,7 +164,7 @@ class GetMetricsHistoryUseCaseTest {
     }
 
     @Test
-    @DisplayName("UTCID09 [A]: AC02 from older than 30 days is rejected; exactly 30 days is allowed")
+    @DisplayName("UTCID07 [A]: AC02 from older than 30 days is rejected; exactly 30 days is allowed")
     void fromOlderThan30Days_rejected() {
         Instant thirtyDaysAgo = NOW.minusSeconds(30L * 24 * 3600);
 
@@ -215,12 +173,11 @@ class GetMetricsHistoryUseCaseTest {
                 .hasMessage("from must be within the last 30 days");
 
         when(queryRepository.findMinuteTotals(any(), any(), isNull(), isNull())).thenReturn(List.of());
-        when(queryRepository.findEndpointTotals(any(), any(), isNull())).thenReturn(List.of());
         assertThat(useCase.executeAt(request(thirtyDaysAgo, NOW, "1d", null, null), NOW).points()).hasSize(31);
     }
 
     @Test
-    @DisplayName("UTCID10 [A]: AC06 a range starting in the current minute or later is rejected")
+    @DisplayName("UTCID08 [A]: AC06 a range starting in the current minute or later is rejected")
     void fromInCurrentMinute_rejected() {
         assertThatThrownBy(() -> useCase.executeAt(
                 request(Instant.parse("2026-11-28T03:30:00Z"), Instant.parse("2026-11-28T04:00:00Z"), "1m", null, null), NOW))
@@ -229,7 +186,7 @@ class GetMetricsHistoryUseCaseTest {
     }
 
     @Test
-    @DisplayName("UTCID11 [B]: AC02 more than 1,500 points is rejected; exactly 1,500 is allowed")
+    @DisplayName("UTCID09 [B]: AC02 more than 1,500 points is rejected; exactly 1,500 is allowed")
     void maxPoints() {
         Instant to = Instant.parse("2026-11-28T03:00:00Z");
 
@@ -239,17 +196,15 @@ class GetMetricsHistoryUseCaseTest {
         verify(queryRepository, never()).findMinuteTotals(any(), any(), any(), any());
 
         when(queryRepository.findMinuteTotals(any(), eq(to), isNull(), isNull())).thenReturn(List.of());
-        when(queryRepository.findEndpointTotals(any(), eq(to), isNull())).thenReturn(List.of());
         assertThat(useCase.executeAt(request(to.minusSeconds(1500L * 60), to, "1m", null, null), NOW).points()).hasSize(1500);
     }
 
     @Test
-    @DisplayName("UTCID12 [N]: AC04 timestamps are returned in Asia/Ho_Chi_Minh and the interval code is echoed")
+    @DisplayName("UTCID10 [N]: AC04 timestamps are returned in Asia/Ho_Chi_Minh and the interval code is echoed")
     void displayTimes() {
         Instant from = Instant.parse("2026-11-28T02:00:00Z");
         Instant to = Instant.parse("2026-11-28T03:00:00Z");
         when(queryRepository.findMinuteTotals(from, to, null, null)).thenReturn(List.of());
-        when(queryRepository.findEndpointTotals(from, to, null)).thenReturn(List.of());
 
         MetricsHistoryResponse response = useCase.executeAt(request(from, to, "1h", null, null), NOW);
 
@@ -258,6 +213,46 @@ class GetMetricsHistoryUseCaseTest {
         assertThat(response.interval()).isEqualTo("1h");
         assertThat(response.summary().requestCount()).isZero();
         assertThat(response.summary().p95LatencyMs()).isNull();
+    }
+
+    @Test
+    @DisplayName("UTCID11 [N]: AC07 an omitted interval is chosen from the range length and echoed in the response")
+    void omittedInterval_autoSelected() {
+        when(queryRepository.findMinuteTotals(any(), any(), isNull(), isNull())).thenReturn(List.of());
+        Instant to = Instant.parse("2026-11-28T03:00:00Z");
+
+        assertThat(intervalFor(to.minusSeconds(6 * 3600), to)).isEqualTo("1m");
+        assertThat(intervalFor(to.minusSeconds(6 * 3600 + 60), to)).isEqualTo("5m");
+        assertThat(intervalFor(to.minusSeconds(24 * 3600), to)).isEqualTo("5m");
+        assertThat(intervalFor(to.minusSeconds(3 * 24 * 3600), to)).isEqualTo("15m");
+        assertThat(intervalFor(to.minusSeconds(14 * 24 * 3600), to)).isEqualTo("1h");
+        assertThat(intervalFor(to.minusSeconds(14 * 24 * 3600 + 60), to)).isEqualTo("1d");
+    }
+
+    @Test
+    @DisplayName("UTCID12 [B]: AC07 the automatic choice uses the range after cutting it at the current minute")
+    void omittedInterval_usesCutRange() {
+        when(queryRepository.findMinuteTotals(any(), any(), isNull(), isNull())).thenReturn(List.of());
+
+        // asks for 10 days but only 2 hours have passed since 'from'
+        MetricsHistoryResponse response = useCase.executeAt(
+                request(NOW.minusSeconds(2 * 3600), NOW.plusSeconds(10L * 24 * 3600), null, null, null), NOW);
+
+        assertThat(response.interval()).isEqualTo("1m");
+        assertThat(response.points()).hasSize(120);
+    }
+
+    @Test
+    @DisplayName("UTCID13 [N]: AC02 an explicit interval is used as given")
+    void explicitInterval_kept() {
+        when(queryRepository.findMinuteTotals(any(), any(), isNull(), isNull())).thenReturn(List.of());
+        Instant to = Instant.parse("2026-11-28T03:00:00Z");
+
+        assertThat(useCase.executeAt(request(to.minusSeconds(3600), to, "15m", null, null), NOW).interval()).isEqualTo("15m");
+    }
+
+    private String intervalFor(Instant from, Instant to) {
+        return useCase.executeAt(request(from, to, null, null, null), NOW).interval();
     }
 
     private static MetricsHistoryRequest request(Instant from, Instant to, String interval, String method, String uri) {

@@ -334,4 +334,63 @@ class LinkOrderFulfillmentDeviceUseCaseTest {
 
         verifyNoInteractions(orderRepository);
     }
+
+    @Test
+    @DisplayName("COM-16 UTCID11 [P]: Successfully links standalone LED unit using signed qrPayload from mobile scan")
+    void execute_withQrPayload_delegatesToQrVerificationPort() {
+        Long orderId = 109L;
+        Long orderItemId = 209L;
+        String qrPayload = "{\"v\":1,\"sn\":\"LMT-QR-001\",\"mac\":\"AA:BB:CC:DD:EE:09\",\"sig\":\"valid-sig\"}";
+        OrderEntity order = sampleOrder(orderId, OrderStatus.PROCESSING, OrderType.PHYSICAL);
+        OrderItemEntity item = OrderItemEntity.create(order, 5L, 1, new BigDecimal("500000.00"));
+        item.setOrderItemId(orderItemId);
+
+        when(internalEmployeeAccessService.requireActiveEmployeeAccountId("staff-1", ALLOWED_ROLES)).thenReturn(7L);
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderItemRepository.findById(orderItemId)).thenReturn(Optional.of(item));
+        when(productLookupService.findSnapshotById(5L)).thenReturn(Optional.of(
+                new ProductSnapshot(5L, "Matrix 64x32", ProductType.LED, "thumb.png", new BigDecimal("500000.00"), ProductStatus.PUBLISHED)
+        ));
+        when(orderItemFulfillmentRepository.countByOrderItem_OrderItemId(orderItemId)).thenReturn(0L);
+        when(ledInstanceFulfillmentPort.linkByQrPayloadAndMarkInTransit(qrPayload, 5L))
+                .thenReturn(new FulfillmentDeviceSnapshot(19L, 5L, "Matrix 64x32", "LMT-QR-001", "AA:BB:CC:DD:EE:09", "IN_TRANSIT"));
+        when(orderItemFulfillmentRepository.existsByInstanceId(19L)).thenReturn(false);
+
+        OrderItemFulfillmentEntity savedFulfillment = OrderItemFulfillmentEntity.create(item, 19L);
+        savedFulfillment.setFulfillmentId(509L);
+        when(orderItemFulfillmentRepository.save(any(OrderItemFulfillmentEntity.class))).thenReturn(savedFulfillment);
+        when(orderItemFulfillmentRepository.countByOrderItem_Order_OrderId(orderId)).thenReturn(1L);
+        when(orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(orderId)).thenReturn(List.of(item));
+
+        LinkOrderFulfillmentDeviceRequest request = new LinkOrderFulfillmentDeviceRequest(orderItemId, null, qrPayload);
+        LinkOrderFulfillmentDeviceResponse response = useCase.execute("staff-1", orderId, request);
+
+        assertThat(response.instanceId()).isEqualTo(19L);
+        assertThat(response.serialNumber()).isEqualTo("LMT-QR-001");
+        assertThat(response.macAddress()).isEqualTo("AA:BB:CC:DD:EE:09");
+        assertThat(response.progress().isFullyFulfilled()).isTrue();
+        verify(ledInstanceFulfillmentPort).linkByQrPayloadAndMarkInTransit(qrPayload, 5L);
+    }
+
+    @Test
+    @DisplayName("COM-16 UTCID12 [A]: Throws VALIDATION_FAILED when neither or both of serialNumber and qrPayload are provided")
+    void execute_invalidIdentifierCombination_throwsValidationFailed() {
+        assertThatThrownBy(() -> useCase.execute("staff-1", 100L, new LinkOrderFulfillmentDeviceRequest(201L, null, null)))
+                .isInstanceOf(OrderFulfillmentException.class)
+                .satisfies(ex -> {
+                    OrderFulfillmentException ofe = (OrderFulfillmentException) ex;
+                    assertThat(ofe.getHttpStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(ofe.getErrorCode()).isEqualTo("VALIDATION_FAILED");
+                });
+
+        assertThatThrownBy(() -> useCase.execute("staff-1", 100L, new LinkOrderFulfillmentDeviceRequest(201L, "LMT-001", "{\"v\":1}")))
+                .isInstanceOf(OrderFulfillmentException.class)
+                .satisfies(ex -> {
+                    OrderFulfillmentException ofe = (OrderFulfillmentException) ex;
+                    assertThat(ofe.getHttpStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(ofe.getErrorCode()).isEqualTo("VALIDATION_FAILED");
+                });
+
+        verifyNoInteractions(internalEmployeeAccessService, orderRepository, ledInstanceFulfillmentPort);
+    }
 }

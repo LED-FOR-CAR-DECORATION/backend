@@ -2,12 +2,15 @@ package com.lumintra.backend.device;
 
 import com.lumintra.backend.commerce.domain.model.FulfillmentDeviceSnapshot;
 import com.lumintra.backend.device.domain.model.LedInstanceStatus;
+import com.lumintra.backend.device.domain.service.FactoryQrPayloadService;
 import com.lumintra.backend.device.infrastructure.persistence.LedInstanceFulfillmentPortImpl;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedInstanceEntity;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedModelEntity;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedInstanceRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedModelRepository;
+import com.lumintra.backend.device.infrastructure.security.HmacFactoryQrPayloadService;
 import com.lumintra.backend.shared.exception.commerce.OrderFulfillmentException;
+import com.lumintra.backend.shared.exception.device.InvalidDeviceQrException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,13 +38,16 @@ class LedInstanceFulfillmentPortImplTest {
     @Mock
     private LedModelRepository ledModelRepository;
 
+    private FactoryQrPayloadService factoryQrPayloadService;
     private LedInstanceFulfillmentPortImpl port;
 
     @BeforeEach
     void setUp() {
+        factoryQrPayloadService = new HmacFactoryQrPayloadService("test-factory-qr-secret-key-32bytes");
         port = new LedInstanceFulfillmentPortImpl(
                 ledInstanceRepository,
-                ledModelRepository
+                ledModelRepository,
+                factoryQrPayloadService
         );
     }
 
@@ -161,5 +167,57 @@ class LedInstanceFulfillmentPortImplTest {
         port.releaseToStock(15L);
 
         verify(ledInstanceRepository).updateStatusIfCurrent(eq(15L), eq(LedInstanceStatus.IN_TRANSIT), eq(LedInstanceStatus.IN_STOCK), any(Instant.class));
+    }
+
+    @Test
+    @DisplayName("COM-16 Port UTCID07 [P]: Successfully links unit via signed factory qrPayload matching both serialNumber and macAddress")
+    void linkByQrPayloadAndMarkInTransit_validSignedQr_success() {
+        String serial = "LMT-64X32-0010";
+        String mac = "AA:BB:CC:24:00:0A";
+        String qrPayload = factoryQrPayloadService.generateQrPayload(serial, mac);
+
+        LedInstanceEntity instance = createInstance(20L, 5L, serial, mac, LedInstanceStatus.IN_STOCK);
+        instance.setInstanceId(20L);
+        LedModelEntity model = LedModelEntity.create(5L, "Tấm LED Lumintra 64x32 Gọn Nhẹ", java.util.Map.of(), 10L);
+
+        when(ledInstanceRepository.findBySerialNumberAndMacAddress(serial, mac)).thenReturn(Optional.of(instance));
+        when(ledInstanceRepository.updateStatusIfCurrent(eq(20L), eq(LedInstanceStatus.IN_STOCK), eq(LedInstanceStatus.IN_TRANSIT), any(Instant.class)))
+                .thenReturn(1);
+        when(ledModelRepository.findById(5L)).thenReturn(Optional.of(model));
+
+        FulfillmentDeviceSnapshot snapshot = port.linkByQrPayloadAndMarkInTransit(qrPayload, 5L);
+
+        assertThat(snapshot.instanceId()).isEqualTo(20L);
+        assertThat(snapshot.serialNumber()).isEqualTo(serial);
+        assertThat(snapshot.macAddress()).isEqualTo(mac);
+        assertThat(snapshot.modelName()).isEqualTo("Tấm LED Lumintra 64x32 Gọn Nhẹ");
+        assertThat(snapshot.status()).isEqualTo("IN_TRANSIT");
+    }
+
+    @Test
+    @DisplayName("COM-16 Port UTCID08 [A]: Throws InvalidDeviceQrException when qrPayload signature is tampered")
+    void linkByQrPayloadAndMarkInTransit_tamperedSignature_throwsInvalidDeviceQr() {
+        String tamperedQr = "{\"v\":1,\"sn\":\"LMT-64X32-0010\",\"mac\":\"AA:BB:CC:24:00:0A\",\"sig\":\"0000000000000000000000000000000000000000000000000000000000000000\"}";
+
+        assertThatThrownBy(() -> port.linkByQrPayloadAndMarkInTransit(tamperedQr, 5L))
+                .isInstanceOf(InvalidDeviceQrException.class);
+    }
+
+    @Test
+    @DisplayName("COM-16 Port UTCID09 [A]: Throws DEVICE_NOT_FOUND when verified QR serial/MAC pair is missing in DB")
+    void linkByQrPayloadAndMarkInTransit_missingUnit_throwsDeviceNotFound() {
+        String serial = "LMT-64X32-9999";
+        String mac = "AA:BB:CC:24:00:FF";
+        String qrPayload = factoryQrPayloadService.generateQrPayload(serial, mac);
+
+        when(ledInstanceRepository.findBySerialNumberAndMacAddress(serial, mac)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> port.linkByQrPayloadAndMarkInTransit(qrPayload, 5L))
+                .isInstanceOf(OrderFulfillmentException.class)
+                .satisfies(ex -> {
+                    OrderFulfillmentException ofe = (OrderFulfillmentException) ex;
+                    assertThat(ofe.getHttpStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(ofe.getErrorCode()).isEqualTo("DEVICE_NOT_FOUND");
+                });
     }
 }

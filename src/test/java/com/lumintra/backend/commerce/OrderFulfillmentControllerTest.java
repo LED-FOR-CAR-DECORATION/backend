@@ -11,6 +11,7 @@ import com.lumintra.backend.shared.exception.GlobalExceptionHandler;
 import com.lumintra.backend.shared.exception.commerce.OrderFulfillmentException;
 import com.lumintra.backend.shared.exception.commerce.OrderNotFoundException;
 import com.lumintra.backend.shared.exception.commerce.OrderStatusTransitionException;
+import com.lumintra.backend.shared.exception.device.InvalidDeviceQrException;
 import com.lumintra.backend.shared.security.JwtAuthenticationFilter;
 import com.lumintra.backend.shared.security.SecurityConfig;
 import io.micrometer.tracing.Tracer;
@@ -215,5 +216,66 @@ class OrderFulfillmentControllerTest {
                 .andExpect(status().isOk());
 
         verify(unlinkOrderFulfillmentDeviceUseCase).execute("7", 102L, 15L);
+    }
+
+    @Test
+    @DisplayName("COM-16 Controller UTCID09 [P]: Linking device with signed qrPayload returns 200 OK")
+    void linkDevice_withQrPayload_returns200() throws Exception {
+        LinkOrderFulfillmentDeviceResponse response = sampleResponse();
+        String qr = "{\"v\":1,\"sn\":\"LMT-64X64-SEED-0001\",\"mac\":\"AA:BB:CC:DD:EE:01\",\"sig\":\"abc\"}";
+        when(linkOrderFulfillmentDeviceUseCase.execute(
+                eq("7"),
+                eq(102L),
+                eq(new LinkOrderFulfillmentDeviceRequest(204L, null, qr))))
+                .thenReturn(response);
+
+        mockMvc.perform(post(BASE_PATH + "/102/fulfillment-devices")
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("STAFF"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "orderItemId": 204,
+                                  "qrPayload": "{\\"v\\":1,\\"sn\\":\\"LMT-64X64-SEED-0001\\",\\"mac\\":\\"AA:BB:CC:DD:EE:01\\",\\"sig\\":\\"abc\\"}"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.instanceId").value(15))
+                .andExpect(jsonPath("$.data.serialNumber").value("LMT-64X64-SEED-0001"));
+    }
+
+    @Test
+    @DisplayName("COM-16 Controller UTCID10 [A]: Providing both serialNumber and qrPayload returns 400 VALIDATION_FAILED")
+    void linkDevice_bothSerialAndQrPayload_returns400() throws Exception {
+        mockMvc.perform(post(BASE_PATH + "/102/fulfillment-devices")
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("STAFF"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "orderItemId": 204,
+                                  "serialNumber": "LMT-64X64-SEED-0001",
+                                  "qrPayload": "{\\"v\\":1,\\"sn\\":\\"LMT-64X64-SEED-0001\\",\\"mac\\":\\"AA:BB:CC:DD:EE:01\\",\\"sig\\":\\"abc\\"}"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    @DisplayName("COM-16 Controller UTCID11 [A]: Tampered or invalid qrPayload returns 400 INVALID_DEVICE_QR")
+    void linkDevice_invalidQrPayload_returns400() throws Exception {
+        when(linkOrderFulfillmentDeviceUseCase.execute(eq("7"), eq(102L), any()))
+                .thenThrow(new InvalidDeviceQrException("Invalid or tampered device QR payload."));
+
+        mockMvc.perform(post(BASE_PATH + "/102/fulfillment-devices")
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("STAFF"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "orderItemId": 204,
+                                  "qrPayload": "{\\"v\\":1,\\"sn\\":\\"LMT-001\\",\\"mac\\":\\"AA:BB:CC:DD:EE:01\\",\\"sig\\":\\"tampered\\"}"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_DEVICE_QR"));
     }
 }

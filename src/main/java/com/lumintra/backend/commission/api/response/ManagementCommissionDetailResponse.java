@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.List;
 
 @Schema(description = "Full internal management details of a commission ticket, including customer profile, full draft submission history, assignment metadata, and SLA timestamps")
-@Builder
+@Builder(toBuilder = true)
 public record ManagementCommissionDetailResponse(
         @Schema(description = "Unique commission request ID", example = "105", requiredMode = Schema.RequiredMode.REQUIRED)
         Long commissionId,
@@ -67,6 +67,9 @@ public record ManagementCommissionDetailResponse(
 
         @Schema(description = "Assigned staff employee full name", example = "Tran Thi Staff", nullable = true)
         String assignedStaffName,
+
+        @Schema(description = "Whether the authenticated caller is the assigned staff member of this ticket. Actions locked to the assigned staff are rejected with COMMISSION_STAFF_LOCKED for other STAFF callers.", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
+        boolean assignedToMe,
 
         @Schema(description = "Assigned graphic designer employee ID", example = "5", nullable = true)
         Long assignedDesignerId,

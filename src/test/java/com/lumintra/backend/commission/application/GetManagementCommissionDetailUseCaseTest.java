@@ -163,6 +163,19 @@ class GetManagementCommissionDetailUseCaseTest {
     }
 
     @Test
+    @DisplayName("assignedToMe is true only for the assigned staff member")
+    void execute_assignedToMe_reflectsStaffAssignment() {
+        CommissionRequestEntity assigned = createSampleEntity(105L, 12L, 3L, 5L);
+        CommissionRequestEntity unassigned = createSampleEntity(106L, 12L, null, null);
+        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(assigned));
+        when(commissionRequestRepository.findById(106L)).thenReturn(Optional.of(unassigned));
+
+        assertThat(useCase.execute(105L, 3L, true).assignedToMe()).isTrue();
+        assertThat(useCase.execute(105L, 4L, true).assignedToMe()).isFalse();
+        assertThat(useCase.execute(106L, 3L, true).assignedToMe()).isFalse();
+    }
+
+    @Test
     @DisplayName("CMS-07 UseCase UTCID02 [N]: Assigned DESIGNER retrieves full details of their own assigned ticket")
     void execute_asAssignedDesigner_returnsFullDetails() {
         CommissionRequestEntity entity = createSampleEntity(105L, 12L, 3L, 5L);
