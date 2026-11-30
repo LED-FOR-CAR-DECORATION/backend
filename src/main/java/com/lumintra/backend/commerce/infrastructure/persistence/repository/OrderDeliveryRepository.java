@@ -99,4 +99,13 @@ public interface OrderDeliveryRepository extends JpaRepository<OrderDeliveryEnti
             @Param("orderId") Long orderId,
             @Param("failureReason") String failureReason,
             @Param("updatedAt") Instant updatedAt);
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE OrderDeliveryEntity d
+            SET d.trackingUrl = REPLACE(d.trackingUrl, :legacyPrefix, :validPrefix)
+            WHERE d.trackingUrl LIKE CONCAT(:legacyPrefix, '%')
+            """)
+    int normalizeLegacySeedTrackingUrls(
+            @Param("legacyPrefix") String legacyPrefix,
+            @Param("validPrefix") String validPrefix);
 }

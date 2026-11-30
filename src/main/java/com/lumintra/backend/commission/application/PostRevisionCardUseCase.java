@@ -62,12 +62,14 @@ public class PostRevisionCardUseCase {
                     "Revision cards require PREVIEW_DELIVERED status.");
         }
 
-        int subscriptionMaxRevisions =
+        int subscriptionBonusRevisions =
                 Math.max(
                         0,
                         subscriptionBonusLookupService.findMaxFreeCommissionRevisions(
                                 commission.getCustomerId()));
-        int effectiveMaxRevisions = Math.max(commission.getMaxRevisions(), subscriptionMaxRevisions);
+        int effectiveMaxRevisions =
+                CommissionRevisionAllowanceResolver.resolveEffectiveMaxRevisions(
+                        commission, subscriptionBonusRevisions, json);
         boolean usesFreeQuota = commission.getRevisionsUsed() < effectiveMaxRevisions;
         var fee =
                 usesFreeQuota

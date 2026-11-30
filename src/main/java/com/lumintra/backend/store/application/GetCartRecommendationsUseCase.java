@@ -282,19 +282,16 @@ public class GetCartRecommendationsUseCase {
 
         if (type == ProductType.BUNDLE) {
             BundleComposition comp = bundlesByProductId.get(productId);
-            if (comp != null && comp.containsCharacter()) {
-                if (profile.hasAllAccessCharacters()) {
+            if (comp != null && !comp.containsLed() && comp.containsCharacter()) {
+                // Complete-Your-Bundle: exclude character-only bundles only when customer permanently owns ALL characters.
+                boolean hasVersionIds = !comp.characterVersionIds().isEmpty();
+                boolean hasCharProductIds = !comp.characterProductIds().isEmpty();
+                boolean allVersionsOwned = hasVersionIds
+                        && profile.ownedCharacterVersionIds().containsAll(comp.characterVersionIds());
+                boolean allCharProductsOwned = hasCharProductIds
+                        && profile.ownedCharacterProductIds().containsAll(comp.characterProductIds());
+                if (allVersionsOwned || (!hasVersionIds && allCharProductsOwned)) {
                     return true;
-                }
-                for (Long vId : comp.characterVersionIds()) {
-                    if (profile.ownedCharacterVersionIds().contains(vId)) {
-                        return true;
-                    }
-                }
-                for (Long charProdId : comp.characterProductIds()) {
-                    if (profile.ownedCharacterProductIds().contains(charProdId)) {
-                        return true;
-                    }
                 }
             }
         }

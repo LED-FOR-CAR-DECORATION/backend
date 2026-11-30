@@ -116,10 +116,10 @@ public class CreateSubscriptionUseCase {
             parts.add("Mở khóa toàn bộ thư viện nhân vật");
         }
         if (maxMobileProfiles > 3) {
-            parts.add("Tối đa " + maxMobileProfiles + " profile chữ trên ứng dụng Mobile");
+            parts.add("Tối đa " + maxMobileProfiles + " mẫu chữ trên ứng dụng điện thoại");
         }
         if (maxCommissionRevisions > 0) {
-            parts.add(maxCommissionRevisions + " lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế");
+            parts.add("Cộng thêm +" + maxCommissionRevisions + " lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng");
         }
         return parts.isEmpty() ? null : String.join(" · ", parts);
     }

@@ -90,11 +90,13 @@ public class ConfirmRevisionCardUseCase {
         if (!revision.isPending()) {
             throw conflict("Revision card has already been processed.");
         }
-        int subscriptionMaxRevisions =
+        int subscriptionBonusRevisions =
                 Math.max(
                         0,
                         subscriptionBonusLookupService.findMaxFreeCommissionRevisions(customerId));
-        int effectiveMaxRevisions = Math.max(commission.getMaxRevisions(), subscriptionMaxRevisions);
+        int effectiveMaxRevisions =
+                CommissionRevisionAllowanceResolver.resolveEffectiveMaxRevisions(
+                        commission, subscriptionBonusRevisions, json);
         if (effectiveMaxRevisions > commission.getMaxRevisions()) {
             commission.setMaxRevisions(effectiveMaxRevisions);
         }

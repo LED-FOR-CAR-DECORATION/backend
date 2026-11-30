@@ -80,6 +80,8 @@ class SubmitCommissionUseCaseTest {
     private ObjectMapper objectMapper;
     private SubmitCommissionUseCase useCase;
     private com.lumintra.backend.payment.domain.service.PaymentSessionPort paymentSessions;
+    private com.lumintra.backend.commerce.domain.service.CustomerSubscriptionBonusLookupService
+            subscriptionBonusLookupService;
 
     private CommissionPriceConfigEntity formatTypeConfig;
     private CommissionPriceOptionEntity staticImageOption;
@@ -103,7 +105,7 @@ class SubmitCommissionUseCaseTest {
         commissionRequestMapper = new CommissionRequestMapper();
         objectMapper = new ObjectMapper();
         paymentSessions = org.mockito.Mockito.mock(com.lumintra.backend.payment.domain.service.PaymentSessionPort.class);
-        var subscriptionBonusLookupService =
+        subscriptionBonusLookupService =
                 org.mockito.Mockito.mock(
                         com.lumintra.backend.commerce.domain.service.CustomerSubscriptionBonusLookupService.class);
         useCase = new SubmitCommissionUseCase(
@@ -751,5 +753,54 @@ class SubmitCommissionUseCaseTest {
         );
         assertThatThrownBy(() -> useCase.execute(42L, badUrl))
                 .isInstanceOf(InvalidMediaUrlException.class);
+    }
+
+    @Test
+    @DisplayName("CMS-03 Additive revisions: sums commission tier base revisions with active subscription bonus (2+3=5 and 1+3=4)")
+    void submitCommission_sumsTierBaseAndSubscriptionBonusRevisions() throws Exception {
+        mockDefaultRules();
+        when(staffAutoAssignmentService.assignNextAvailableStaff()).thenReturn(99L);
+        when(subscriptionBonusLookupService.findMaxFreeCommissionRevisions(42L)).thenReturn(3);
+
+        CommissionPricingTierEntity twoRevisionTier = CommissionPricingTierEntity.builder()
+                .tierId(10L)
+                .tierCode("STANDARD")
+                .name("Gói Tiêu Chuẩn")
+                .basePrice(new BigDecimal("119000.00"))
+                .discountPercent(BigDecimal.ZERO)
+                .maxRevisions(2)
+                .isCustom(false)
+                .isActive(true)
+                .includedOptions(new HashSet<>(Set.of(staticImageOption, size32Option)))
+                .triggerOptions(new HashSet<>())
+                .build();
+        when(tierRepository.findActiveWithIncludedOptionsByTierCode("STANDARD"))
+                .thenReturn(Optional.of(twoRevisionTier));
+        when(tierRepository.findActiveWithIncludedOptionsByTierCode("BASIC"))
+                .thenReturn(Optional.of(basicTier));
+        stubSaveCommission(501L);
+
+        SubmitCommissionRequest standardRequest = new SubmitCommissionRequest(
+                "Standard With Sub", "Desc", "STANDARD",
+                List.of(
+                        new SelectedOptionItem(1L, List.of(10L), null, null),
+                        new SelectedOptionItem(2L, List.of(20L), null, null)
+                ),
+                List.of()
+        );
+        var standardResponse = useCase.execute(42L, standardRequest);
+        assertThat(standardResponse.maxRevisions()).isEqualTo(5);
+
+        stubSaveCommission(502L);
+        SubmitCommissionRequest basicRequest = new SubmitCommissionRequest(
+                "Basic With Sub", "Desc", "BASIC",
+                List.of(
+                        new SelectedOptionItem(1L, List.of(10L), null, null),
+                        new SelectedOptionItem(2L, List.of(20L), null, null)
+                ),
+                List.of()
+        );
+        var basicResponse = useCase.execute(42L, basicRequest);
+        assertThat(basicResponse.maxRevisions()).isEqualTo(4);
     }
 }

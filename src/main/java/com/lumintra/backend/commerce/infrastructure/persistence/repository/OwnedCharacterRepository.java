@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 @Repository
 public interface OwnedCharacterRepository extends JpaRepository<OwnedCharacterEntity, Long> {
@@ -17,6 +18,17 @@ public interface OwnedCharacterRepository extends JpaRepository<OwnedCharacterEn
     boolean existsByCustomerIdAndVersionIdAndIsRevokedFalse(Long customerId, Long versionId);
 
     boolean existsByCustomerIdAndVersionIdInAndIsRevokedFalse(Long customerId, Collection<Long> versionIds);
+
+    @Query("""
+            SELECT DISTINCT oc.versionId
+            FROM OwnedCharacterEntity oc
+            WHERE oc.customerId = :customerId
+              AND oc.versionId IN :versionIds
+              AND oc.isRevoked = false
+            """)
+    Set<Long> findOwnedVersionIdsByCustomerIdAndVersionIdIn(
+            @Param("customerId") Long customerId,
+            @Param("versionIds") Collection<Long> versionIds);
 
     List<OwnedCharacterEntity> findByCustomerIdAndIsRevokedFalseOrderByGrantedAtDesc(Long customerId);
 

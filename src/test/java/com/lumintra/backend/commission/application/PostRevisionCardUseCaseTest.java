@@ -74,18 +74,35 @@ class PostRevisionCardUseCaseTest {
     }
 
     @Test
-    void usesTierSubscriptionAllowanceWhenHigherThanCommissionMaxRevisions() throws Exception {
+    void addsSubscriptionBonusToCommissionTierBaseRevisions() throws Exception {
         var commission = commission(2);
         commission.setCustomerId(501L);
-        when(subscriptionBonusLookupService.findMaxFreeCommissionRevisions(501L)).thenReturn(5);
+        commission.setPriceBreakdownJson("{\"maxRevisions\":2}");
+        when(subscriptionBonusLookupService.findMaxFreeCommissionRevisions(501L)).thenReturn(3);
         when(messages.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var response = useCase.execute(105L, 3L, new PostRevisionCardRequest("Use tier allowance"));
+        var response = useCase.execute(105L, 3L, new PostRevisionCardRequest("Use additive subscription bonus"));
         var metadata = json.readTree(response.metadataJson());
         assertThat(metadata.get("usesFreeQuota").asBoolean()).isTrue();
         assertThat(metadata.get("usesSubscriptionCredit").asBoolean()).isFalse();
         assertThat(metadata.get("maxRevisions").asInt()).isEqualTo(5);
         assertThat(metadata.get("revisionFee").decimalValue()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void doesNotDoubleCountSubscriptionBonusAlreadyAppliedAtSubmission() throws Exception {
+        var commission = commission(5);
+        commission.setCustomerId(501L);
+        commission.setMaxRevisions(5);
+        commission.setPriceBreakdownJson("{\"maxRevisions\":2}");
+        when(subscriptionBonusLookupService.findMaxFreeCommissionRevisions(501L)).thenReturn(3);
+        when(messages.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = useCase.execute(105L, 3L, new PostRevisionCardRequest("Sixth revision should be paid"));
+        var metadata = json.readTree(response.metadataJson());
+        assertThat(metadata.get("usesFreeQuota").asBoolean()).isFalse();
+        assertThat(metadata.get("maxRevisions").asInt()).isEqualTo(5);
+        assertThat(metadata.get("revisionFee").decimalValue()).isEqualByComparingTo("35000.00");
     }
 
     @Test

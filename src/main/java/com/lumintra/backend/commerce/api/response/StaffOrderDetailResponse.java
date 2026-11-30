@@ -128,7 +128,7 @@ public record StaffOrderDetailResponse(
             @Schema(description = "Carrier waybill tracking number", example = "AHV-2026-99881", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
             String trackingNumber,
 
-            @Schema(description = "Carrier live map tracking URL", example = "https://ahamove.com/track/AHV-2026-99881", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            @Schema(description = "Carrier live map tracking URL", example = "https://expressstg.ahamove.com/s/241018N83HHH", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
             String trackingUrl,
 
             @Schema(description = "Shipping fee charged by carrier in VND", example = "32000.00", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)

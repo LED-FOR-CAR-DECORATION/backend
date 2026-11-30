@@ -107,7 +107,7 @@ public record OrderDetailResponse(
             @Schema(description = "Carrier waybill tracking number", example = "AHV-2026-99881", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
             String trackingNumber,
 
-            @Schema(description = "Carrier live map tracking URL", example = "https://ahamove.com/track/AHV-2026-99881", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            @Schema(description = "Carrier live map tracking URL", example = "https://expressstg.ahamove.com/s/241018N83HHH", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
             String trackingUrl,
 
             @Schema(description = "Estimated delivery timestamp in UTC", example = "2026-11-11T10:00:00Z", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)

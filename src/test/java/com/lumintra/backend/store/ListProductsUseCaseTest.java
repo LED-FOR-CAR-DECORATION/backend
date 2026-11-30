@@ -10,6 +10,7 @@ import com.lumintra.backend.store.infrastructure.persistence.entity.ProductEntit
 import com.lumintra.backend.store.infrastructure.persistence.entity.TagEntity;
 import com.lumintra.backend.store.infrastructure.persistence.mapper.ProductMapper;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductRepository;
+import com.lumintra.backend.store.infrastructure.persistence.repository.StoreRecommendationQueryRepository;
 import com.lumintra.backend.store.infrastructure.persistence.repository.SubscriptionDetailRepository;
 import jakarta.validation.ConstraintValidatorContext;
 import com.lumintra.backend.store.infrastructure.persistence.entity.SubscriptionDetailEntity;
@@ -184,5 +185,28 @@ class ListProductsUseCaseTest {
         assertEquals("VIP_MONTH", result.items().get(0).subscriptionDetails().planCode());
         assertNull(result.items().get(1).subscriptionDetails());
         org.mockito.Mockito.verify(subscriptionDetailRepository).findByProductIdIn(List.of(2L));
+    }
+
+    @Test
+    @DisplayName("Store catalog items include per-product soldCount from sales aggregation repository")
+    void shouldAttachSoldCountsToCatalogItems() {
+        StoreRecommendationQueryRepository recommendationRepo = mock(StoreRecommendationQueryRepository.class);
+        ListProductsUseCase useCaseWithSales = new ListProductsUseCase(
+                productRepository, new ProductMapper(), subscriptionDetailRepository, recommendationRepo);
+
+        ProductEntity p1 = createProduct(1L, "LED 64x64", ProductType.LED,
+                new BigDecimal("250000.00"), ProductStatus.PUBLISHED, "led");
+        ProductEntity p2 = createProduct(2L, "LED 32x16", ProductType.LED,
+                new BigDecimal("145000.00"), ProductStatus.PUBLISHED, "led");
+        when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(p1, p2)));
+        when(recommendationRepo.findAllPublishedSalesCounts())
+                .thenReturn(java.util.Map.of(1L, 14L));
+
+        ProductListResponse result = useCaseWithSales.execute(new ProductFilterRequest());
+
+        assertEquals(14L, result.items().get(0).soldCount());
+        assertEquals(0L, result.items().get(1).soldCount());
+        verify(recommendationRepo).findAllPublishedSalesCounts();
     }
 }

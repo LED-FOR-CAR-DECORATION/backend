@@ -135,11 +135,13 @@ public class SubmitCommissionUseCase {
 
         Long assignedStaffId = staffAutoAssignmentService.assignNextAvailableStaff();
 
-        int subscriptionMaxRevisions =
+        int subscriptionBonusRevisions =
                 subscriptionBonusLookupService != null
                         ? Math.max(0, subscriptionBonusLookupService.findMaxFreeCommissionRevisions(customerId))
                         : 0;
-        int effectiveMaxRevisions = Math.max(tier.getMaxRevisions(), subscriptionMaxRevisions);
+        int effectiveMaxRevisions = CommissionRevisionAllowanceResolver.resolveAtSubmission(
+                tier.getMaxRevisions(),
+                subscriptionBonusRevisions);
 
         CommissionRequestEntity commission = CommissionRequestEntity.createPendingReview(
                 customerId,

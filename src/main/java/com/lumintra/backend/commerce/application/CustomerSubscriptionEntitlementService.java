@@ -283,10 +283,11 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                 .mapToInt(sub -> Math.max(DEFAULT_MOBILE_PROFILES, sub.maxMobileProfiles()))
                 .max()
                 .orElse(DEFAULT_MOBILE_PROFILES);
-        int effectiveCommissionRevisions = activeList.stream()
-                .mapToInt(sub -> Math.max(DEFAULT_COMMISSION_REVISIONS, sub.maxCommissionRevisions()))
+        int bonusCommissionRevisions = activeList.stream()
+                .mapToInt(sub -> Math.max(0, sub.maxCommissionRevisions()))
                 .max()
-                .orElse(DEFAULT_COMMISSION_REVISIONS);
+                .orElse(0);
+        int effectiveCommissionRevisions = DEFAULT_COMMISSION_REVISIONS + bonusCommissionRevisions;
         boolean alreadyOwnsUpgrade = activeList.stream().anyMatch(this::isAllAccessUpgradePlan);
         BigDecimal upgradeCredit = alreadyOwnsUpgrade
                 ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)

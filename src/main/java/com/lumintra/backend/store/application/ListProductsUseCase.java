@@ -9,10 +9,11 @@ import com.lumintra.backend.store.infrastructure.persistence.entity.Subscription
 import com.lumintra.backend.store.infrastructure.persistence.mapper.ProductMapper;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductRepository;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductSpecifications;
+import com.lumintra.backend.store.infrastructure.persistence.repository.StoreRecommendationQueryRepository;
 import com.lumintra.backend.store.infrastructure.persistence.repository.SubscriptionDetailRepository;
-import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -20,13 +21,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class ListProductsUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(ListProductsUseCase.class);
@@ -34,6 +35,26 @@ public class ListProductsUseCase {
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
     private final SubscriptionDetailRepository subscriptionDetailRepository;
+    private final StoreRecommendationQueryRepository recommendationQueryRepository;
+
+    @Autowired
+    public ListProductsUseCase(
+            ProductRepository productRepository,
+            ProductMapper productMapper,
+            SubscriptionDetailRepository subscriptionDetailRepository,
+            StoreRecommendationQueryRepository recommendationQueryRepository) {
+        this.productRepository = productRepository;
+        this.productMapper = productMapper;
+        this.subscriptionDetailRepository = subscriptionDetailRepository;
+        this.recommendationQueryRepository = recommendationQueryRepository;
+    }
+
+    public ListProductsUseCase(
+            ProductRepository productRepository,
+            ProductMapper productMapper,
+            SubscriptionDetailRepository subscriptionDetailRepository) {
+        this(productRepository, productMapper, subscriptionDetailRepository, null);
+    }
 
     @Cacheable(value = StoreCacheNames.PRODUCTS, key = "#request.toCacheKey()", condition = "#request.cacheable()", unless = "#result == null")
     @Transactional(readOnly = true)
@@ -45,8 +66,15 @@ public class ListProductsUseCase {
                 pageable
         );
 
+        Map<Long, Long> soldCounts = (!productPage.isEmpty() && recommendationQueryRepository != null)
+                ? recommendationQueryRepository.findAllPublishedSalesCounts()
+                : Collections.emptyMap();
+
         ProductListResponse response = productMapper.toProductListResponse(
-                productPage, loadSubscriptionDetails(productPage.getContent()));
+                productPage,
+                loadSubscriptionDetails(productPage.getContent()),
+                soldCounts
+        );
 
         log.info("Catalog browsing completed [page={}] [size={}] [totalElements={}]",
                 response.meta().getPage(), response.meta().getSize(), response.meta().getTotalElements());

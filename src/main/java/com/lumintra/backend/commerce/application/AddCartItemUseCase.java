@@ -140,7 +140,7 @@ public class AddCartItemUseCase {
         if (!availability.available()) {
             String reason = availability.unavailableReason();
             if (AvailabilityCheckResult.REASON_ALREADY_OWNED.equals(reason)) {
-                throw new ProductAlreadyOwnedException("Customer already owns a character included in this bundle.");
+                throw new ProductAlreadyOwnedException("Bạn đã sở hữu toàn bộ nhân vật trong gói sản phẩm này.");
             }
             if (AvailabilityCheckResult.REASON_OUT_OF_STOCK.equals(reason)) {
                 throw new InsufficientStockException("Requested bundle quantity exceeds available hardware stock.");
@@ -151,7 +151,8 @@ public class AddCartItemUseCase {
             throw new ProductNotAvailableException("Bundle is unavailable or outside its active window.");
         }
 
-        upsertCartItem(cart, product, newQuantity, existingItemOpt);
+        BigDecimal effectivePrice = cartItemAvailabilityService.resolveEffectiveUnitPrice(customerId, product);
+        upsertCartItem(cart, product, newQuantity, effectivePrice, existingItemOpt);
     }
 
     private void upsertCartItem(
@@ -159,12 +160,21 @@ public class AddCartItemUseCase {
             ProductSnapshot product,
             int newQuantity,
             Optional<CartItemEntity> existingItemOpt) {
+        upsertCartItem(cart, product, newQuantity, product.basePrice(), existingItemOpt);
+    }
+
+    private void upsertCartItem(
+            CartEntity cart,
+            ProductSnapshot product,
+            int newQuantity,
+            BigDecimal unitPrice,
+            Optional<CartItemEntity> existingItemOpt) {
         if (existingItemOpt.isPresent()) {
             CartItemEntity existing = existingItemOpt.get();
-            existing.updateQuantityAndPrice(newQuantity, product.basePrice());
+            existing.updateQuantityAndPrice(newQuantity, unitPrice);
             cartItemRepository.save(existing);
         } else {
-            cartItemRepository.save(CartItemEntity.create(cart, product.productId(), newQuantity, product.basePrice()));
+            cartItemRepository.save(CartItemEntity.create(cart, product.productId(), newQuantity, unitPrice));
         }
     }
 }

@@ -27,24 +27,46 @@ import java.util.Set;
 public class ProductMapper {
 
     public ProductListResponse toProductListResponse(Page<ProductEntity> page) {
-        return toProductListResponse(page, Collections.emptyMap());
+        return toProductListResponse(page, Collections.emptyMap(), Collections.emptyMap());
     }
 
     /** {@code subscriptionDetailsByProductId} supplies plan benefits for the SUBSCRIPTION items of the page. */
     public ProductListResponse toProductListResponse(
             Page<ProductEntity> page, Map<Long, SubscriptionDetailEntity> subscriptionDetailsByProductId) {
+        return toProductListResponse(page, subscriptionDetailsByProductId, Collections.emptyMap());
+    }
+
+    /**
+     * Maps a page of products with pre-loaded subscription details and per-product sales counts.
+     */
+    public ProductListResponse toProductListResponse(
+            Page<ProductEntity> page,
+            Map<Long, SubscriptionDetailEntity> subscriptionDetailsByProductId,
+            Map<Long, Long> soldCountsByProductId) {
         if (page == null) {
             return new ProductListResponse(Collections.emptyList(), null);
         }
+        Map<Long, SubscriptionDetailEntity> safeSubscriptions =
+                subscriptionDetailsByProductId != null ? subscriptionDetailsByProductId : Collections.emptyMap();
+        Map<Long, Long> safeSoldCounts =
+                soldCountsByProductId != null ? soldCountsByProductId : Collections.emptyMap();
+
         List<ProductListResponse.ProductItem> items = page.getContent().stream()
-                .map(entity -> withSubscriptionDetails(toProductItem(entity),
-                        subscriptionDetailsByProductId.get(entity.getProductId())))
+                .map(entity -> toProductItem(
+                        entity,
+                        safeSoldCounts.getOrDefault(entity.getProductId(), 0L),
+                        safeSubscriptions.get(entity.getProductId())))
                 .toList();
         PaginationMeta meta = PaginationMeta.from(page);
         return new ProductListResponse(items, meta);
     }
 
     public ProductListResponse.ProductItem toProductItem(ProductEntity entity) {
+        return toProductItem(entity, 0L, null);
+    }
+
+    private ProductListResponse.ProductItem toProductItem(
+            ProductEntity entity, long soldCount, SubscriptionDetailEntity subscriptionDetail) {
         if (entity == null) {
             return null;
         }
@@ -59,6 +81,10 @@ public class ProductMapper {
                 .galleryUrls(entity.getGalleryUrls() != null ? entity.getGalleryUrls() : Collections.emptyList())
                 .tags(toTagItemList(entity.getTags()))
                 .createdAt(entity.getCreatedAt())
+                .soldCount(soldCount)
+                .subscriptionDetails(entity.getProductType() == ProductType.SUBSCRIPTION
+                        ? toSubscriptionDetail(subscriptionDetail)
+                        : null)
                 .build();
     }
 
@@ -90,16 +116,6 @@ public class ProductMapper {
                 .ledDetails(entity.getProductType() == ProductType.LED ? toLedDetail(ledModel) : null)
                 .subscriptionDetails(entity.getProductType() == ProductType.SUBSCRIPTION ? toSubscriptionDetail(subscriptionDetail) : null)
                 .build();
-    }
-
-    private ProductListResponse.ProductItem withSubscriptionDetails(
-            ProductListResponse.ProductItem item, SubscriptionDetailEntity subscriptionDetail) {
-        if (item == null || subscriptionDetail == null || item.productType() != ProductType.SUBSCRIPTION) {
-            return item;
-        }
-        return new ProductListResponse.ProductItem(item.productId(), item.productName(), item.description(),
-                item.productType(), item.basePrice(), item.thumbnailUrl(), item.galleryUrls(), item.tags(),
-                item.createdAt(), toSubscriptionDetail(subscriptionDetail));
     }
 
     public List<ProductListResponse.ProductItem> toProductItemList(List<ProductEntity> entities) {

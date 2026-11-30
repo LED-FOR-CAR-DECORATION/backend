@@ -31,7 +31,7 @@ public record CustomerActiveSubscriptionResponse(
         @Schema(description = "Whether this plan unlocks all published store characters", example = "true")
         boolean allAccessCharacters,
 
-        @Schema(description = "Complimentary commission revisions granted per commission request", example = "5")
+        @Schema(description = "Additional complimentary commission revisions added on top of each commission tier's base allowance", example = "5")
         int maxCommissionRevisions,
 
         @Schema(description = "Legacy compatibility field matching maxCommissionRevisions", example = "5")
