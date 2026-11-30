@@ -101,12 +101,16 @@ public class GetManagementCommissionDetailUseCase {
                 commissionId, callerId, isPrivileged, commission.getStatus(), attachments.size(), submissions.size());
 
         return commissionRequestMapper.toManagementDetailResponse(
-                commission,
-                attachments,
-                submissions,
-                revisionRequests,
-                customerProfile,
-                employeeProfiles
-        );
+                        commission,
+                        attachments,
+                        submissions,
+                        revisionRequests,
+                        customerProfile,
+                        employeeProfiles
+                )
+                .toBuilder()
+                // callerId is an employee ID, the same ID space as assignedStaffId (unlike the account ID in /me).
+                .assignedToMe(callerId != null && callerId.equals(commission.getAssignedStaffId()))
+                .build();
     }
 }
