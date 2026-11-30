@@ -214,16 +214,24 @@ class CommerceDataSeederTest {
         OrderDeliveryEntity shippingDelivery = deliveries.get(3);
         assertThat(shippingDelivery.getDeliveryStatus()).isEqualTo(DeliveryStatus.SHIPPING);
         assertThat(shippingDelivery.getTrackingNumber()).isEqualTo("AHA-LMT-TRACK-8888");
+        assertThat(shippingDelivery.getTrackingUrl()).isEqualTo("https://expressstg.ahamove.com/s/AHA-LMT-TRACK-8888");
 
         // Order 5 delivery: DELIVERED, tracking AHA-LMT-TRACK-9999
         OrderDeliveryEntity deliveredDelivery = deliveries.get(4);
         assertThat(deliveredDelivery.getDeliveryStatus()).isEqualTo(DeliveryStatus.DELIVERED);
         assertThat(deliveredDelivery.getTrackingNumber()).isEqualTo("AHA-LMT-TRACK-9999");
+        assertThat(deliveredDelivery.getTrackingUrl()).isEqualTo("https://expressstg.ahamove.com/s/AHA-LMT-TRACK-9999");
 
         // Order 6 delivery: FAILED
         OrderDeliveryEntity failedDelivery = deliveries.get(5);
         assertThat(failedDelivery.getDeliveryStatus()).isEqualTo(DeliveryStatus.FAILED);
         assertThat(failedDelivery.getTrackingNumber()).isEqualTo("AHA-LMT-TRACK-FAIL-01");
+        assertThat(failedDelivery.getTrackingUrl()).isEqualTo("https://expressstg.ahamove.com/s/AHA-LMT-TRACK-FAIL-01");
+
+        verify(orderDeliveryRepository).normalizeLegacySeedTrackingUrls(
+                "https://ahamove.com/tracking/",
+                "https://expressstg.ahamove.com/s/"
+        );
 
         // Verify payments: 13 transactions
         verify(paymentTransactionRepository, times(13)).save(paymentCaptor.capture());

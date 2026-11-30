@@ -18,8 +18,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -111,12 +114,11 @@ public class DefaultProductAvailabilityAdapter implements ProductAvailabilityPor
                 .map(BundleSnapshot.BundleItemSnapshot::versionId)
                 .collect(Collectors.toSet());
 
-        if (!versionIds.isEmpty()
-                && customerId != null
-                && (ownedCharacterRepository.existsByCustomerIdAndVersionIdInAndIsRevokedFalse(customerId, versionIds)
-                        || customerSubscriptionEntitlementService.hasActiveAllAccessCharacters(customerId))) {
-            return BundleCheckoutInspection.unavailable(AvailabilityCheckResult.REASON_ALREADY_OWNED);
-        }
+        // Complete-Your-Bundle: only permanently owned characters (not temporary all-access subscriptions)
+        // are excluded from the bundle. Physical LEDs are never treated as already owned.
+        Set<Long> ownedVersionIds = resolvePermanentlyOwnedVersionIds(customerId, versionIds);
+        Set<Long> unownedVersionIds = new HashSet<>(versionIds);
+        unownedVersionIds.removeAll(ownedVersionIds);
 
         Map<Long, Long> requiredStockByModelId = new HashMap<>();
         for (BundleSnapshot.BundleItemSnapshot item : bundle.items()) {
@@ -127,6 +129,10 @@ public class DefaultProductAvailabilityAdapter implements ProductAvailabilityPor
         }
 
         boolean containsPhysicalLed = !requiredStockByModelId.isEmpty();
+        if (!containsPhysicalLed && !versionIds.isEmpty() && unownedVersionIds.isEmpty()) {
+            return BundleCheckoutInspection.unavailable(AvailabilityCheckResult.REASON_ALREADY_OWNED);
+        }
+
         if (containsPhysicalLed) {
             Map<Long, Long> availableStocks = ledStockLookupService.findStocksByModelIds(requiredStockByModelId.keySet());
             for (Map.Entry<Long, Long> entry : requiredStockByModelId.entrySet()) {
@@ -137,7 +143,7 @@ public class DefaultProductAvailabilityAdapter implements ProductAvailabilityPor
             }
         }
 
-        return BundleCheckoutInspection.valid(containsPhysicalLed, Map.copyOf(requiredStockByModelId));
+        return BundleCheckoutInspection.valid(containsPhysicalLed, Map.copyOf(requiredStockByModelId), unownedVersionIds);
     }
 
     @Override
@@ -150,6 +156,14 @@ public class DefaultProductAvailabilityAdapter implements ProductAvailabilityPor
     }
 
     @Override
+    public Optional<Long> findCharacterVersionId(Long productId) {
+        if (productId == null) {
+            return Optional.empty();
+        }
+        return characterLookupService.findVersionIdByProductId(productId);
+    }
+
+    @Override
     public BigDecimal resolveEffectiveUnitPrice(Long customerId, ProductSnapshot product) {
         if (product == null) {
             return BigDecimal.ZERO;
@@ -157,6 +171,103 @@ public class DefaultProductAvailabilityAdapter implements ProductAvailabilityPor
         if (product.productType() == ProductType.SUBSCRIPTION) {
             return customerSubscriptionEntitlementService.resolveEffectiveSubscriptionPrice(customerId, product);
         }
+        if (product.productType() == ProductType.BUNDLE) {
+            return resolveEffectiveBundlePrice(customerId, product);
+        }
         return product.basePrice();
+    }
+
+    /**
+     * Complete-Your-Bundle proportional pricing (Steam model):
+     * keeps the exact bundle discount ratio on all remaining unowned items
+     * (all physical LEDs + all permanently unowned characters), rounded HALF_UP to whole VND.
+     */
+    private BigDecimal resolveEffectiveBundlePrice(Long customerId, ProductSnapshot product) {
+        BigDecimal fallbackPrice = product.basePrice() != null ? product.basePrice() : BigDecimal.ZERO;
+        if (customerId == null || product.productId() == null) {
+            return fallbackPrice;
+        }
+
+        Optional<BundleSnapshot> bundleOpt = bundleLookupService.findByProductId(product.productId());
+        if (bundleOpt.isEmpty()) {
+            return fallbackPrice;
+        }
+
+        BundleSnapshot bundle = bundleOpt.get();
+        BigDecimal bundlePrice = bundle.bundlePrice() != null ? bundle.bundlePrice() : fallbackPrice;
+        if (bundle.items() == null || bundle.items().isEmpty()) {
+            return bundlePrice;
+        }
+
+        Set<Long> versionIds = bundle.items().stream()
+                .filter(item -> item.itemType() == BundleItemType.CHARACTER && item.versionId() != null)
+                .map(BundleSnapshot.BundleItemSnapshot::versionId)
+                .collect(Collectors.toSet());
+
+        if (versionIds.isEmpty()) {
+            return bundlePrice;
+        }
+
+        Set<Long> ownedVersionIds = resolvePermanentlyOwnedVersionIds(customerId, versionIds);
+        if (ownedVersionIds.isEmpty()) {
+            return bundlePrice;
+        }
+
+        boolean allItemsHaveRetailPrice = true;
+        BigDecimal totalRetail = BigDecimal.ZERO;
+        BigDecimal remainingRetail = BigDecimal.ZERO;
+        int totalUnits = 0;
+        int remainingUnits = 0;
+
+        for (BundleSnapshot.BundleItemSnapshot item : bundle.items()) {
+            int qty = Math.max(1, item.quantity());
+            boolean isOwnedChar = item.itemType() == BundleItemType.CHARACTER
+                    && item.versionId() != null
+                    && ownedVersionIds.contains(item.versionId());
+
+            totalUnits += qty;
+            if (!isOwnedChar) {
+                remainingUnits += qty;
+            }
+
+            if (item.unitPrice() == null || item.unitPrice().compareTo(BigDecimal.ZERO) <= 0) {
+                allItemsHaveRetailPrice = false;
+            } else {
+                BigDecimal lineRetail = item.unitPrice().multiply(BigDecimal.valueOf(qty));
+                totalRetail = totalRetail.add(lineRetail);
+                if (!isOwnedChar) {
+                    remainingRetail = remainingRetail.add(lineRetail);
+                }
+            }
+        }
+
+        if (remainingUnits <= 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+
+        if (allItemsHaveRetailPrice && totalRetail.compareTo(BigDecimal.ZERO) > 0) {
+            return bundlePrice
+                    .multiply(remainingRetail)
+                    .divide(totalRetail, 0, RoundingMode.HALF_UP)
+                    .setScale(2, RoundingMode.HALF_UP);
+        }
+
+        // Fallback if component retail prices are missing: prorate by unit count
+        if (totalUnits > 0) {
+            return bundlePrice
+                    .multiply(BigDecimal.valueOf(remainingUnits))
+                    .divide(BigDecimal.valueOf(totalUnits), 0, RoundingMode.HALF_UP)
+                    .setScale(2, RoundingMode.HALF_UP);
+        }
+
+        return bundlePrice;
+    }
+
+    private Set<Long> resolvePermanentlyOwnedVersionIds(Long customerId, Set<Long> versionIds) {
+        if (customerId == null || versionIds == null || versionIds.isEmpty()) {
+            return Collections.emptySet();
+        }
+        Set<Long> owned = ownedCharacterRepository.findOwnedVersionIdsByCustomerIdAndVersionIdIn(customerId, versionIds);
+        return owned != null ? owned : Collections.emptySet();
     }
 }

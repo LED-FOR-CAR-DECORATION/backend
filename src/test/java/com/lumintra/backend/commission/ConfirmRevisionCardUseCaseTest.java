@@ -102,11 +102,12 @@ class ConfirmRevisionCardUseCaseTest {
     }
 
     @Test
-    void usesTierSubscriptionAllowanceWhenHigherThanCommissionMaxRevisions() throws Exception {
+    void addsSubscriptionBonusToCommissionBaseRevisionsAndPersistsTotal() throws Exception {
         availableCard();
         when(messages.save(card)).thenReturn(card);
+        commission.setPriceBreakdownJson("{\"maxRevisions\":2}");
         commission.setRevisionsUsed(2);
-        when(subscriptionBonusLookupService.findMaxFreeCommissionRevisions(501L)).thenReturn(5);
+        when(subscriptionBonusLookupService.findMaxFreeCommissionRevisions(501L)).thenReturn(3);
 
         var response = useCase.execute(105L, 501L, 402L);
         assertThat(response.status()).isEqualTo(CommissionStatus.AWAITING_ESTIMATE);
@@ -118,6 +119,31 @@ class ConfirmRevisionCardUseCaseTest {
         assertThat(json.readTree(card.getMetadataJson()).path("maxRevisions").asInt()).isEqualTo(5);
         verify(subscriptionBonusLookupService).findMaxFreeCommissionRevisions(501L);
         verifyNoInteractions(payments);
+    }
+
+    @Test
+    void doesNotDoubleCountSubscriptionBonusAfterAllAdditiveRevisionsUsed() throws Exception {
+        availableCard();
+        when(messages.save(card)).thenReturn(card);
+        commission.setPriceBreakdownJson("{\"maxRevisions\":2}");
+        commission.setMaxRevisions(5);
+        commission.setRevisionsUsed(5);
+        when(subscriptionBonusLookupService.findMaxFreeCommissionRevisions(501L)).thenReturn(3);
+        var session =
+                PaymentSessionResponse.builder()
+                        .paymentCode("LUMREV105PAID")
+                        .targetType(PaymentTargetType.COMMISSION_REVISION)
+                        .amount(new BigDecimal("35000.00"))
+                        .build();
+        when(payments.createSession(any())).thenReturn(session);
+
+        var response = useCase.execute(105L, 501L, 402L);
+        assertThat(response.status()).isEqualTo(CommissionStatus.AWAITING_EXTRA_PAYMENT);
+        assertThat(commission.getMaxRevisions()).isEqualTo(5);
+        assertThat(response.revisionsUsed()).isEqualTo(5);
+        assertThat(json.readTree(card.getMetadataJson()).path("usesFreeQuota").asBoolean()).isFalse();
+        assertThat(json.readTree(card.getMetadataJson()).path("maxRevisions").asInt()).isEqualTo(5);
+        verify(payments).createSession(any());
     }
 
     @Test

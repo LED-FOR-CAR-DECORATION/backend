@@ -199,7 +199,7 @@ class CustomerSubscriptionEntitlementServiceTest {
         assertThat(benefits.defaultMobileProfiles()).isEqualTo(3);
         assertThat(benefits.maxMobileProfiles()).isEqualTo(10);
         assertThat(benefits.defaultCommissionRevisions()).isEqualTo(1);
-        assertThat(benefits.maxCommissionRevisions()).isEqualTo(5);
+        assertThat(benefits.maxCommissionRevisions()).isEqualTo(6);
         assertThat(benefits.upgradeCreditAvailable()).isEqualByComparingTo("999999.00");
         assertThat(benefits.activeSubscriptions()).hasSize(2);
         assertThat(benefits.subscriptionHistory()).hasSize(1);

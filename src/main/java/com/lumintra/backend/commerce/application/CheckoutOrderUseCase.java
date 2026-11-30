@@ -169,6 +169,7 @@ public class CheckoutOrderUseCase {
         Map<Long, Long> requiredLedQuantitiesByProductId = new HashMap<>();
         Set<ProductType> distinctProductTypes = EnumSet.noneOf(ProductType.class);
         Map<Long, BigDecimal> effectiveUnitPricesByProductId = new HashMap<>();
+        Set<Long> claimedCharacterVersionIds = new LinkedHashSet<>();
         BigDecimal subtotal = BigDecimal.ZERO;
 
         for (CartItemEntity cartItem : selectedItems) {
@@ -187,6 +188,14 @@ public class CheckoutOrderUseCase {
                 if (productAvailabilityPort.isDigitalProductOwned(customerId, product.productId(), type)) {
                     throw new ProductAlreadyOwnedException("Bạn đã sở hữu Character hoặc gói hội viên này rồi");
                 }
+                if (type == ProductType.CHARACTER) {
+                    productAvailabilityPort.findCharacterVersionId(product.productId()).ifPresent(versionId -> {
+                        if (!claimedCharacterVersionIds.add(versionId)) {
+                            throw new InvalidCartItemException(
+                                    "Đơn hàng có nhân vật bị trùng giữa sản phẩm lẻ và gói Combo. Vui lòng bỏ bớt 1 mục trước khi thanh toán.");
+                        }
+                    });
+                }
             } else if (type == ProductType.LED) {
                 hasPhysicalGoods = true;
                 requiredLedQuantitiesByProductId.merge(product.productId(), (long) cartItem.getQuantity(), Long::sum);
@@ -202,6 +211,14 @@ public class CheckoutOrderUseCase {
                         product.productId(), cartItem.getQuantity());
                 if (!bundleInspection.available()) {
                     throw translateBundleFailure(bundleInspection.unavailableReason());
+                }
+                if (bundleInspection.unownedCharacterVersionIds() != null) {
+                    for (Long versionId : bundleInspection.unownedCharacterVersionIds()) {
+                        if (!claimedCharacterVersionIds.add(versionId)) {
+                            throw new InvalidCartItemException(
+                                    "Đơn hàng có nhân vật bị trùng giữa các gói Combo hoặc sản phẩm lẻ. Vui lòng bỏ bớt mục trùng trước khi thanh toán.");
+                        }
+                    }
                 }
                 if (bundleInspection.containsPhysicalLed()) {
                     hasPhysicalGoods = true;
@@ -248,7 +265,7 @@ public class CheckoutOrderUseCase {
     private RuntimeException translateBundleFailure(String reason) {
         if (AvailabilityCheckResult.REASON_ALREADY_OWNED.equals(reason)) {
             return new ProductAlreadyOwnedException(
-                    "Customer already owns a character included in the selected bundle.");
+                    "Bạn đã sở hữu toàn bộ nhân vật trong gói sản phẩm này.");
         }
         if (AvailabilityCheckResult.REASON_OUT_OF_STOCK.equals(reason)) {
             return new InsufficientStockException("Insufficient LED hardware stock for the selected bundle.");

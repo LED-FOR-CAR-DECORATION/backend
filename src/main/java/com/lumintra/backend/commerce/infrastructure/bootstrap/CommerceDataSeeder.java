@@ -62,6 +62,8 @@ public class CommerceDataSeeder implements ApplicationRunner {
     private static final String WEBHOOK_TEST_SEED_MARKER_SUFFIX = "SEED0011";
     private static final String WARRANTY_ORDERS_SEED_MARKER_SUFFIX = "SEED0012";
     private static final String DASHBOARD_SALES_SEED_MARKER_SUFFIX = "SALES001";
+    private static final String LEGACY_SEED_TRACKING_URL_PREFIX = "https://ahamove.com/tracking/";
+    private static final String AHAMOVE_TRACKING_URL_PREFIX = "https://expressstg.ahamove.com/s/";
 
     private static final String SEED_CUSTOMER_2_EMAIL = "minhanh.nguyen@gmail.com";
     private static final String SEED_CUSTOMER_3_EMAIL = "quocbao.tran@gmail.com";
@@ -104,9 +106,20 @@ public class CommerceDataSeeder implements ApplicationRunner {
         seedWebhookTestOrder(customerId, customer, products);
         seedWarrantyAndAdditionalOrders(customerId, customer, products);
         seedDashboardSalesHistory(customer, products);
+        normalizeLegacySeedTrackingUrls();
         seedSubscriptionAndOwnership(customerId, products);
 
         log.info("Commerce seed data verification complete.");
+    }
+
+    private void normalizeLegacySeedTrackingUrls() {
+        int updated = orderDeliveryRepository.normalizeLegacySeedTrackingUrls(
+                LEGACY_SEED_TRACKING_URL_PREFIX,
+                AHAMOVE_TRACKING_URL_PREFIX
+        );
+        if (updated > 0) {
+            log.info("Normalized legacy seed AhaMove tracking URLs [updatedCount={}]", updated);
+        }
     }
 
     private CustomerProfileSnapshot resolveCustomer() {
@@ -335,7 +348,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         new BigDecimal("106.6712340"),
                         DeliveryStatus.SHIPPING,
                         "AHA-LMT-TRACK-8888",
-                        "https://ahamove.com/tracking/AHA-LMT-TRACK-8888",
+                        AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-TRACK-8888",
                         new BigDecimal("25000.00"),
                         now.plus(4, ChronoUnit.HOURS),
                         null
@@ -365,7 +378,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         new BigDecimal("106.6998000"),
                         DeliveryStatus.DELIVERED,
                         "AHA-LMT-TRACK-9999",
-                        "https://ahamove.com/tracking/AHA-LMT-TRACK-9999",
+                        AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-TRACK-9999",
                         new BigDecimal("30000.00"),
                         null,
                         now.minus(1, ChronoUnit.HOURS)
@@ -395,7 +408,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         new BigDecimal("106.6932000"),
                         DeliveryStatus.FAILED,
                         "AHA-LMT-TRACK-FAIL-01",
-                        "https://ahamove.com/tracking/AHA-LMT-TRACK-FAIL-01",
+                        AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-TRACK-FAIL-01",
                         new BigDecimal("25000.00"),
                         null,
                         null
@@ -591,7 +604,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         new BigDecimal("106.7008060"),
                         DeliveryStatus.DELIVERED,
                         "AHA-LMT-WARR-0012",
-                        "https://ahamove.com/tracking/AHA-LMT-WARR-0012",
+                        AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-WARR-0012",
                         new BigDecimal("25000.00"),
                         null,
                         now.minus(10, ChronoUnit.DAYS)
@@ -618,7 +631,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         new BigDecimal("106.7008060"),
                         DeliveryStatus.DELIVERED,
                         "AHA-LMT-WARR-0013",
-                        "https://ahamove.com/tracking/AHA-LMT-WARR-0013",
+                        AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-WARR-0013",
                         new BigDecimal("25000.00"),
                         null,
                         now.minus(200, ChronoUnit.DAYS)
@@ -648,7 +661,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                             new BigDecimal("106.7031000"),
                             DeliveryStatus.DELIVERED,
                             "AHA-LMT-WARR-0014",
-                            "https://ahamove.com/tracking/AHA-LMT-WARR-0014",
+                            AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-WARR-0014",
                             new BigDecimal("22000.00"),
                             null,
                             now.minus(15, ChronoUnit.DAYS)
@@ -678,7 +691,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                             new BigDecimal("106.7031000"),
                             DeliveryStatus.DELIVERED,
                             "AHA-LMT-WARR-0015",
-                            "https://ahamove.com/tracking/AHA-LMT-WARR-0015",
+                            AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-WARR-0015",
                             new BigDecimal("22000.00"),
                             null,
                             now.minus(25, ChronoUnit.DAYS)
@@ -710,7 +723,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                             new BigDecimal("106.7120000"),
                             DeliveryStatus.DELIVERED,
                             "AHA-LMT-WARR-0016",
-                            "https://ahamove.com/tracking/AHA-LMT-WARR-0016",
+                            AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-WARR-0016",
                             new BigDecimal("30000.00"),
                             null,
                             now.minus(40, ChronoUnit.DAYS)
@@ -741,7 +754,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                             new BigDecimal("106.7652000"),
                             DeliveryStatus.DELIVERED,
                             "AHA-LMT-WARR-0017",
-                            "https://ahamove.com/tracking/AHA-LMT-WARR-0017",
+                            AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-WARR-0017",
                             new BigDecimal("28000.00"),
                             null,
                             now.minus(12, ChronoUnit.DAYS)
@@ -768,7 +781,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                             new BigDecimal("106.7652000"),
                             DeliveryStatus.DELIVERED,
                             "AHA-LMT-WARR-0018",
-                            "https://ahamove.com/tracking/AHA-LMT-WARR-0018",
+                            AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-WARR-0018",
                             new BigDecimal("28000.00"),
                             null,
                             now.minus(7, ChronoUnit.DAYS)
@@ -1108,7 +1121,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         new BigDecimal("106.7008060"),
                         DeliveryStatus.DELIVERED,
                         "AHA-LMT-" + codeSuffix,
-                        "https://ahamove.com/tracking/AHA-LMT-" + codeSuffix,
+                        AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-" + codeSuffix,
                         new BigDecimal("25000.00"),
                         null,
                         orderCreatedAt.plus(2, ChronoUnit.DAYS)

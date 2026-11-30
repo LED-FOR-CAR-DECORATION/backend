@@ -322,7 +322,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_SUB_STANDARD_30D,
                                 SUBSCRIPTION_PLAN_CODE_STANDARD_30D,
                                 new BigDecimal("399999.00"),
-                                "Tối đa 5 mẫu chữ trên ứng dụng điện thoại · 3 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế",
+                                "Tối đa 5 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +3 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 "https://cdn.lumintra.shop/store/products/subcription/Vip_Commission.png",
                                 false,
                                 30,
@@ -330,7 +330,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 3,
                                 5,
                                 Map.of(),
-                                "Tối đa 5 mẫu chữ trên ứng dụng điện thoại · 3 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế",
+                                "Tối đa 5 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +3 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 Set.of(subscriptionTag),
                                 seededAny);
 
@@ -338,7 +338,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_SUB_PRO_30D,
                                 SUBSCRIPTION_PLAN_CODE_PRO_30D,
                                 new BigDecimal("599999.00"),
-                                "Tối đa 10 mẫu chữ trên ứng dụng điện thoại · 5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế",
+                                "Tối đa 10 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 "https://cdn.lumintra.shop/store/products/subcription/Vip_Commission.png",
                                 false,
                                 30,
@@ -346,7 +346,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 5,
                                 10,
                                 Map.of(),
-                                "Tối đa 10 mẫu chữ trên ứng dụng điện thoại · 5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế",
+                                "Tối đa 10 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 Set.of(subscriptionTag),
                                 seededAny);
 
@@ -354,7 +354,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_SUB_ULTIMATE_LIFETIME,
                                 SUBSCRIPTION_PLAN_CODE_ULTIMATE_LIFETIME,
                                 new BigDecimal("4999999.00"),
-                                "Mở khóa toàn bộ thư viện nhân vật · Tối đa 20 mẫu chữ trên ứng dụng điện thoại · 10 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế",
+                                "Mở khóa toàn bộ thư viện nhân vật · Tối đa 20 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +10 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 "https://cdn.lumintra.shop/store/products/subcription/All_Character.png",
                                 true,
                                 null,
@@ -362,7 +362,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 10,
                                 20,
                                 Map.of(),
-                                "Mở khóa toàn bộ thư viện nhân vật · Tối đa 20 mẫu chữ trên ứng dụng điện thoại · 10 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế",
+                                "Mở khóa toàn bộ thư viện nhân vật · Tối đa 20 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +10 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 Set.of(subscriptionTag),
                                 seededAny);
 

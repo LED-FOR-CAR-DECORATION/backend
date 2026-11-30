@@ -25,6 +25,8 @@ public record ProductListResponse(
             List<String> galleryUrls,
             List<TagItem> tags,
             Instant createdAt,
+            /** Total valid units sold across non-canceled/non-unpaid orders. */
+            long soldCount,
             /** Plan benefits, only on SUBSCRIPTION items, so the plan list needs no detail call per plan. */
             @JsonInclude(JsonInclude.Include.NON_NULL)
             ProductDetailResponse.SubscriptionDetail subscriptionDetails

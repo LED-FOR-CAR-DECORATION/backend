@@ -62,7 +62,8 @@ public class UpdateCartItemQuantityUseCase {
         int requestedQuantity = request.quantity();
         validateAndAuthorizeQuantity(customerId, product, requestedQuantity);
 
-        cartItem.updateQuantityAndPrice(requestedQuantity, product.basePrice());
+        BigDecimal effectivePrice = cartItemAvailabilityService.resolveEffectiveUnitPrice(customerId, product);
+        cartItem.updateQuantityAndPrice(requestedQuantity, effectivePrice);
         cartItemRepository.save(cartItem);
 
         CartEntity cart = cartItem.getCart();
@@ -118,7 +119,7 @@ public class UpdateCartItemQuantityUseCase {
             if (!availability.available()) {
                 String reason = availability.unavailableReason();
                 if (AvailabilityCheckResult.REASON_ALREADY_OWNED.equals(reason)) {
-                    throw new ProductAlreadyOwnedException("Customer already owns a character included in this bundle.");
+                    throw new ProductAlreadyOwnedException("Bạn đã sở hữu toàn bộ nhân vật trong gói sản phẩm này.");
                 }
                 if (AvailabilityCheckResult.REASON_OUT_OF_STOCK.equals(reason)) {
                     throw new InsufficientStockException("Requested bundle quantity exceeds available hardware stock.");

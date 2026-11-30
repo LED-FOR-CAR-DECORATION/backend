@@ -20,10 +20,10 @@ public record CustomerSubscriptionBenefitsResponse(
         @Schema(description = "Effective maximum mobile text-profile limit currently granted", example = "10")
         int maxMobileProfiles,
 
-        @Schema(description = "Default free commission revisions per commission request", example = "1")
+        @Schema(description = "Default base free commission revisions for a standard commission tier", example = "1")
         int defaultCommissionRevisions,
 
-        @Schema(description = "Effective free commission revisions per commission request currently granted", example = "5")
+        @Schema(description = "Effective minimum free commission revisions per request (default base + active subscription bonus)", example = "6")
         int maxCommissionRevisions,
 
         @Schema(description = "Automatic upgrade discount available when upgrading from a Full-Char-Only plan to Ultimate", example = "999999.00")

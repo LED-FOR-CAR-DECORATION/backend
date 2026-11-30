@@ -7,6 +7,7 @@ import com.lumintra.backend.store.domain.model.ProductSnapshot;
 import com.lumintra.backend.store.domain.model.ProductType;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 /**
  * Domain port for checking hardware stock (LED_MODEL), bundle availability/stock (BUNDLE),
@@ -24,6 +25,10 @@ public interface ProductAvailabilityPort {
 
     /** Item kinds of the bundle sold as {@code productId}; {@link BundleComposition#EMPTY} when it is not a bundle. */
     BundleComposition findBundleComposition(Long productId);
+
+    default Optional<Long> findCharacterVersionId(Long productId) {
+        return Optional.empty();
+    }
 
     default BigDecimal resolveEffectiveUnitPrice(Long customerId, ProductSnapshot product) {
         return product != null ? product.basePrice() : BigDecimal.ZERO;
