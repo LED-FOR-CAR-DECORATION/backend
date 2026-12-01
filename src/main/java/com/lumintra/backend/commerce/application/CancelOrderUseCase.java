@@ -4,10 +4,13 @@ import com.lumintra.backend.commerce.api.request.CancelOrderRequest;
 import com.lumintra.backend.commerce.api.response.CancelOrderResponse;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
 import com.lumintra.backend.commerce.domain.model.OrderType;
+import com.lumintra.backend.commerce.domain.service.LedInstanceFulfillmentPort;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
+import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemFulfillmentEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.mapper.OrderMapper;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderDeliveryRepository;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemFulfillmentRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderRepository;
 import com.lumintra.backend.device.domain.service.LedInventoryService;
@@ -45,9 +48,11 @@ public class CancelOrderUseCase {
     private final OrderRepository orderRepository;
     private final OrderDeliveryRepository orderDeliveryRepository;
     private final OrderItemRepository orderItemRepository;
+    private final OrderItemFulfillmentRepository orderItemFulfillmentRepository;
     private final ProductLookupService productLookupService;
     private final BundleLookupService bundleLookupService;
     private final LedInventoryService ledInventoryService;
+    private final LedInstanceFulfillmentPort ledInstanceFulfillmentPort;
     private final OrderMapper orderMapper;
 
     @Transactional
@@ -88,20 +93,42 @@ public class CancelOrderUseCase {
         }
 
         Map<Long, Long> restoredStocks = Collections.emptyMap();
+        int releasedInstances = 0;
         if (order.getOrderType() != OrderType.DIGITAL) {
             restoredStocks = collectLedHardwareQuantities(orderId);
             if (!restoredStocks.isEmpty()) {
                 ledInventoryService.restoreStocks(restoredStocks);
             }
+            if (targetStatus == OrderStatus.REFUND) {
+                releasedInstances = releaseFulfilledLedInstances(orderId);
+            }
         }
 
-        String reason = (request != null && request.reason() != null && !request.reason().isBlank())
-                ? request.reason()
-                : "none";
-        log.info("Order cancelled by customer [orderId={}] [customerId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}] [reason={}]",
-                orderId, customerId, previousStatus, targetStatus, restoredStocks.size(), reason);
+        String normalizedReason = (request != null && request.reason() != null && !request.reason().isBlank())
+                ? request.reason().trim()
+                : null;
+        if (targetStatus == OrderStatus.REFUND) {
+            orderDeliveryRepository.markReturnedOnRefund(orderId, normalizedReason, updatedAt);
+        }
+
+        String reason = normalizedReason != null ? normalizedReason : "none";
+        log.info("Order cancelled by customer [orderId={}] [customerId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}] [releasedInstances={}] [reason={}]",
+                orderId, customerId, previousStatus, targetStatus, restoredStocks.size(), releasedInstances, reason);
 
         return orderMapper.toCancelOrderResponse(orderId, previousStatus, targetStatus, updatedAt);
+    }
+
+    private int releaseFulfilledLedInstances(Long orderId) {
+        List<OrderItemFulfillmentEntity> fulfillments =
+                orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(orderId);
+        if (fulfillments == null || fulfillments.isEmpty()) {
+            return 0;
+        }
+        orderItemFulfillmentRepository.deleteAll(fulfillments);
+        for (OrderItemFulfillmentEntity fulfillment : fulfillments) {
+            ledInstanceFulfillmentPort.releaseToStock(fulfillment.getInstanceId());
+        }
+        return fulfillments.size();
     }
 
     private Map<Long, Long> collectLedHardwareQuantities(Long orderId) {

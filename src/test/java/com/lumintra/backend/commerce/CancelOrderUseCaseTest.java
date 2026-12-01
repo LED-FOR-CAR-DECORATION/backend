@@ -7,11 +7,14 @@ import com.lumintra.backend.commerce.domain.model.DeliveryStatus;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
 import com.lumintra.backend.commerce.domain.model.OrderType;
 import com.lumintra.backend.commerce.domain.model.ResolvedShippingAddress;
+import com.lumintra.backend.commerce.domain.service.LedInstanceFulfillmentPort;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderDeliveryEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
+import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemFulfillmentEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.mapper.OrderMapper;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderDeliveryRepository;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemFulfillmentRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderRepository;
 import com.lumintra.backend.device.domain.service.LedInventoryService;
@@ -60,6 +63,9 @@ class CancelOrderUseCaseTest {
     private OrderItemRepository orderItemRepository;
 
     @Mock
+    private OrderItemFulfillmentRepository orderItemFulfillmentRepository;
+
+    @Mock
     private ProductLookupService productLookupService;
 
     @Mock
@@ -67,6 +73,9 @@ class CancelOrderUseCaseTest {
 
     @Mock
     private LedInventoryService ledInventoryService;
+
+    @Mock
+    private LedInstanceFulfillmentPort ledInstanceFulfillmentPort;
 
     private CancelOrderUseCase useCase;
 
@@ -76,9 +85,11 @@ class CancelOrderUseCaseTest {
                 orderRepository,
                 orderDeliveryRepository,
                 orderItemRepository,
+                orderItemFulfillmentRepository,
                 productLookupService,
                 bundleLookupService,
                 ledInventoryService,
+                ledInstanceFulfillmentPort,
                 new OrderMapper()
         );
     }
@@ -141,22 +152,25 @@ class CancelOrderUseCaseTest {
     }
 
     @Test
-    @DisplayName("COM-09 UTCID02 [N]: Customer cancels PROCESSING physical order with bundle LED items -> transitions to REFUNDED and restores bundle LED stock")
-    void execute_processingPhysicalOrder_transitionsToRefundedAndRestoresBundleLedStock() {
+    @DisplayName("COM-09 UTCID02 [N]: Customer cancels PROCESSING physical order with bundle LED items -> transitions to REFUND, restores bundle LED stock, and releases linked LED instances")
+    void execute_processingPhysicalOrder_transitionsToRefundAndRestoresBundleLedStock() {
         Long customerId = 42L;
         Long orderId = 102L;
         OrderEntity order = sampleOrder(orderId, customerId, OrderStatus.PROCESSING, OrderType.PHYSICAL);
 
         OrderDeliveryEntity pendingDelivery = OrderDeliveryEntity.createPending(order, sampleShipping());
         OrderItemEntity bundleItem = OrderItemEntity.create(order, 20L, 3, new BigDecimal("350000.00"));
+        OrderItemFulfillmentEntity linkedDevice = OrderItemFulfillmentEntity.create(bundleItem, 555L);
 
         when(orderRepository.findByOrderIdAndCustomerId(orderId, customerId)).thenReturn(Optional.of(order));
         when(orderDeliveryRepository.findByOrder_OrderId(orderId)).thenReturn(Optional.of(pendingDelivery));
         when(orderRepository.updateStatusIfCurrent(
-                eq(orderId), eq(OrderStatus.PROCESSING), eq(OrderStatus.REFUNDED), any(Instant.class)))
+                eq(orderId), eq(OrderStatus.PROCESSING), eq(OrderStatus.REFUND), any(Instant.class)))
                 .thenReturn(1);
         when(orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(orderId))
                 .thenReturn(List.of(bundleItem));
+        when(orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(orderId))
+                .thenReturn(List.of(linkedDevice));
         when(productLookupService.findSnapshotsByIds(new LinkedHashSet<>(List.of(20L))))
                 .thenReturn(Map.of(
                         20L, new ProductSnapshot(20L, "Holiday LED Bundle", ProductType.BUNDLE, null,
@@ -181,11 +195,14 @@ class CancelOrderUseCaseTest {
 
         assertThat(response.orderId()).isEqualTo(orderId);
         assertThat(response.previousStatus()).isEqualTo(OrderStatus.PROCESSING);
-        assertThat(response.status()).isEqualTo(OrderStatus.REFUNDED);
+        assertThat(response.status()).isEqualTo(OrderStatus.REFUND);
         assertThat(response.updatedAt()).isNotNull();
 
         // 2 units of LED model 7 per bundle * 3 bundles = 6 units
         verify(ledInventoryService).restoreStocks(Map.of(7L, 6L));
+        verify(orderItemFulfillmentRepository).deleteAll(List.of(linkedDevice));
+        verify(ledInstanceFulfillmentPort).releaseToStock(555L);
+        verify(orderDeliveryRepository).markReturnedOnRefund(eq(orderId), eq(null), any(Instant.class));
     }
 
     @Test

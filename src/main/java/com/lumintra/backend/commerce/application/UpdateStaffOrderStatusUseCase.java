@@ -13,6 +13,7 @@ import com.lumintra.backend.commerce.infrastructure.persistence.repository.Order
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OwnedCharacterRepository;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.PaymentTransactionRepository;
 import com.lumintra.backend.device.domain.service.LedInventoryService;
 import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
 import com.lumintra.backend.shared.exception.commerce.OrderNotFoundException;
@@ -53,6 +54,7 @@ public class UpdateStaffOrderStatusUseCase {
     private final OrderItemRepository orderItemRepository;
     private final OrderItemFulfillmentRepository orderItemFulfillmentRepository;
     private final OwnedCharacterRepository ownedCharacterRepository;
+    private final PaymentTransactionRepository paymentTransactionRepository;
     private final ProductLookupService productLookupService;
     private final BundleLookupService bundleLookupService;
     private final LedInventoryService ledInventoryService;
@@ -104,24 +106,30 @@ public class UpdateStaffOrderStatusUseCase {
         Map<Long, Long> restoredLedStocks = Collections.emptyMap();
         int releasedInstances = 0;
         int revokedCharacters = 0;
+        int refundedPayments = 0;
 
-        if (targetStatus == OrderStatus.CANCELED || targetStatus == OrderStatus.REFUNDED) {
+        if (targetStatus == OrderStatus.CANCELED || targetStatus == OrderStatus.REFUND) {
             List<OrderItemEntity> orderItems = orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(orderId);
             restoredLedStocks = collectLedHardwareQuantities(orderId, orderItems);
             if (!restoredLedStocks.isEmpty()) {
                 ledInventoryService.restoreStocks(restoredLedStocks);
             }
 
-            if (targetStatus == OrderStatus.REFUNDED) {
+            if (targetStatus == OrderStatus.REFUND) {
                 releasedInstances = releaseFulfilledLedInstances(orderId);
                 revokedCharacters = revokeOwnedCharacters(order.getCustomerId(), orderItems, updatedAt);
                 orderDeliveryRepository.markReturnedOnRefund(orderId, request.normalizedReason(), updatedAt);
             }
+        } else if (targetStatus == OrderStatus.REFUNDED) {
+            refundedPayments = paymentTransactionRepository.markRefundedByOrderId(orderId);
+            if (request.normalizedReason() != null) {
+                orderDeliveryRepository.markReturnedOnRefund(orderId, request.normalizedReason(), updatedAt);
+            }
         }
 
-        log.info("Order status updated by staff [orderId={}] [employeeAccountId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}] [releasedInstances={}] [revokedCharacters={}]",
+        log.info("Order status updated by staff [orderId={}] [employeeAccountId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}] [releasedInstances={}] [revokedCharacters={}] [refundedPayments={}]",
                 orderId, employeeAccountId, previousStatus, targetStatus,
-                restoredLedStocks.size(), releasedInstances, revokedCharacters);
+                restoredLedStocks.size(), releasedInstances, revokedCharacters, refundedPayments);
 
         return orderMapper.toStaffOrderStatusResponse(orderId, previousStatus, targetStatus, updatedAt);
     }

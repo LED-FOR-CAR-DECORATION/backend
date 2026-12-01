@@ -268,7 +268,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         // 1. PENDING_REVIEW (Approve candidate) — full multi-primitive + 3-modifier breakdown
         CommissionRequestEntity pendingForApprove = saveCommission(
                 customerId,
-                "[MẪU] Chó Shiba Neon Lặp Vòng",
+                "Chó Shiba Neon Lặp Vòng",
                 "Chú chó Shiba phong cách ánh sáng neon chớp mắt dưới cơn mưa ánh sáng dùng cho tấm LED kính sau ô tô.",
                 "32x64",
                 CommissionStatus.PENDING_REVIEW,
@@ -285,14 +285,14 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 )
         );
         attachReferences(pendingForApprove.getCommissionId(), List.of(
-                new AttachmentSeed(CDN_SEED_PREFIX + "shiba-pose-ref.png", "Mẫu góc nghiêng đầu và dáng đeo kính của chó Shiba"),
+                new AttachmentSeed(CDN_SEED_PREFIX + "shiba-pose-ref.png", "Ảnh tham khảo góc nghiêng đầu và dáng đeo kính của chó Shiba"),
                 new AttachmentSeed(CDN_SEED_PREFIX + "cyber-palette.png", "Bảng màu tâm trạng xanh ngọc và hồng rực")
         ));
 
         // 2. PENDING_REVIEW (Reject candidate) — separate ticket so staff can test both /approve and /reject
         CommissionRequestEntity pendingForReject = saveCommission(
                 customerId,
-                "[MẪU] Biểu Tượng Xe Thể Thao RX-7",
+                "Biểu Tượng Xe Thể Thao RX-7",
                 "Tranh pixel dáng đuôi xe thể thao với dải đèn hậu phát sáng rực rỡ.",
                 "64x64",
                 CommissionStatus.PENDING_REVIEW,
@@ -306,13 +306,13 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 )
         );
         attachReferences(pendingForReject.getCommissionId(), List.of(
-                new AttachmentSeed(CDN_SEED_PREFIX + "rx7-tail-lights.png", "Mẫu tham khảo dải đèn hậu phát sáng")
+                new AttachmentSeed(CDN_SEED_PREFIX + "rx7-tail-lights.png", "Ảnh tham khảo dải đèn hậu phát sáng")
         ));
 
         // 3. PENDING_PAYMENT — creates a real PaymentSessionPort transaction for payment polling & webhook tests
         CommissionRequestEntity pendingPayment = saveCommission(
                 customerId,
-                "[MẪU] Hoa Anh Đào Đêm Trăng",
+                "Hoa Anh Đào Đêm Trăng",
                 "Cánh hoa anh đào rơi nhẹ trên nền núi đêm tối giản.",
                 "32x32",
                 CommissionStatus.PENDING_PAYMENT,
@@ -345,7 +345,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         // 4. PAID — ready for POST /api/management/commissions/{id}/assign + active chat room
         CommissionRequestEntity paidUnassigned = saveCommission(
                 customerId,
-                "[MẪU] Đường Chân Trời Hoàng Hôn Cổ Điển",
+                "Đường Chân Trời Hoàng Hôn Cổ Điển",
                 "Đường chân trời lưới phong cách cổ điển thập niên 80 với các dải hoàng hôn nhấp nháy.",
                 "32x64",
                 CommissionStatus.PAID,
@@ -366,7 +366,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         // 5. IN_PROGRESS — active designer assignment + rich Customer/Staff/Image chat history
         CommissionRequestEntity inProgress = saveCommission(
                 customerId,
-                "[MẪU] Mặt Nạ Oni Ngọn Lửa Rực Sáng",
+                "Mặt Nạ Oni Ngọn Lửa Rực Sáng",
                 "Mặt nạ Oni phát sáng với tia mắt xanh ngọc và đỏ thẫm chuyển động cùng hiệu ứng ngọn lửa nhẹ.",
                 "64x64",
                 CommissionStatus.IN_PROGRESS,
@@ -400,7 +400,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         // 6. INTERNAL_REVIEW — contains PENDING_STAFF_REVIEW draft (hidden from customer GET /{id}, visible in management)
         CommissionRequestEntity internalReview = saveCommission(
                 customerId,
-                "[MẪU] Bóng Ma Trò Chơi Cổ Điển",
+                "Bóng Ma Trò Chơi Cổ Điển",
                 "Bóng ma phong cách máy trò chơi cổ điển kèm hiệu ứng vệt nhiễu kỹ thuật số.",
                 "32x64",
                 CommissionStatus.INTERNAL_REVIEW,
@@ -430,7 +430,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         // 7. INTERNAL_REVISION_REQUIRED — designer queue visibility + internal STAFF_REJECTED draft note
         CommissionRequestEntity internalRevision = saveCommission(
                 customerId,
-                "[MẪU] Lõi Năng Lượng Mecha",
+                "Lõi Năng Lượng Mecha",
                 "Biểu tượng lõi năng lượng Mecha tương lai nhỏ gọn với độ tương phản cao trên tấm LED.",
                 "32x32",
                 CommissionStatus.INTERNAL_REVISION_REQUIRED,
@@ -461,7 +461,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         // 8. PREVIEW_DELIVERED — customer sees v2 STAFF_APPROVED + DELIVERABLE_CARD; management sees both v1 & v2
         CommissionRequestEntity previewDelivered = saveCommission(
                 customerId,
-                "[MẪU] Đồng Hồ Đo Tua Máy Xe",
+                "Đồng Hồ Đo Tua Máy Xe",
                 "Cặp đồng hồ đo tua máy xe thể thao chuyển động quét kim mượt mà.",
                 "64x64",
                 CommissionStatus.PREVIEW_DELIVERED,
@@ -511,7 +511,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         // 9. COMPLETED — final approved submission linked via approvedSubmissionId, closed chat
         CommissionRequestEntity completed = saveCommission(
                 customerId,
-                "[MẪU] Cáo Ánh Sáng Đồng Hành",
+                "Cáo Ánh Sáng Đồng Hành",
                 "Hoạt ảnh chờ chú cáo ánh sáng tối giản trang trí kính bên xe.",
                 "32x64",
                 CommissionStatus.COMPLETED,
@@ -550,7 +550,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         // 10. CANCELLED — rejected during initial intake with rejectionReason populated
         CommissionRequestEntity cancelled = saveCommission(
                 customerId,
-                "[MẪU] Sao Chép Logo Hãng Xe",
+                "Sao Chép Logo Hãng Xe",
                 "Yêu cầu vẽ lại y hệt logo thương hiệu của hãng xe thương mại.",
                 "32x32",
                 CommissionStatus.CANCELLED,

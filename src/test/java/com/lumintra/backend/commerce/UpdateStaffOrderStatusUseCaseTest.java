@@ -18,6 +18,7 @@ import com.lumintra.backend.commerce.infrastructure.persistence.repository.Order
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OwnedCharacterRepository;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.PaymentTransactionRepository;
 import com.lumintra.backend.device.domain.service.LedInventoryService;
 import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
 import com.lumintra.backend.shared.exception.commerce.OrderNotFoundException;
@@ -79,6 +80,9 @@ class UpdateStaffOrderStatusUseCaseTest {
     private OwnedCharacterRepository ownedCharacterRepository;
 
     @Mock
+    private PaymentTransactionRepository paymentTransactionRepository;
+
+    @Mock
     private ProductLookupService productLookupService;
 
     @Mock
@@ -101,6 +105,7 @@ class UpdateStaffOrderStatusUseCaseTest {
                 orderItemRepository,
                 orderItemFulfillmentRepository,
                 ownedCharacterRepository,
+                paymentTransactionRepository,
                 productLookupService,
                 bundleLookupService,
                 ledInventoryService,
@@ -337,8 +342,8 @@ class UpdateStaffOrderStatusUseCaseTest {
     }
 
     @Test
-    @DisplayName("COM-12: DELIVERY_FAILED -> REFUNDED restores LED stock, releases linked LED instances, revokes owned characters, and marks delivery RETURNED")
-    void execute_deliveryFailedToRefunded_restoresStockReleasesInstancesAndRevokesCharacters() {
+    @DisplayName("COM-12: DELIVERY_FAILED -> REFUND restores LED stock, releases linked LED instances, revokes owned characters, and marks delivery RETURNED")
+    void execute_deliveryFailedToRefund_restoresStockReleasesInstancesAndRevokesCharacters() {
         when(internalEmployeeAccessService.requireActiveEmployeeAccountId("7", ALLOWED_ROLES)).thenReturn(7L);
 
         OrderEntity failedMixedOrder = sampleOrder(121L, OrderStatus.DELIVERY_FAILED, OrderType.MIXED);
@@ -351,7 +356,7 @@ class UpdateStaffOrderStatusUseCaseTest {
 
         when(orderRepository.findById(121L)).thenReturn(Optional.of(failedMixedOrder));
         when(orderRepository.updateStatusIfCurrent(
-                eq(121L), eq(OrderStatus.DELIVERY_FAILED), eq(OrderStatus.REFUNDED), any(Instant.class)))
+                eq(121L), eq(OrderStatus.DELIVERY_FAILED), eq(OrderStatus.REFUND), any(Instant.class)))
                 .thenReturn(1);
         when(orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(121L))
                 .thenReturn(List.of(ledItem, charItem));
@@ -367,15 +372,39 @@ class UpdateStaffOrderStatusUseCaseTest {
                 .thenReturn(1);
 
         StaffOrderStatusResponse response = useCase.execute(
-                "7", 121L, new UpdateStaffOrderStatusRequest("REFUNDED", "Khách từ chối nhận hàng"));
+                "7", 121L, new UpdateStaffOrderStatusRequest("REFUND", "Khách từ chối nhận hàng"));
 
         assertThat(response.previousStatus()).isEqualTo(OrderStatus.DELIVERY_FAILED);
-        assertThat(response.status()).isEqualTo(OrderStatus.REFUNDED);
+        assertThat(response.status()).isEqualTo(OrderStatus.REFUND);
 
         verify(ledInventoryService).restoreStocks(Map.of(1L, 1L));
         verify(orderItemFulfillmentRepository).deleteAll(List.of(fulfillment));
         verify(ledInstanceFulfillmentPort).releaseToStock(777L);
         verify(ownedCharacterRepository).revokeByCustomerIdAndOrderItemIds(eq(15L), eq(List.of(901L, 902L)), any(Instant.class));
         verify(orderDeliveryRepository).markReturnedOnRefund(eq(121L), eq("Khách từ chối nhận hàng"), any(Instant.class));
+        verifyNoInteractions(paymentTransactionRepository);
+    }
+
+    @Test
+    @DisplayName("COM-12: REFUND -> REFUNDED marks payment transaction refunded without double-restoring stock or LED instances")
+    void execute_refundToRefunded_marksPaymentRefundedWithoutRestoringStockAgain() {
+        when(internalEmployeeAccessService.requireActiveEmployeeAccountId("7", ALLOWED_ROLES)).thenReturn(7L);
+
+        OrderEntity refundPendingOrder = sampleOrder(122L, OrderStatus.REFUND, OrderType.PHYSICAL);
+        when(orderRepository.findById(122L)).thenReturn(Optional.of(refundPendingOrder));
+        when(orderRepository.updateStatusIfCurrent(
+                eq(122L), eq(OrderStatus.REFUND), eq(OrderStatus.REFUNDED), any(Instant.class)))
+                .thenReturn(1);
+        when(paymentTransactionRepository.markRefundedByOrderId(122L)).thenReturn(1);
+
+        StaffOrderStatusResponse response = useCase.execute(
+                "7", 122L, new UpdateStaffOrderStatusRequest("REFUNDED", "Đã chuyển khoản VCB 250.000đ"));
+
+        assertThat(response.previousStatus()).isEqualTo(OrderStatus.REFUND);
+        assertThat(response.status()).isEqualTo(OrderStatus.REFUNDED);
+
+        verify(paymentTransactionRepository).markRefundedByOrderId(122L);
+        verify(orderDeliveryRepository).markReturnedOnRefund(eq(122L), eq("Đã chuyển khoản VCB 250.000đ"), any(Instant.class));
+        verifyNoInteractions(orderItemRepository, ledInventoryService, orderItemFulfillmentRepository, ledInstanceFulfillmentPort, ownedCharacterRepository);
     }
 }
