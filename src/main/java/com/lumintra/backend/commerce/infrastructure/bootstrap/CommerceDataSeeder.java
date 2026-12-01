@@ -244,7 +244,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
 
         Instant now = Instant.now();
         String recipientName = customer.fullName() != null && !customer.fullName().isBlank()
-                ? customer.fullName() : "Khách hàng mẫu";
+                ? customer.fullName() : "Khách hàng Lumintra";
         String recipientPhone = customer.phone() != null && !customer.phone().isBlank()
                 ? customer.phone() : "0901234567";
 
@@ -530,7 +530,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
 
         Instant now = Instant.now();
         String recipientName = customer.fullName() != null && !customer.fullName().isBlank()
-                ? customer.fullName() : "Khách hàng mẫu";
+                ? customer.fullName() : "Khách hàng Lumintra";
         String recipientPhone = customer.phone() != null && !customer.phone().isBlank()
                 ? customer.phone() : "0901234567";
 
@@ -577,7 +577,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
 
         Instant now = Instant.now();
         String primaryName = primaryCustomer.fullName() != null && !primaryCustomer.fullName().isBlank()
-                ? primaryCustomer.fullName() : "Khách hàng mẫu";
+                ? primaryCustomer.fullName() : "Khách hàng Lumintra";
         String primaryPhone = primaryCustomer.phone() != null && !primaryCustomer.phone().isBlank()
                 ? primaryCustomer.phone() : "0901234567";
 

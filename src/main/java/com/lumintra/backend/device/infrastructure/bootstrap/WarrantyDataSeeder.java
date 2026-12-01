@@ -56,7 +56,7 @@ public class WarrantyDataSeeder implements ApplicationRunner {
                 WarrantyTicketStatus.COMPLETED,
                 "Tấm LED {modelName} bị chớp nháy nhẹ ở góc trên bên phải sau khi cập nhật phần mềm điều khiển.",
                 List.of("https://placehold.co/800x600/0f172a/34d399/png?text=Tam+LED+Chop+Nhay"),
-                "Đã kiểm tra và nạp lại phần mềm hiệu chuẩn độ sáng cho mẫu {modelName}, kiểm tra chạy ổn định 24 giờ và bàn giao lại cho khách."
+                "Đã kiểm tra và nạp lại phần mềm hiệu chuẩn độ sáng cho thiết bị {modelName}, kiểm tra chạy ổn định 24 giờ và bàn giao lại cho khách."
         );
 
         // 2. Customer 3 completed replacement/repair claim
@@ -68,7 +68,7 @@ public class WarrantyDataSeeder implements ApplicationRunner {
                         "https://placehold.co/800x600/111827/60a5fa/png?text=Diem+Anh+Chet",
                         "https://placehold.co/800x600/1e293b/93c5fd/png?text=Vung+Trung+Tam+LED"
                 ),
-                "Đã thay thế tấm LED chính hãng cho mẫu {modelName} và kiểm tra cân bằng màu đạt chuẩn trước khi gửi trả khách."
+                "Đã thay thế tấm LED chính hãng cho thiết bị {modelName} và kiểm tra cân bằng màu đạt chuẩn trước khi gửi trả khách."
         );
 
         // 3. Customer 4 rejected claim (water ingress / broken warranty seal)
@@ -77,16 +77,16 @@ public class WarrantyDataSeeder implements ApplicationRunner {
                 WarrantyTicketStatus.REJECTED,
                 "Tấm LED {modelName} không lên nguồn sau khi vô tình đổ nước lên bộ điều khiển.",
                 List.of("https://placehold.co/800x600/1f2937/f87171/png?text=Thiet+Bi+Vao+Nuoc"),
-                "Từ chối bảo hành: Sau khi kiểm tra hình ảnh bằng chứng của mẫu {modelName}, phát hiện dấu hiệu nước xâm nhập bo mạch điều khiển và rách tem niêm phong bảo hành (không thuộc phạm vi bảo hành phần cứng tiêu chuẩn)."
+                "Từ chối bảo hành: Sau khi kiểm tra hình ảnh bằng chứng của thiết bị {modelName}, phát hiện dấu hiệu nước xâm nhập bo mạch điều khiển và rách tem niêm phong bảo hành (không thuộc phạm vi bảo hành phần cứng tiêu chuẩn)."
         );
 
         // 4. Customer 2 approved claim (waiting at counter for repair/exchange)
         seededCount += seedTicketIfDevicePresent(
                 DeviceDataSeeder.SEED_SERIAL_CUST2_APPROVED,
                 WarrantyTicketStatus.APPROVED,
-                "Cổng nguồn 5V USB-C trên mạch điều khiển mẫu {modelName} bị lỏng, phải giữ dây mới sáng tấm LED.",
+                "Cổng nguồn 5V USB-C trên mạch điều khiển thiết bị {modelName} bị lỏng, phải giữ dây mới sáng tấm LED.",
                 List.of("https://placehold.co/800x600/0f172a/38bdf8/png?text=Cong+Nguon+Bi+Long"),
-                "Đã duyệt tiếp nhận bảo hành cho mẫu {modelName}. Vui lòng mang hoặc gửi thiết bị về Trung tâm Bảo hành Lumintra (123 Lê Lợi, Q.1, TP.HCM) kèm mã phiếu."
+                "Đã duyệt tiếp nhận bảo hành cho thiết bị {modelName}. Vui lòng mang hoặc gửi thiết bị về Trung tâm Bảo hành Lumintra (123 Lê Lợi, Q.1, TP.HCM) kèm mã phiếu."
         );
 
         // 5. Customer 2 pending claim (newest queue)

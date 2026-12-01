@@ -45,6 +45,7 @@ public class ProcessAhamoveWebhookUseCase {
             OrderStatus.DELIVERED,
             OrderStatus.COMPLETED,
             OrderStatus.CANCELED,
+            OrderStatus.REFUND,
             OrderStatus.REFUNDED
     );
 

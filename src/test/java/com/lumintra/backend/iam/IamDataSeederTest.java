@@ -58,6 +58,9 @@ class IamDataSeederTest {
     @Captor
     private ArgumentCaptor<EmployeeEntity> employeeCaptor;
 
+    @Captor
+    private ArgumentCaptor<CustomerEntity> customerCaptor;
+
     @Test
     void run_cleanDatabase_seedsSystemEmployeesWithoutMauSuffix() {
         ReflectionTestUtils.setField(seeder, "adminEmail", "admin@lumintra.com");
@@ -95,5 +98,10 @@ class IamDataSeederTest {
                         org.assertj.core.groups.Tuple.tuple("STAFF", "Nhân viên"),
                         org.assertj.core.groups.Tuple.tuple("DESIGNER", "Nhà thiết kế")
                 );
+
+        verify(customerRepository, atLeastOnce()).save(customerCaptor.capture());
+        assertThat(customerCaptor.getAllValues())
+                .extracting(CustomerEntity::getFullName)
+                .noneMatch(name -> name != null && name.toLowerCase().contains("mẫu"));
     }
 }

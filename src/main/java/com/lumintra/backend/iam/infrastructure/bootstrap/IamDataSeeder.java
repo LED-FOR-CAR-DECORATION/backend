@@ -122,7 +122,7 @@ public class IamDataSeeder implements ApplicationRunner {
     }
 
     private void seedTestAccounts() {
-        seedCustomerAccount(customerEmail, customerPassword, "Khách hàng mẫu", "0901234567");
+        seedCustomerAccount(customerEmail, customerPassword, "Khách hàng", "0901234567");
         String extraCustomerPassword = (customerPassword != null && !customerPassword.isBlank())
                 ? customerPassword
                 : DEFAULT_EXTRA_CUSTOMER_PASSWORD;
@@ -178,7 +178,16 @@ public class IamDataSeeder implements ApplicationRunner {
     private void seedCustomerAccount(String email, String password, String fullName, String phone) {
         if (email == null || email.isBlank() || password == null || password.isBlank()) return;
 
-        userAccountRepository.findByEmail(email).orElseGet(() -> {
+        userAccountRepository.findByEmail(email).ifPresentOrElse(existing -> {
+            customerRepository.findById(existing.getAccountId()).ifPresent(customer -> {
+                if (customer.getFullName() == null
+                        || customer.getFullName().isBlank()
+                        || "Khách hàng mẫu".equals(customer.getFullName())) {
+                    customer.setFullName(fullName);
+                    customerRepository.save(customer);
+                }
+            });
+        }, () -> {
             UserAccountEntity account = new UserAccountEntity();
             account.setEmail(email);
             account.setPasswordHash(passwordEncoder.encode(password));
@@ -195,7 +204,6 @@ public class IamDataSeeder implements ApplicationRunner {
             customerRepository.save(customer);
 
             log.info("Seeding test customer account [email={}] [fullName={}]", email, fullName);
-            return savedAccount;
         });
     }
 }

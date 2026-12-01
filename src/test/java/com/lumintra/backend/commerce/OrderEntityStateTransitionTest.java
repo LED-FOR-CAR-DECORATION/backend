@@ -20,7 +20,8 @@ class OrderEntityStateTransitionTest {
 
     private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED_STAFF_TRANSITIONS = Map.of(
             OrderStatus.PENDING_PAYMENT, Set.of(OrderStatus.CANCELED),
-            OrderStatus.DELIVERY_FAILED, Set.of(OrderStatus.PROCESSING, OrderStatus.REFUNDED)
+            OrderStatus.DELIVERY_FAILED, Set.of(OrderStatus.PROCESSING, OrderStatus.REFUND),
+            OrderStatus.REFUND, Set.of(OrderStatus.REFUNDED)
     );
 
     private OrderEntity orderWithStatus(OrderStatus status) {
@@ -83,12 +84,14 @@ class OrderEntityStateTransitionTest {
         StaffTargetOrderStatusValidator validator = new StaffTargetOrderStatusValidator();
 
         assertThat(validator.isValid("PROCESSING", null)).isTrue();
+        assertThat(validator.isValid("REFUND", null)).isTrue();
         assertThat(validator.isValid("REFUNDED", null)).isTrue();
         assertThat(validator.isValid("CANCELED", null)).isTrue();
         assertThat(validator.isValid("CANCELLED", null)).isTrue();
         assertThat(validator.isValid(" PROCESSING ", null)).isTrue();
 
         assertThat(new UpdateStaffOrderStatusRequest("PROCESSING").toOrderStatus()).isEqualTo(OrderStatus.PROCESSING);
+        assertThat(new UpdateStaffOrderStatusRequest("REFUND").toOrderStatus()).isEqualTo(OrderStatus.REFUND);
         assertThat(new UpdateStaffOrderStatusRequest("REFUNDED").toOrderStatus()).isEqualTo(OrderStatus.REFUNDED);
         assertThat(new UpdateStaffOrderStatusRequest("CANCELED").toOrderStatus()).isEqualTo(OrderStatus.CANCELED);
         assertThat(new UpdateStaffOrderStatusRequest("CANCELLED").toOrderStatus()).isEqualTo(OrderStatus.CANCELED);
@@ -151,7 +154,7 @@ class OrderEntityStateTransitionTest {
         OrderEntity processing = orderWithStatus(OrderStatus.PROCESSING);
         assertThat(processing.canCustomerCancel()).isTrue();
         processing.validateCustomerCancel();
-        assertThat(processing.resolveCustomerCancelTargetStatus()).isEqualTo(OrderStatus.REFUNDED);
+        assertThat(processing.resolveCustomerCancelTargetStatus()).isEqualTo(OrderStatus.REFUND);
         assertThat(processing.getStatus()).isEqualTo(OrderStatus.PROCESSING);
     }
 

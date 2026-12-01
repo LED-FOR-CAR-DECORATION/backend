@@ -116,7 +116,8 @@ public class OrderEntity {
         return switch (this.status) {
             case PENDING_PAYMENT -> targetStatus == OrderStatus.CANCELED;
             case DELIVERY_FAILED -> targetStatus == OrderStatus.PROCESSING
-                    || targetStatus == OrderStatus.REFUNDED;
+                    || targetStatus == OrderStatus.REFUND;
+            case REFUND -> targetStatus == OrderStatus.REFUNDED;
             // DELIVERED -> COMPLETED is handled by customer delivery confirmation (COM-15)
             default -> false;
         };
@@ -167,7 +168,7 @@ public class OrderEntity {
             return OrderStatus.CANCELED;
         }
         if (this.status == OrderStatus.PROCESSING) {
-            return OrderStatus.REFUNDED;
+            return OrderStatus.REFUND;
         }
         throw new OrderStatusTransitionException(
                 "Cannot cancel order with status " + this.status

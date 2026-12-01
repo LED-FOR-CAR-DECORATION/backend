@@ -13,6 +13,7 @@ import com.lumintra.backend.store.infrastructure.caching.StoreCacheNames;
 import com.lumintra.backend.store.infrastructure.persistence.mapper.ProductMapper;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductPriceRangeRow;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductRepository;
+import com.lumintra.backend.store.infrastructure.persistence.repository.StoreRecommendationQueryRepository;
 import com.lumintra.backend.store.infrastructure.persistence.repository.SubscriptionDetailRepository;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductTagCountRow;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductTypeCountRow;
@@ -130,7 +131,7 @@ class GetProductFacetsUseCaseCachingTest {
     @SuppressWarnings({"unchecked", "rawtypes"})
     void searchesAreNotCached() {
         when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
-        when(productMapper.toProductListResponse(any(), any())).thenReturn(ProductListResponse.builder().items(List.of())
+        when(productMapper.toProductListResponse(any(), any(), any())).thenReturn(ProductListResponse.builder().items(List.of())
                 .meta(new com.lumintra.backend.shared.response.PaginationMeta(0, 20, 0L, 0, false, false)).build());
         ProductFilterRequest search = new ProductFilterRequest(null, null, null, "samurai", null, null, null, 0, 20);
         ProductFilterRequest tagged = new ProductFilterRequest(null, null, List.of("anime"), null, null, null, "priceAsc", 0, 20);
@@ -155,11 +156,13 @@ class GetProductFacetsUseCaseCachingTest {
 
 
         @Bean
-
         SubscriptionDetailRepository subscriptionDetailRepository() {
-
             return mock(SubscriptionDetailRepository.class);
+        }
 
+        @Bean
+        StoreRecommendationQueryRepository storeRecommendationQueryRepository() {
+            return mock(StoreRecommendationQueryRepository.class);
         }
 
         @Bean

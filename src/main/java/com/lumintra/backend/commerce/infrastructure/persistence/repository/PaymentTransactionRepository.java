@@ -2,6 +2,7 @@ package com.lumintra.backend.commerce.infrastructure.persistence.repository;
 
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.PaymentTransactionEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -36,4 +37,13 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     Optional<PaymentTransactionEntity> findFirstByTransactionCodeEndingWithOrderByPaymentIdDesc(String suffix);
 
     List<PaymentTransactionEntity> findByTransactionCodeStartingWith(String prefix);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE PaymentTransactionEntity pt
+            SET pt.status = com.lumintra.backend.commerce.domain.model.PaymentStatus.REFUNDED
+            WHERE pt.orderId = :orderId
+              AND pt.status = com.lumintra.backend.commerce.domain.model.PaymentStatus.SUCCESS
+            """)
+    int markRefundedByOrderId(@Param("orderId") Long orderId);
 }

@@ -11,7 +11,7 @@ public record UpdateStaffOrderStatusRequest(
         @Schema(
                 description = "Target order status allowed for manual staff transitions (CANCELLED normalizes to CANCELED)",
                 example = "PROCESSING",
-                allowableValues = {"PROCESSING", "REFUNDED", "CANCELED", "CANCELLED"},
+                allowableValues = {"PROCESSING", "REFUND", "REFUNDED", "CANCELED", "CANCELLED"},
                 requiredMode = Schema.RequiredMode.REQUIRED
         )
         @NotBlank(message = "status is required")
