@@ -36,6 +36,8 @@ import com.lumintra.backend.store.domain.model.ProductSnapshot;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
 import com.lumintra.backend.store.domain.service.ProductLookupService;
+import com.lumintra.backend.commerce.application.service.OrderFulfillmentService;
+import com.lumintra.backend.commerce.domain.model.OrderStatus;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,6 +78,7 @@ public class CheckoutOrderUseCase {
     private final PaymentIntentPort paymentIntentPort;
     private final OrderMapper orderMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final OrderFulfillmentService orderFulfillmentService;
 
     @Transactional
     public CheckoutResponse execute(Long customerId, CheckoutRequest request) {
@@ -137,10 +140,14 @@ public class CheckoutOrderUseCase {
             orderDeliveryRepository.save(OrderDeliveryEntity.createPending(order, shippingAddress));
         }
 
-        PaymentIntentResult paymentIntent = paymentIntentPort.initializePaymentIntent(
-                order.getOrderId(),
-                order.getTotalAmount(),
-                request.paymentGateway());
+        // Nothing to collect: no gateway session (SePay rejects a zero amount) and no payment record.
+        boolean nothingToPay = order.getTotalAmount().signum() == 0;
+        PaymentIntentResult paymentIntent = nothingToPay
+                ? null
+                : paymentIntentPort.initializePaymentIntent(
+                        order.getOrderId(),
+                        order.getTotalAmount(),
+                        request.paymentGateway());
 
         cartItemRepository.deleteAllByIdInBatch(requestedItemIds);
         cart.touch();
@@ -149,13 +156,22 @@ public class CheckoutOrderUseCase {
         eventPublisher.publishEvent(new OrderCreatedEvent(
                 order.getOrderId(),
                 customerId,
-                paymentIntent.paymentId(),
-                paymentIntent.gateway(),
+                paymentIntent != null ? paymentIntent.paymentId() : null,
+                paymentIntent != null ? paymentIntent.gateway() : null,
                 order.getTotalAmount(),
                 order.getExpiresAt()));
 
         log.info("Order created successfully [orderId={}] [customerId={}] [orderType={}] [paymentId={}]",
-                order.getOrderId(), customerId, order.getOrderType(), paymentIntent.paymentId());
+                order.getOrderId(), customerId, order.getOrderType(),
+                paymentIntent != null ? paymentIntent.paymentId() : null);
+
+        if (nothingToPay) {
+            // Runs last: the status update clears the persistence context.
+            OrderStatus settledStatus = orderFulfillmentService.completeSettledOrder(order)
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Free order " + order.getOrderId() + " could not be completed."));
+            order.setStatus(settledStatus);
+        }
 
         return orderMapper.toCheckoutResponse(order, paymentIntent);
     }

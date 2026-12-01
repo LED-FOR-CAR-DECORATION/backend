@@ -42,6 +42,9 @@ class ApproveCommissionRequestUseCaseTest {
     @Mock
     private PaymentSessionPort paymentSessionPort;
 
+    @Mock
+    private com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionMessageRepository commissionMessageRepository;
+
     @InjectMocks
     private ApproveCommissionRequestUseCase useCase;
 
@@ -207,5 +210,24 @@ class ApproveCommissionRequestUseCaseTest {
 
         assertThat(entity.getStatus()).isEqualTo(CommissionStatus.PENDING_REVIEW);
         verify(commissionRequestRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("A zero quote goes straight to PAID without a payment session")
+    void execute_zeroQuote_unlocksWorkflowWithoutPayment() {
+        CommissionRequestEntity entity = createPendingEntity(105L, 12L, 3L);
+        entity.setInitialPrice(BigDecimal.ZERO);
+        entity.setTotalPrice(BigDecimal.ZERO);
+        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(entity));
+        when(commissionRequestRepository.save(any(CommissionRequestEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ApproveCommissionResponse response = useCase.execute(105L, 3L, false);
+
+        assertThat(response.status()).isEqualTo(CommissionStatus.PAID);
+        assertThat(response.paymentSession()).isNull();
+        assertThat(response.activePaymentCode()).isNull();
+        assertThat(response.quoteExpiresAt()).isNull();
+        verify(paymentSessionPort, never()).createSession(any());
+        verify(commissionMessageRepository).save(any());
     }
 }

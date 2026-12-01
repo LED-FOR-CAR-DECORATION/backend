@@ -100,14 +100,16 @@ public class ConfirmRevisionCardUseCase {
         if (effectiveMaxRevisions > commission.getMaxRevisions()) {
             commission.setMaxRevisions(effectiveMaxRevisions);
         }
-        boolean free = commission.getRevisionsUsed() < effectiveMaxRevisions;
+        boolean hasQuota = commission.getRevisionsUsed() < effectiveMaxRevisions;
         var fee =
-                free
+                hasQuota
                         ? BigDecimal.ZERO.setScale(2)
                         : commission
                                 .getInitialPrice()
                                 .multiply(new BigDecimal("0.10"))
                                 .setScale(2, RoundingMode.HALF_UP);
+        // A free commission yields a zero extra fee, which has nothing to pay.
+        boolean free = hasQuota || fee.signum() == 0;
         metadata.put("status", "CONFIRMED");
         metadata.put("usesFreeQuota", free);
         metadata.put("usesSubscriptionCredit", false);
@@ -130,7 +132,7 @@ public class ConfirmRevisionCardUseCase {
             commission.setActivePaymentCode(null);
             revision.confirmFree(revisionNumber, now);
         } else {
-            if (fee.signum() <= 0) {
+            if (fee.signum() < 0) {
                 throw conflict("Paid revision fee must be greater than zero.");
             }
             session =

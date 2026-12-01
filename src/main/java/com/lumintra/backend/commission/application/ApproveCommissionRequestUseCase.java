@@ -2,6 +2,8 @@ package com.lumintra.backend.commission.application;
 
 import com.lumintra.backend.commission.api.response.ApproveCommissionResponse;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionMessageEntity;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionMessageRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionRequestRepository;
 import com.lumintra.backend.payment.api.response.PaymentSessionResponse;
@@ -30,6 +32,7 @@ public class ApproveCommissionRequestUseCase {
 
     private final CommissionRequestRepository commissionRequestRepository;
     private final PaymentSessionPort paymentSessionPort;
+    private final CommissionMessageRepository commissionMessageRepository;
 
     @Transactional
     public ApproveCommissionResponse execute(Long commissionId, Long callerStaffId, boolean isPrivilegedManagement) {
@@ -73,9 +76,19 @@ public class ApproveCommissionRequestUseCase {
                     ? commission.getInitialPrice()
                     : BigDecimal.ZERO);
 
-        PaymentSessionResponse paymentSession = openPayment(commission, payableAmount, now);
+        PaymentSessionResponse paymentSession = payableAmount.signum() > 0
+                ? openPayment(commission, payableAmount, now)
+                : null;
+        if (paymentSession == null) {
+            // Free quote: skip PENDING_PAYMENT and unlock the workflow right away.
+            commission.setStatus(CommissionStatus.PAID);
+        }
 
         CommissionRequestEntity saved = commissionRequestRepository.save(commission);
+        if (paymentSession == null) {
+            commissionMessageRepository.save(CommissionMessageEntity.createSystemMessage(commissionId,
+                    "Yêu cầu miễn phí đã được duyệt. Quy trình thiết kế và phòng trò chuyện hiện đã được mở khóa."));
+        }
 
         log.info("Commission approved and payment opened [commissionId={}] [assignedStaffId={}] [activePaymentCode={}] [quoteExpiresAt={}]",
                 saved.getCommissionId(), saved.getAssignedStaffId(), saved.getActivePaymentCode(), saved.getQuoteExpiresAt());
