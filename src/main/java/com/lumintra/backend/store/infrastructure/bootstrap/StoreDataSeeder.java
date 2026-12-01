@@ -81,10 +81,10 @@ public class StoreDataSeeder implements ApplicationRunner {
 
         public static final String PRODUCT_BUNDLE_STARTER = "Combo Khởi Đầu";
         public static final String PRODUCT_BUNDLE_ANIME_TRIO = "Combo Bộ Ba Nhân Vật Anime";
-        public static final String PRODUCT_SUB_VIP = "Gói Hội Viên Mở Khóa Toàn Bộ Nhân Vật";
-        public static final String PRODUCT_SUB_STANDARD_30D = "Gói Hội Viên Tiêu Chuẩn 30 Ngày";
-        public static final String PRODUCT_SUB_PRO_30D = "Gói Hội Viên Mở Rộng 30 Ngày";
-        public static final String PRODUCT_SUB_ULTIMATE_LIFETIME = "Gói Hội Viên Toàn Diện Trọn Đời";
+        public static final String PRODUCT_SUB_VIP = "Gói Nhân Vật";
+        public static final String PRODUCT_SUB_STANDARD_30D = "Gói Tiêu Chuẩn";
+        public static final String PRODUCT_SUB_PRO_30D = "Gói Mở Rộng";
+        public static final String PRODUCT_SUB_ULTIMATE_LIFETIME = "Gói Cao Cấp";
         public static final String SUBSCRIPTION_PLAN_CODE_VIP = "VIP_LIFETIME";
         public static final String SUBSCRIPTION_PLAN_CODE_STANDARD_30D = "VIP_STANDARD_30D";
         public static final String SUBSCRIPTION_PLAN_CODE_PRO_30D = "VIP_PRO_30D";
@@ -307,7 +307,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 SUBSCRIPTION_PLAN_CODE_VIP,
                                 new BigDecimal("999999.00"),
                                 "Mở khóa toàn bộ thư viện nhân vật",
-                                "https://cdn.lumintra.shop/store/products/subcription/All_Character.png",
+                                "https://cdn.lumintra.shop/store/products/subscription/Vip_Standard.webp",
                                 true,
                                 null,
                                 true,
@@ -323,7 +323,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 SUBSCRIPTION_PLAN_CODE_STANDARD_30D,
                                 new BigDecimal("399999.00"),
                                 "Tối đa 5 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +3 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
-                                "https://cdn.lumintra.shop/store/products/subcription/Vip_Commission.png",
+                                "https://cdn.lumintra.shop/store/products/subscription/Vip_Standard.webp",
                                 false,
                                 30,
                                 false,
@@ -339,7 +339,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 SUBSCRIPTION_PLAN_CODE_PRO_30D,
                                 new BigDecimal("599999.00"),
                                 "Tối đa 10 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
-                                "https://cdn.lumintra.shop/store/products/subcription/Vip_Commission.png",
+                                "https://cdn.lumintra.shop/store/products/subscription/Vip_Extend.webp",
                                 false,
                                 30,
                                 false,
@@ -355,7 +355,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 SUBSCRIPTION_PLAN_CODE_ULTIMATE_LIFETIME,
                                 new BigDecimal("4999999.00"),
                                 "Mở khóa toàn bộ thư viện nhân vật · Tối đa 20 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +10 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
-                                "https://cdn.lumintra.shop/store/products/subcription/All_Character.png",
+                                "https://cdn.lumintra.shop/store/products/subscription/Vip_Pro.webp",
                                 true,
                                 null,
                                 true,
@@ -615,16 +615,42 @@ public class StoreDataSeeder implements ApplicationRunner {
                         String benefitSummary,
                         Set<TagEntity> tags,
                         AtomicBoolean seededAny) {
-                ProductEntity product = findOrCreateProduct(
-                                productName,
-                                ProductType.SUBSCRIPTION,
-                                price,
-                                description,
-                                thumbnailUrl,
-                                List.of(thumbnailUrl),
-                                ProductStatus.PUBLISHED,
-                                tags,
-                                seededAny);
+                ProductEntity existingByName = productRepository.findFirstByProductName(productName).orElse(null);
+                if (existingByName == null) {
+                        var legacyDetailOpt = subscriptionDetailRepository.findByPlanCode(planCode);
+                        if (legacyDetailOpt.isPresent()) {
+                                SubscriptionDetailEntity legacyDetail = legacyDetailOpt.get();
+                                if (!productName.equals(legacyDetail.getPlanName())) {
+                                        legacyDetail.setPlanName(productName);
+                                        subscriptionDetailRepository.save(legacyDetail);
+                                        seededAny.set(true);
+                                }
+                                if (legacyDetail.getProductId() != null) {
+                                        productRepository.findById(legacyDetail.getProductId()).ifPresent(existingProduct -> {
+                                                existingProduct.setProductName(productName);
+                                                existingProduct.setDescription(description);
+                                                existingProduct.setThumbnailUrl(thumbnailUrl);
+                                                existingProduct.setGalleryUrls(List.of(thumbnailUrl));
+                                                productRepository.save(existingProduct);
+                                                seededAny.set(true);
+                                        });
+                                }
+                                return;
+                        }
+                }
+
+                ProductEntity product = existingByName != null
+                                ? existingByName
+                                : findOrCreateProduct(
+                                                productName,
+                                                ProductType.SUBSCRIPTION,
+                                                price,
+                                                description,
+                                                thumbnailUrl,
+                                                List.of(thumbnailUrl),
+                                                ProductStatus.PUBLISHED,
+                                                tags,
+                                                seededAny);
 
                 boolean detailMissing = subscriptionDetailRepository.findByProductId(product.getProductId()).isEmpty()
                                 && subscriptionDetailRepository.findByPlanCode(planCode).isEmpty();
