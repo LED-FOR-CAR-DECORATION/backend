@@ -280,16 +280,6 @@ class ConfirmRevisionCardUseCaseTest {
     }
 
     @Test
-    void rejectsZeroPaidFee() {
-        availableCard();
-        commission.setRevisionsUsed(2);
-        commission.setInitialPrice(BigDecimal.ZERO);
-        assertThatThrownBy(() -> useCase.execute(105L, 501L, 402L))
-                .isInstanceOf(InvalidCommissionStatusTransitionException.class);
-        verifyNoInteractions(payments, broadcast);
-    }
-
-    @Test
     void freeConfirmationRecordsConfirmedBriefForDesigner() {
         availableCard();
         when(messages.save(card)).thenReturn(card);
@@ -351,5 +341,21 @@ class ConfirmRevisionCardUseCaseTest {
         assertThat(commission.getSlaDueAt())
                 .isCloseTo(before.plus(java.time.Duration.ofHours(24)), within(java.time.Duration.ofSeconds(5)));
         assertThat(commission.isSlaOverdue()).isFalse();
+    }
+
+    @Test
+    void zeroExtraFeeBeyondQuotaSkipsPayment() {
+        availableCard();
+        when(messages.save(card)).thenReturn(card);
+        commission.setInitialPrice(BigDecimal.ZERO);
+        commission.setTotalPrice(BigDecimal.ZERO);
+        commission.setRevisionsUsed(2);
+
+        var response = useCase.execute(105L, 501L, 402L);
+
+        assertThat(response.status()).isEqualTo(CommissionStatus.AWAITING_ESTIMATE);
+        assertThat(response.paymentSession()).isNull();
+        assertThat(response.revisionsUsed()).isEqualTo(3);
+        verifyNoInteractions(payments);
     }
 }

@@ -76,6 +76,8 @@ class OrderPaymentEventListenerTest {
     void setUp() {
         listener = new OrderPaymentEventListener(
                 orderRepository,
+                new com.lumintra.backend.commerce.application.service.OrderFulfillmentService(
+                orderRepository,
                 orderItemRepository,
                 ownedCharacterRepository,
                 customerSubscriptionRepository,
@@ -83,7 +85,7 @@ class OrderPaymentEventListenerTest {
                 characterLookupService,
                 bundleLookupService,
                 subscriptionLookupService
-        );
+        ));
     }
 
     @Test
