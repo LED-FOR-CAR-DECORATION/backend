@@ -76,7 +76,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
     public static final String RULE_PALETTE_NOTES = "PALETTE_NOTES";
     public static final String RULE_GIF_EXPORT_PROFILE = "GIF_EXPORT_PROFILE";
 
-    private static final String CDN_SEED_PREFIX = "https://cdn.lumintra.com/commissions/seed/";
+    private static final String PRIVATE_SEED_PREFIX = "commissions/seed/";
 
     private final CommissionPriceConfigRepository configRepository;
     private final CommissionPricingTierRepository tierRepository;
@@ -285,8 +285,8 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 )
         );
         attachReferences(pendingForApprove.getCommissionId(), List.of(
-                new AttachmentSeed(CDN_SEED_PREFIX + "shiba-pose-ref.png", "Ảnh tham khảo góc nghiêng đầu và dáng đeo kính của chó Shiba"),
-                new AttachmentSeed(CDN_SEED_PREFIX + "cyber-palette.png", "Bảng màu tâm trạng xanh ngọc và hồng rực")
+                new AttachmentSeed(PRIVATE_SEED_PREFIX + "shiba-pose-ref.webp", "Ảnh tham khảo góc nghiêng đầu và dáng đeo kính của chó Shiba"),
+                new AttachmentSeed(PRIVATE_SEED_PREFIX + "cyber-palette.webp", "Bảng màu tâm trạng xanh ngọc và hồng rực")
         ));
 
         // 2. PENDING_REVIEW (Reject candidate) — separate ticket so staff can test both /approve and /reject
@@ -306,7 +306,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 )
         );
         attachReferences(pendingForReject.getCommissionId(), List.of(
-                new AttachmentSeed(CDN_SEED_PREFIX + "rx7-tail-lights.png", "Ảnh tham khảo dải đèn hậu phát sáng")
+                new AttachmentSeed(PRIVATE_SEED_PREFIX + "rx7-tail-lights.webp", "Ảnh tham khảo dải đèn hậu phát sáng")
         ));
 
         // 3. PENDING_PAYMENT — creates a real PaymentSessionPort transaction for payment polling & webhook tests
@@ -327,7 +327,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 )
         );
         attachReferences(pendingPayment.getCommissionId(), List.of(
-                new AttachmentSeed(CDN_SEED_PREFIX + "sakura-mood.png", "Tông màu hồng hoa anh đào trên nền chàm đêm")
+                new AttachmentSeed(PRIVATE_SEED_PREFIX + "sakura-mood.webp", "Tông màu hồng hoa anh đào trên nền chàm đêm")
         ));
         PaymentSessionResponse paymentSession = paymentSessionPort.createSession(new CreatePaymentSessionCommand(
                 PaymentTargetType.COMMISSION_INITIAL,
@@ -384,8 +384,8 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         inProgress.setSlaDueAt(now.plus(48, ChronoUnit.HOURS));
         commissionRequestRepository.save(inProgress);
         attachReferences(inProgress.getCommissionId(), List.of(
-                new AttachmentSeed(CDN_SEED_PREFIX + "oni-front.png", "Dáng sừng và phần hàm của mặt nạ"),
-                new AttachmentSeed(CDN_SEED_PREFIX + "oni-glow.png", "Cường độ ánh sáng phát ra ở phần mắt")
+                new AttachmentSeed(PRIVATE_SEED_PREFIX + "oni-front.webp", "Dáng sừng và phần hàm của mặt nạ"),
+                new AttachmentSeed(PRIVATE_SEED_PREFIX + "oni-glow.webp", "Cường độ ánh sáng phát ra ở phần mắt")
         ));
         addSystemUnlockMessage(inProgress);
         addChatMessage(inProgress.getCommissionId(), customerId, CommissionMessageSenderRole.CUSTOMER,
@@ -395,7 +395,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                     CommissionMessageType.TEXT, "Đã ghi nhận! Họa sĩ pixel bên mình đang dựng khung hình chuyển động 64x64 rồi ạ.", null, null);
         }
         addChatMessage(inProgress.getCommissionId(), customerId, CommissionMessageSenderRole.CUSTOMER,
-                CommissionMessageType.IMAGE, "Mình gửi kèm bảng dải màu chính xác.", CDN_SEED_PREFIX + "oni-swatch.png", null);
+                CommissionMessageType.IMAGE, "Mình gửi kèm bảng dải màu chính xác.", PRIVATE_SEED_PREFIX + "oni-swatch.webp", null);
 
         // 6. INTERNAL_REVIEW — contains PENDING_STAFF_REVIEW draft (hidden from customer GET /{id}, visible in management)
         CommissionRequestEntity internalReview = saveCommission(
@@ -422,7 +422,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         }
         if (designerEmployeeId != null) {
             saveSubmission(internalReview.getCommissionId(), designerEmployeeId, 1,
-                    CDN_SEED_PREFIX + "ghost-chaser-v1.png",
+                    PRIVATE_SEED_PREFIX + "ghost-chaser-v1.webp",
                     "Bản dựng dáng pixel sạch đầu tiên căn lề an toàn 32x64.",
                     CommissionSubmissionStatus.PENDING_STAFF_REVIEW, null, null, null, null);
         }
@@ -449,7 +449,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 CommissionMessageType.TEXT, "Nhờ giữ phần lõi ở giữa thật trắng sáng để nổi bật vào ban đêm nhé.", null, null);
         if (designerEmployeeId != null) {
             saveSubmission(internalRevision.getCommissionId(), designerEmployeeId, 1,
-                    CDN_SEED_PREFIX + "mecha-core-v1.png",
+                    PRIVATE_SEED_PREFIX + "mecha-core.webp",
                     "Bản nháp nội bộ đầu tiên gửi kiểm tra chất lượng.",
                     CommissionSubmissionStatus.STAFF_REJECTED,
                     staffEmployeeId,
@@ -482,7 +482,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 CommissionMessageType.TEXT, "Rất mong chờ được xem tốc độ quét kim của bản thiết kế!", null, null);
         if (designerEmployeeId != null) {
             saveSubmission(previewDelivered.getCommissionId(), designerEmployeeId, 1,
-                    CDN_SEED_PREFIX + "turbo-gauges-v1.gif",
+                    PRIVATE_SEED_PREFIX + "turbo-gauges-v1.webp",
                     "Bản nháp phiên bản 1 gồm 10 khung hình.",
                     CommissionSubmissionStatus.STAFF_REJECTED,
                     staffEmployeeId,
@@ -490,7 +490,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                     now.minus(1, ChronoUnit.DAYS),
                     null);
             CommissionSubmissionEntity approvedV2 = saveSubmission(previewDelivered.getCommissionId(), designerEmployeeId, 2,
-                    CDN_SEED_PREFIX + "turbo-gauges-v2.gif",
+                    PRIVATE_SEED_PREFIX + "turbo-gauges-v2.webp",
                     "Đã làm mượt chuyển động quét 14 khung hình ở 30 FPS với vùng cảnh báo đỏ/cam sắc nét.",
                     CommissionSubmissionStatus.STAFF_APPROVED,
                     staffEmployeeId,
@@ -527,7 +527,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         addSystemUnlockMessage(completed);
         if (designerEmployeeId != null) {
             CommissionSubmissionEntity accepted = saveSubmission(completed.getCommissionId(), designerEmployeeId, 1,
-                    CDN_SEED_PREFIX + "hologram-fox-final.png",
+                    PRIVATE_SEED_PREFIX + "hologram-fox-final.webp",
                     "Bản hoàn thiện cuối cùng nhân vật cáo ánh sáng 32x64.",
                     CommissionSubmissionStatus.CUSTOMER_ACCEPTED,
                     staffEmployeeId,
@@ -565,7 +565,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         cancelled.setRejectionReason("Ảnh tham khảo gửi lên chứa tài sản thương hiệu đã đăng ký bản quyền nhưng không có giấy phép sử dụng thương mại.");
         commissionRequestRepository.save(cancelled);
         attachReferences(cancelled.getCommissionId(), List.of(
-                new AttachmentSeed(CDN_SEED_PREFIX + "rejected-logo-ref.png", "Ảnh tham khảo logo có bản quyền")
+                new AttachmentSeed(PRIVATE_SEED_PREFIX + "rejected-logo.webp", "Ảnh tham khảo logo có bản quyền")
         ));
     }
 
