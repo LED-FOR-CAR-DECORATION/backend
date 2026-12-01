@@ -94,6 +94,9 @@ class CheckoutOrderUseCaseTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private com.lumintra.backend.commerce.application.service.OrderFulfillmentService orderFulfillmentService;
+
     private CheckoutOrderUseCase checkoutOrderUseCase;
 
     @BeforeEach
@@ -110,7 +113,8 @@ class CheckoutOrderUseCaseTest {
                 userAddressLookupService,
                 paymentIntentPort,
                 new OrderMapper(),
-                eventPublisher
+                eventPublisher,
+                orderFulfillmentService
         );
     }
 
@@ -357,5 +361,39 @@ class CheckoutOrderUseCaseTest {
                 .isInstanceOf(ProductAlreadyOwnedException.class);
 
         verifyNoInteractions(orderRepository, orderItemRepository, paymentIntentPort);
+    }
+
+    @Test
+    @DisplayName("Zero total checkout skips the payment gateway and completes the order immediately")
+    void execute_zeroTotal_completesWithoutPaymentSession() {
+        Long customerId = 42L;
+        Instant now = Instant.now();
+        CartEntity cart = CartEntity.of(10L, customerId, now);
+        CartItemEntity charItem = CartItemEntity.of(2L, cart, 103L, 1, BigDecimal.ZERO, now);
+        ProductSnapshot free = new ProductSnapshot(103L, "Free Dragon", ProductType.CHARACTER, null, BigDecimal.ZERO, ProductStatus.PUBLISHED);
+
+        when(cartRepository.findByCustomerId(customerId)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findAllByCart_CartIdAndCartItemIdIn(10L, Set.of(2L))).thenReturn(List.of(charItem));
+        when(productLookupService.findSnapshotsByIds(Set.of(103L))).thenReturn(Map.of(103L, free));
+        when(orderRepository.save(any(OrderEntity.class))).thenAnswer(inv -> {
+            OrderEntity o = inv.getArgument(0);
+            o.setOrderId(1003L);
+            return o;
+        });
+        when(orderFulfillmentService.completeSettledOrder(any(OrderEntity.class)))
+                .thenReturn(Optional.of(OrderStatus.COMPLETED));
+
+        CheckoutResponse response = checkoutOrderUseCase.execute(
+                customerId, new CheckoutRequest(List.of(2L), null, null, PaymentGateway.SEPAY));
+
+        assertThat(response.totalAmount()).isEqualByComparingTo("0");
+        assertThat(response.status()).isEqualTo(OrderStatus.COMPLETED);
+        assertThat(response.paymentId()).isNull();
+        assertThat(response.paymentGateway()).isNull();
+        verifyNoInteractions(paymentIntentPort);
+        // The status update clears the persistence context, so the cart must be handled first.
+        var order = inOrder(cartRepository, orderFulfillmentService);
+        order.verify(cartRepository).save(cart);
+        order.verify(orderFulfillmentService).completeSettledOrder(any(OrderEntity.class));
     }
 }

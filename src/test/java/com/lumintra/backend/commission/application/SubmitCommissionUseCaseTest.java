@@ -118,7 +118,8 @@ class SubmitCommissionUseCaseTest {
                 pricingInvariantValidator,
                 commissionRequestMapper,
                 objectMapper,
-                new ApproveCommissionRequestUseCase(commissionRequestRepository, paymentSessions),
+                new ApproveCommissionRequestUseCase(commissionRequestRepository, paymentSessions,
+                        org.mockito.Mockito.mock(com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionMessageRepository.class)),
                 subscriptionBonusLookupService
         );
 
