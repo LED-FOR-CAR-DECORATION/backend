@@ -57,6 +57,6 @@ Runs on Windows PowerShell 5.1 or PowerShell 7 (Windows, macOS, Linux).
 ## Using another machine
 On the machine with PlatformIO and the board plugged in, clone the backend next to IoT-Device, copy the backend `.env`, and run:
 ```powershell
-.eset-ota-demo.ps1 -ModelId 2 -Port COM8 -Build
+.\reset-ota-demo.ps1 -ModelId 2 -Port COM8 -Build
 ```
 Or split the work: run `-SkipFlash` on any machine with the `.env`, and `-SkipDatabase -Build -Port COM8` on the PlatformIO machine (no `.env` or Java needed there).
