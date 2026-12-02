@@ -1,0 +1,46 @@
+# OTA demo reset
+
+Puts the firmware OTA demo back to its starting point so it can be run again:
+**"before" (1.0.0) ACTIVE in the database and flashed on the device.**
+
+## The demo
+1. Flash `esp32dev-ota-demo-before` (1.0.0) over USB.
+2. Upload "before" through DEV-12 as `1.0.0`, then "after" (`esp32dev-ota-demo-after`) as `1.1.0`.
+3. OTA the device to 1.1.0.
+4. Deprecate 1.1.0 (DEV-13): 1.0.0 becomes ACTIVE again.
+5. OTA the device back to 1.0.0 (rollback).
+
+DEV-12 only accepts versions higher than every existing one, so 1.1.0 cannot be uploaded again
+until its row is gone. That is what this script fixes.
+
+## Usage (PowerShell)
+```powershell
+.\reset-ota-demo.ps1 -ModelId 2 -DryRun          # show what would change, touch nothing
+.\reset-ota-demo.ps1 -ModelId 2 -Port COM8       # reset database (asks first) and reflash the device
+```
+
+| Option | Meaning |
+|---|---|
+| `-ModelId` | LED model used for the demo (required). Use a dedicated demo model. |
+| `-BeforeVersion` | Release to keep, default `1.0.0`. |
+| `-Port` | Serial port of the device, e.g. `COM8`. |
+| `-FirmwareBin` | "before" image, default `..\IoT-Device\.pio\build\esp32dev-ota-demo-before\firmware.bin`. |
+| `-WipeNvs` | Also erase NVS: saved Wi-Fi, OTA state and the CAN demo flag (Wi-Fi must be set up again). |
+| `-SkipDatabase` / `-SkipFlash` | Run only one half. |
+| `-DryRun` | Print the database plan and the esptool commands, change nothing. |
+| `-Force` | Do not ask before changing the database. |
+
+## What it changes
+**Database (DEV only)**: credentials come from `DEV_DB_*` in the backend `.env`; production keys are never read. In one transaction it:
+- keeps only `BeforeVersion` for the model and sets it back to `ACTIVE`, clearing its deprecation;
+- deletes the model's other releases and its OTA sessions;
+- moves devices recorded on a deleted release to `BeforeVersion`. Other units of the model are untouched.
+
+Stored binaries stay in the bucket; uploading the same version again overwrites them.
+
+**Device (USB)**: writes the image to app0 (`0x10000`) and erases the OTA boot record (`otadata`, `0xE000`) so the board boots it even if the last OTA left it on app1. Offsets assume `min_spiffs.csv`.
+
+## Requirements
+- Java (the database step runs `ResetOtaDemoDatabase.java` with the PostgreSQL driver from `~/.m2`; build the backend once if it is missing).
+- `pip install esptool` for the device step.
+- The "before" image built in the IoT-Device repo: `pio run -e esp32dev-ota-demo-before`.
