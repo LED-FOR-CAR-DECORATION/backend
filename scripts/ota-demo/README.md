@@ -41,6 +41,17 @@ Stored binaries stay in the bucket; uploading the same version again overwrites 
 **Device (USB)**: writes the image to app0 (`0x10000`) and erases the OTA boot record (`otadata`, `0xE000`) so the board boots it even if the last OTA left it on app1. Offsets assume `min_spiffs.csv`.
 
 ## Requirements
-- Java (the database step runs `ResetOtaDemoDatabase.java` with the PostgreSQL driver from `~/.m2`; build the backend once if it is missing).
-- `pip install esptool` for the device step.
-- The "before" image built in the IoT-Device repo: `pio run -e esp32dev-ota-demo-before`.
+Runs on Windows PowerShell 5.1 or PowerShell 7 (Windows, macOS, Linux).
+
+| Step | Needs |
+|---|---|
+| Database | Java 17+; the backend `.env` with `DEV_DB_*` (gitignored, so copy it to a new machine or pass `-EnvFile`). The PostgreSQL JDBC driver comes from `~/.m2`, or is downloaded once with the backend's Maven wrapper. |
+| Device | esptool: `pip install esptool`, or the copy PlatformIO already downloaded (`~/.platformio/packages/tool-esptoolpy`). |
+| Device with `-Build` | PlatformIO (`pio` on PATH or in `~/.platformio/penv`). |
+
+## Using another machine
+On the machine with PlatformIO and the board plugged in, clone the backend next to IoT-Device, copy the backend `.env`, and run:
+```powershell
+.eset-ota-demo.ps1 -ModelId 2 -Port COM8 -Build
+```
+Or split the work: run `-SkipFlash` on any machine with the `.env`, and `-SkipDatabase -Build -Port COM8` on the PlatformIO machine (no `.env` or Java needed there).
