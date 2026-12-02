@@ -88,7 +88,7 @@ class ListProductsUseCaseCachingTest {
 
         Page emptyPage = new PageImpl<>(List.of());
         when(productRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(emptyPage);
-        when(productMapper.toProductListResponse(any(), any(), any())).thenReturn(mockResponse);
+        when(productMapper.toProductListResponse(any(), any(), any(), any())).thenReturn(mockResponse);
     }
 
     @Test

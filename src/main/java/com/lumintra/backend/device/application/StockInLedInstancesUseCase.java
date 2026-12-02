@@ -3,6 +3,7 @@ package com.lumintra.backend.device.application;
 import com.lumintra.backend.device.api.request.StockInLedInstancesRequest;
 import com.lumintra.backend.device.api.response.LedInstanceListResponse;
 import com.lumintra.backend.device.api.response.StockInLedInstancesResponse;
+import com.lumintra.backend.device.domain.event.LedStockChangedEvent;
 import com.lumintra.backend.device.domain.model.LedModelSnapshot;
 import com.lumintra.backend.device.domain.model.LedModelStatus;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedInstanceEntity;
@@ -13,9 +14,10 @@ import com.lumintra.backend.device.infrastructure.persistence.repository.LedMode
 import com.lumintra.backend.shared.exception.device.DuplicateLedInstanceException;
 import com.lumintra.backend.shared.exception.device.LedModelDeprecatedException;
 import com.lumintra.backend.shared.exception.device.LedModelNotFoundException;
-import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +31,6 @@ import java.util.Map;
 import java.util.Set;
 
 @Service
-@RequiredArgsConstructor
 public class StockInLedInstancesUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(StockInLedInstancesUseCase.class);
@@ -37,6 +38,26 @@ public class StockInLedInstancesUseCase {
     private final LedModelRepository ledModelRepository;
     private final LedInstanceRepository ledInstanceRepository;
     private final LedInstanceMapper ledInstanceMapper;
+    private final ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    public StockInLedInstancesUseCase(
+            LedModelRepository ledModelRepository,
+            LedInstanceRepository ledInstanceRepository,
+            LedInstanceMapper ledInstanceMapper,
+            ApplicationEventPublisher eventPublisher) {
+        this.ledModelRepository = ledModelRepository;
+        this.ledInstanceRepository = ledInstanceRepository;
+        this.ledInstanceMapper = ledInstanceMapper;
+        this.eventPublisher = eventPublisher;
+    }
+
+    public StockInLedInstancesUseCase(
+            LedModelRepository ledModelRepository,
+            LedInstanceRepository ledInstanceRepository,
+            LedInstanceMapper ledInstanceMapper) {
+        this(ledModelRepository, ledInstanceRepository, ledInstanceMapper, null);
+    }
 
     @Transactional
     public StockInLedInstancesResponse execute(StockInLedInstancesRequest request) {
@@ -101,6 +122,9 @@ public class StockInLedInstancesUseCase {
             model.setStatus(LedModelStatus.ACTIVE);
         }
         LedModelEntity savedModel = ledModelRepository.save(model);
+        if (eventPublisher != null && savedModel.getModelId() != null) {
+            eventPublisher.publishEvent(LedStockChangedEvent.of(Set.of(savedModel.getModelId())));
+        }
 
         Map<Long, LedModelSnapshot> modelMap = Map.of(
                 savedModel.getModelId(),

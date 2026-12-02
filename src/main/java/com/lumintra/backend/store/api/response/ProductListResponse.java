@@ -27,10 +27,29 @@ public record ProductListResponse(
             Instant createdAt,
             /** Total valid units sold across non-canceled/non-unpaid orders. */
             long soldCount,
+            /** Current purchasable hardware stock for LED and LED-containing bundles; null for digital products. */
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            Long stockQuantity,
             /** Plan benefits, only on SUBSCRIPTION items, so the plan list needs no detail call per plan. */
             @JsonInclude(JsonInclude.Include.NON_NULL)
             ProductDetailResponse.SubscriptionDetail subscriptionDetails
     ) {
+        public ProductItem(
+                Long productId,
+                String productName,
+                String description,
+                ProductType productType,
+                BigDecimal basePrice,
+                String thumbnailUrl,
+                List<String> galleryUrls,
+                List<TagItem> tags,
+                Instant createdAt,
+                long soldCount,
+                ProductDetailResponse.SubscriptionDetail subscriptionDetails) {
+            this(productId, productName, description, productType, basePrice, thumbnailUrl, galleryUrls, tags,
+                    createdAt, soldCount, null, subscriptionDetails);
+        }
+
         @Builder
         public record TagItem(
                 Long tagId,

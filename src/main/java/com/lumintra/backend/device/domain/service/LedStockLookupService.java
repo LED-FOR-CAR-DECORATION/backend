@@ -12,5 +12,9 @@ public interface LedStockLookupService {
         return findStockByModelId(productId);
     }
 
+    default Optional<Long> findModelIdByProductId(Long productId) {
+        return Optional.empty();
+    }
+
     Map<Long, Long> findStocksByModelIds(Collection<Long> modelIds);
 }

@@ -63,6 +63,24 @@ public class StoreCacheEvictor {
     }
 
     /**
+     * Evicts all single-product detail caches (including LEDs and bundles containing them)
+     * as well as all product list, facet, recommendation, and KPI caches.
+     */
+    public void evictAllProductDetailsAndLists() {
+        try {
+            Cache productCache = cacheManager.getCache(StoreCacheNames.PRODUCT);
+            if (productCache != null) {
+                productCache.clear();
+                log.info("All product detail caches evicted [namespace={}]", StoreCacheNames.PRODUCT);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Failed to evict all product detail caches [namespace={}] [error={}]",
+                    StoreCacheNames.PRODUCT, ex.getMessage());
+        }
+        evictAllProducts();
+    }
+
+    /**
      * Evicts single product detail cache and all product list caches.
      *
      * @param productId ID of the updated or removed product

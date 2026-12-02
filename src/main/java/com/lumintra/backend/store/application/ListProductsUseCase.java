@@ -70,10 +70,15 @@ public class ListProductsUseCase {
                 ? recommendationQueryRepository.findAllPublishedSalesCounts()
                 : Collections.emptyMap();
 
+        Map<Long, Long> stockQuantities = (!productPage.isEmpty() && recommendationQueryRepository != null)
+                ? recommendationQueryRepository.findPublishedHardwareStockByProductId()
+                : Collections.emptyMap();
+
         ProductListResponse response = productMapper.toProductListResponse(
                 productPage,
                 loadSubscriptionDetails(productPage.getContent()),
-                soldCounts
+                soldCounts,
+                stockQuantities
         );
 
         log.info("Catalog browsing completed [page={}] [size={}] [totalElements={}]",

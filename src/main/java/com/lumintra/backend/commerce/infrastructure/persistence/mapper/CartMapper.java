@@ -46,6 +46,31 @@ public class CartMapper {
             Map<Long, AvailabilityCheckResult> availabilityByItemId,
             Map<Long, BigDecimal> effectiveUnitPricesByProductId,
             Map<Long, CartItemLimits> limitsByProductId) {
+        return toCartResponse(cart, items, productsById, availabilityByItemId, effectiveUnitPricesByProductId,
+                limitsByProductId, Collections.emptyMap(), Collections.emptyList());
+    }
+
+    public CartResponse toCartResponse(
+            CartEntity cart,
+            List<CartItemEntity> items,
+            Map<Long, ProductSnapshot> productsById,
+            Map<Long, AvailabilityCheckResult> availabilityByItemId,
+            Map<Long, BigDecimal> effectiveUnitPricesByProductId,
+            Map<Long, CartItemLimits> limitsByProductId,
+            Map<Long, Long> availableStocksByProductId) {
+        return toCartResponse(cart, items, productsById, availabilityByItemId, effectiveUnitPricesByProductId,
+                limitsByProductId, availableStocksByProductId, Collections.emptyList());
+    }
+
+    public CartResponse toCartResponse(
+            CartEntity cart,
+            List<CartItemEntity> items,
+            Map<Long, ProductSnapshot> productsById,
+            Map<Long, AvailabilityCheckResult> availabilityByItemId,
+            Map<Long, BigDecimal> effectiveUnitPricesByProductId,
+            Map<Long, CartItemLimits> limitsByProductId,
+            Map<Long, Long> availableStocksByProductId,
+            List<CartResponse.CartStockAdjustment> stockAdjustments) {
         if (cart == null) {
             return null;
         }
@@ -60,11 +85,18 @@ public class CartMapper {
                                 effectiveUnitPricesByProductId != null
                                         ? effectiveUnitPricesByProductId.get(item.getProductId())
                                         : null,
-                                limitsByProductId != null ? limitsByProductId.get(item.getProductId()) : null
+                                limitsByProductId != null ? limitsByProductId.get(item.getProductId()) : null,
+                                availableStocksByProductId != null
+                                        ? availableStocksByProductId.get(item.getProductId())
+                                        : null
                         ))
                         .toList();
 
-        return new CartResponse(cart.getCartId(), mappedItems, cart.getUpdatedAt());
+        List<CartResponse.CartStockAdjustment> safeAdjustments = stockAdjustments != null
+                ? List.copyOf(stockAdjustments)
+                : Collections.emptyList();
+
+        return new CartResponse(cart.getCartId(), mappedItems, cart.getUpdatedAt(), safeAdjustments);
     }
 
     public CartResponse.CartItemResponse toCartItemResponse(
@@ -79,7 +111,7 @@ public class CartMapper {
             ProductSnapshot product,
             AvailabilityCheckResult availability,
             BigDecimal effectiveUnitPrice) {
-        return toCartItemResponse(item, product, availability, effectiveUnitPrice, null);
+        return toCartItemResponse(item, product, availability, effectiveUnitPrice, null, null);
     }
 
     public CartResponse.CartItemResponse toCartItemResponse(
@@ -88,6 +120,16 @@ public class CartMapper {
             AvailabilityCheckResult availability,
             BigDecimal effectiveUnitPrice,
             CartItemLimits limits) {
+        return toCartItemResponse(item, product, availability, effectiveUnitPrice, limits, null);
+    }
+
+    public CartResponse.CartItemResponse toCartItemResponse(
+            CartItemEntity item,
+            ProductSnapshot product,
+            AvailabilityCheckResult availability,
+            BigDecimal effectiveUnitPrice,
+            CartItemLimits limits,
+            Long availableStock) {
         BigDecimal currentUnitPrice = effectiveUnitPrice != null
                 ? effectiveUnitPrice
                 : (product != null && product.basePrice() != null)
@@ -117,6 +159,7 @@ public class CartMapper {
                 .addedAt(item.getAddedAt())
                 .maxQuantity(limits != null ? limits.maxQuantity() : null)
                 .requiresShipping(limits != null && limits.requiresShipping())
+                .availableStock(availableStock)
                 .build();
     }
 }

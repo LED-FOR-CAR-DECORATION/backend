@@ -80,6 +80,7 @@ public class RemoveCartItemUseCase {
 
         return cartMapper.toCartResponse(
                 savedCart, remainingItems, productsById, availabilityByItemId, effectiveUnitPricesByProductId,
-                cartItemAvailabilityService.resolveLimits(productsById));
+                cartItemAvailabilityService.resolveLimits(productsById),
+                cartItemAvailabilityService.resolveAvailableStocks(productsById));
     }
 }

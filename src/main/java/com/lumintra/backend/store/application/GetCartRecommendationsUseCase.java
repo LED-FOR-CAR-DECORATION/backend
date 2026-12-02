@@ -60,6 +60,14 @@ public class GetCartRecommendationsUseCase {
         CustomerRecommendationProfile profile = recommendationQueryRepository.loadCustomerRecommendationProfile(customerId);
         Map<Long, BundleComposition> bundlesByProductId = recommendationQueryRepository.findAllBundleCompositionByProductId();
         Map<Long, Long> ledStockByProductId = recommendationQueryRepository.findPublishedLedStockByProductId();
+        Map<Long, Long> bundleStockByProductId = recommendationQueryRepository.findPublishedBundleStockByProductId();
+        Map<Long, Long> hardwareStockByProductId = new HashMap<>();
+        if (ledStockByProductId != null) {
+            hardwareStockByProductId.putAll(ledStockByProductId);
+        }
+        if (bundleStockByProductId != null) {
+            hardwareStockByProductId.putAll(bundleStockByProductId);
+        }
         Map<Long, Long> salesCounts = recommendationQueryRepository.findAllPublishedSalesCounts();
 
         Set<Long> effectiveCartIds = new HashSet<>();
@@ -140,7 +148,7 @@ public class GetCartRecommendationsUseCase {
             if (effectiveCartIds.contains(productId)) {
                 continue;
             }
-            if (shouldExcludeOwnedOrUnavailable(candidate, profile, bundlesByProductId, ledStockByProductId, subscriptionsByProductId)) {
+            if (shouldExcludeOwnedOrUnavailable(candidate, profile, bundlesByProductId, hardwareStockByProductId, subscriptionsByProductId)) {
                 continue;
             }
 
@@ -244,6 +252,7 @@ public class GetCartRecommendationsUseCase {
                 .map(c -> productMapper.toRecommendedProductResponse(
                         c.product(),
                         c.soldCount(),
+                        hardwareStockByProductId.get(c.product().getProductId()),
                         null,
                         c.reason(),
                         null,
@@ -257,13 +266,13 @@ public class GetCartRecommendationsUseCase {
             ProductEntity candidate,
             CustomerRecommendationProfile profile,
             Map<Long, BundleComposition> bundlesByProductId,
-            Map<Long, Long> ledStockByProductId,
+            Map<Long, Long> hardwareStockByProductId,
             Map<Long, SubscriptionDetailEntity> subscriptionsByProductId) {
         Long productId = candidate.getProductId();
         ProductType type = candidate.getProductType();
 
         if (type == ProductType.LED) {
-            long stock = ledStockByProductId.getOrDefault(productId, 0L);
+            long stock = hardwareStockByProductId.getOrDefault(productId, 0L);
             return stock <= 0;
         }
 
@@ -282,6 +291,12 @@ public class GetCartRecommendationsUseCase {
 
         if (type == ProductType.BUNDLE) {
             BundleComposition comp = bundlesByProductId.get(productId);
+            if (comp != null && comp.containsLed()) {
+                Long bundleStock = hardwareStockByProductId.get(productId);
+                if (bundleStock != null && bundleStock <= 0) {
+                    return true;
+                }
+            }
             if (comp != null && !comp.containsLed() && comp.containsCharacter()) {
                 // Complete-Your-Bundle: exclude character-only bundles only when customer permanently owns ALL characters.
                 boolean hasVersionIds = !comp.characterVersionIds().isEmpty();

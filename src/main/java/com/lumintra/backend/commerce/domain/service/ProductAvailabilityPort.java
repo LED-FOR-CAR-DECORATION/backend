@@ -7,6 +7,9 @@ import com.lumintra.backend.store.domain.model.ProductSnapshot;
 import com.lumintra.backend.store.domain.model.ProductType;
 
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -28,6 +31,29 @@ public interface ProductAvailabilityPort {
 
     default Optional<Long> findCharacterVersionId(Long productId) {
         return Optional.empty();
+    }
+
+    /**
+     * Current purchasable hardware stock for a product (LED or BUNDLE containing LED).
+     * Empty for digital-only products (CHARACTER, SUBSCRIPTION, character-only BUNDLE).
+     */
+    default Optional<Long> findAvailableStock(ProductSnapshot product) {
+        return Optional.empty();
+    }
+
+    /**
+     * LED model quantities consumed per single unit of the given product, keyed by LED modelId.
+     * Empty when the product ships no LED hardware.
+     */
+    default Map<Long, Long> findRequiredLedModelsPerUnit(ProductSnapshot product) {
+        return Collections.emptyMap();
+    }
+
+    /**
+     * Current stock quantities keyed by LED modelId.
+     */
+    default Map<Long, Long> findLedStocksByModelIds(Collection<Long> modelIds) {
+        return Collections.emptyMap();
     }
 
     default BigDecimal resolveEffectiveUnitPrice(Long customerId, ProductSnapshot product) {

@@ -2,6 +2,7 @@ package com.lumintra.backend.device.application;
 
 import com.lumintra.backend.device.api.request.UpdateLedModelRequest;
 import com.lumintra.backend.device.api.response.LedModelListResponse;
+import com.lumintra.backend.device.domain.event.LedStockChangedEvent;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedModelEntity;
 import com.lumintra.backend.device.infrastructure.persistence.mapper.LedModelMapper;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedInstanceRepository;
@@ -78,10 +79,14 @@ public class UpdateLedModelUseCase {
                 .toList();
         specMap.put("attributes", attributesList);
 
+        Long previousStock = entity.getStockQuantity();
         entity.updateDetails(trimmedName, reqWidth, reqHeight, specMap, request.stockQuantity());
 
         LedModelEntity saved = ledModelRepository.save(entity);
         syncLinkedProductNameIfChanged(saved, previousModelName, trimmedName);
+        if (!Objects.equals(previousStock, saved.getStockQuantity()) && saved.getModelId() != null) {
+            eventPublisher.publishEvent(LedStockChangedEvent.of(java.util.Set.of(saved.getModelId())));
+        }
 
         log.info("LED model updated successfully [modelId={}] [modelName={}] [status={}] [stock={}]",
                 saved.getModelId(), saved.getModelName(), saved.getStatus(), saved.getStockQuantity());

@@ -292,4 +292,35 @@ class AddCartItemUseCaseTest {
         assertThat(response.items().get(0).maxQuantity()).isNull();
         assertThat(response.items().get(0).requiresShipping()).isTrue();
     }
+
+    @Test
+    @DisplayName("Rejects adding LED when combined LED + Bundle demand in cart exceeds available LED model stock")
+    void execute_combinedLedAndBundleDemandExceedsStock_throwsInsufficientStock() {
+        Long customerId = 42L;
+        Instant now = Instant.parse("2026-11-10T03:00:00Z");
+        ProductSnapshot led = new ProductSnapshot(
+                12L, "LED Matrix 32x32", ProductType.LED, null,
+                new BigDecimal("350000.00"), ProductStatus.PUBLISHED
+        );
+        ProductSnapshot bundle = new ProductSnapshot(
+                70L, "Combo LED 32x32", ProductType.BUNDLE, null,
+                new BigDecimal("500000.00"), ProductStatus.PUBLISHED
+        );
+        CartEntity cart = CartEntity.of(101L, customerId, now);
+        CartItemEntity existingBundle = CartItemEntity.of(505L, cart, 70L, 2, new BigDecimal("500000.00"), now);
+
+        when(productLookupService.findSnapshotById(12L)).thenReturn(Optional.of(led));
+        when(cartRepository.findByCustomerId(customerId)).thenReturn(Optional.of(cart));
+        when(cartItemRepository.findByCart_CartIdAndProductId(101L, 12L)).thenReturn(Optional.empty());
+        when(productAvailabilityPort.hasSufficientLedStock(12L, 4)).thenReturn(true);
+        when(productAvailabilityPort.findRequiredLedModelsPerUnit(led)).thenReturn(Map.of(100L, 1L));
+        when(productAvailabilityPort.findRequiredLedModelsPerUnit(bundle)).thenReturn(Map.of(100L, 1L));
+        when(cartItemRepository.findAllByCart_CartIdOrderByAddedAtDesc(101L)).thenReturn(List.of(existingBundle));
+        when(productLookupService.findSnapshotsByIds(Set.of(70L))).thenReturn(Map.of(70L, bundle));
+        when(productAvailabilityPort.findLedStocksByModelIds(Set.of(100L))).thenReturn(Map.of(100L, 5L));
+
+        assertThatThrownBy(() -> addCartItemUseCase.execute(customerId, new AddCartItemRequest(12L, 4)))
+                .isInstanceOf(InsufficientStockException.class);
+        verify(cartItemRepository, never()).save(any());
+    }
 }

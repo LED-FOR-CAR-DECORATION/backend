@@ -61,9 +61,13 @@ public class GetNewLedArrivalsUseCase {
             LedModelSnapshot ledModel = ledModelsById.get(row.modelId());
             long soldCount = salesCounts.getOrDefault(product.getProductId(), 0L);
             String reason = row.stockQuantity() > 0 ? "Mẫu LED mới nhập kho" : "Mẫu LED mới";
+            long stockQuantity = (ledModel != null && ledModel.stockQuantity() != null)
+                    ? Math.max(0L, ledModel.stockQuantity())
+                    : Math.max(0L, row.stockQuantity());
             result.add(productMapper.toRecommendedProductResponse(
                     product,
                     soldCount,
+                    stockQuantity,
                     null,
                     reason,
                     row.latestStockedAt(),

@@ -8,6 +8,7 @@ import lombok.Builder;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 
 @Schema(description = "Active shopping cart response for the authenticated customer")
@@ -19,8 +20,16 @@ public record CartResponse(
         List<CartItemResponse> items,
 
         @Schema(description = "ISO-8601 UTC timestamp when the cart was last updated", example = "2026-11-10T03:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
-        Instant updatedAt
+        Instant updatedAt,
+
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        @Schema(description = "Automatic stock adjustments applied when viewing the cart (quantity reduced or out of stock)", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        List<CartStockAdjustment> stockAdjustments
 ) {
+    public CartResponse(Long cartId, List<CartItemResponse> items, Instant updatedAt) {
+        this(cartId, items, updatedAt, Collections.emptyList());
+    }
+
     @Schema(description = "Line item in the shopping cart with real-time pricing and availability status")
     @Builder
     public record CartItemResponse(
@@ -39,7 +48,7 @@ public record CartResponse(
             @Schema(description = "Product thumbnail image URL", example = "https://img.lumintra.shop/matrix32.png", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
             String thumbnailUrl,
 
-            @Schema(description = "Requested quantity in cart", example = "2", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "Requested quantity in cart (0 when auto-adjusted by system due to out-of-stock)", example = "2", requiredMode = Schema.RequiredMode.REQUIRED)
             int quantity,
 
             @Schema(description = "Current unit price sourced from product base_price", example = "350000.00", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -63,6 +72,38 @@ public record CartResponse(
             Integer maxQuantity,
 
             @Schema(description = "Whether this line ships physical hardware (an LED product or a bundle containing LED)", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
-            boolean requiresShipping
+            boolean requiresShipping,
+
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(description = "Current available hardware stock for LED products and bundles containing LED; null for digital products", example = "4", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            Long availableStock
     ) {}
+
+    @Schema(description = "Record of a cart item automatically adjusted by the system to match current stock")
+    @Builder
+    public record CartStockAdjustment(
+            @Schema(description = "Cart item identifier", example = "501", requiredMode = Schema.RequiredMode.REQUIRED)
+            Long cartItemId,
+
+            @Schema(description = "Product identifier", example = "12", requiredMode = Schema.RequiredMode.REQUIRED)
+            Long productId,
+
+            @Schema(description = "Product name", example = "LED Matrix Panel 32x32", requiredMode = Schema.RequiredMode.REQUIRED)
+            String productName,
+
+            @Schema(description = "Quantity in cart before stock reconciliation", example = "5", requiredMode = Schema.RequiredMode.REQUIRED)
+            int previousQuantity,
+
+            @Schema(description = "Quantity in cart after stock reconciliation (0 when out of stock)", example = "4", requiredMode = Schema.RequiredMode.REQUIRED)
+            int newQuantity,
+
+            @Schema(description = "Current available stock count", example = "4", requiredMode = Schema.RequiredMode.REQUIRED)
+            long availableStock,
+
+            @Schema(description = "Adjustment reason: REDUCED or OUT_OF_STOCK", example = "REDUCED", requiredMode = Schema.RequiredMode.REQUIRED)
+            String reason
+    ) {
+        public static final String REASON_REDUCED = "REDUCED";
+        public static final String REASON_OUT_OF_STOCK = "OUT_OF_STOCK";
+    }
 }

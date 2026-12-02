@@ -44,6 +44,10 @@ public record ProductDetailResponse(
         List<TagItem> tags,
 
         @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(description = "Current purchasable hardware stock for LED products and LED-containing bundles; null for digital products", example = "5", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        Long stockQuantity,
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
         @Schema(description = "LED hardware model specifications and stock (present when productType is LED)", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
         LedDetail ledDetails,
 

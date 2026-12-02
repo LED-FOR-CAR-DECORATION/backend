@@ -21,6 +21,8 @@ public record RecommendedProductResponse(
         Instant createdAt,
         long soldCount,
         @JsonInclude(JsonInclude.Include.NON_NULL)
+        Long stockQuantity,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
         Integer rank,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         String reason,

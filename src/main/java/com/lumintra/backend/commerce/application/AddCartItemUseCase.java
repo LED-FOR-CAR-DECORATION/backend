@@ -94,7 +94,8 @@ public class AddCartItemUseCase {
 
         return cartMapper.toCartResponse(
                 savedCart, allItems, productsById, availabilityByItemId, effectiveUnitPricesByProductId,
-                cartItemAvailabilityService.resolveLimits(productsById));
+                cartItemAvailabilityService.resolveLimits(productsById),
+                cartItemAvailabilityService.resolveAvailableStocks(productsById));
     }
 
     private void handleDigitalProduct(
@@ -122,9 +123,10 @@ public class AddCartItemUseCase {
             Optional<CartItemEntity> existingItemOpt) {
         int newQuantity = existingItemOpt.map(CartItemEntity::getQuantity).orElse(0) + requestedQuantity;
         if (!productAvailabilityPort.hasSufficientLedStock(product.productId(), newQuantity)) {
-            throw new InsufficientStockException("Requested LED quantity exceeds available stock.");
+            throw buildInsufficientStockException(product, "Requested LED quantity exceeds available stock.");
         }
 
+        validateCombinedHardwareStockForCart(cart, product, newQuantity);
         upsertCartItem(cart, product, newQuantity, existingItemOpt);
     }
 
@@ -143,7 +145,7 @@ public class AddCartItemUseCase {
                 throw new ProductAlreadyOwnedException("Bạn đã sở hữu toàn bộ nhân vật trong gói sản phẩm này.");
             }
             if (AvailabilityCheckResult.REASON_OUT_OF_STOCK.equals(reason)) {
-                throw new InsufficientStockException("Requested bundle quantity exceeds available hardware stock.");
+                throw buildInsufficientStockException(product, "Requested bundle quantity exceeds available hardware stock.");
             }
             if (AvailabilityCheckResult.REASON_QUANTITY_LIMIT.equals(reason)) {
                 throw new DigitalItemQuantityLimitException("This bundle includes a character, so it can only be bought once per order.");
@@ -151,8 +153,39 @@ public class AddCartItemUseCase {
             throw new ProductNotAvailableException("Bundle is unavailable or outside its active window.");
         }
 
+        validateCombinedHardwareStockForCart(cart, product, newQuantity);
         BigDecimal effectivePrice = cartItemAvailabilityService.resolveEffectiveUnitPrice(customerId, product);
         upsertCartItem(cart, product, newQuantity, effectivePrice, existingItemOpt);
+    }
+
+    private void validateCombinedHardwareStockForCart(CartEntity cart, ProductSnapshot product, int newQuantity) {
+        if (cart == null || cart.getCartId() == null) {
+            return;
+        }
+        Map<Long, Long> requiredPerUnit = productAvailabilityPort.findRequiredLedModelsPerUnit(product);
+        if (requiredPerUnit == null || requiredPerUnit.isEmpty()) {
+            return;
+        }
+        List<CartItemEntity> existingItems = cartItemRepository.findAllByCart_CartIdOrderByAddedAtDesc(cart.getCartId());
+        if (existingItems == null || existingItems.isEmpty()) {
+            return;
+        }
+        Map<Long, ProductSnapshot> existingProducts = productLookupService.findSnapshotsByIds(
+                existingItems.stream().map(CartItemEntity::getProductId).collect(Collectors.toSet()));
+        cartItemAvailabilityService.validateCombinedCartHardwareStock(existingItems, existingProducts, product, newQuantity);
+    }
+
+    private InsufficientStockException buildInsufficientStockException(ProductSnapshot product, String fallbackMessage) {
+        Optional<Long> availableOpt = cartItemAvailabilityService.resolveAvailableStock(product);
+        if (availableOpt.isEmpty()) {
+            return new InsufficientStockException(fallbackMessage);
+        }
+        long available = Math.max(0L, availableOpt.get());
+        if (available <= 0L) {
+            return new InsufficientStockException("Sản phẩm hiện đã hết hàng.");
+        }
+        return new InsufficientStockException(
+                "Số lượng yêu cầu vượt quá tồn kho hiện có (còn " + available + " sản phẩm).");
     }
 
     private void upsertCartItem(
