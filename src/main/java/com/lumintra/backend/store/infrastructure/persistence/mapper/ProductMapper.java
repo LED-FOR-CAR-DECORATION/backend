@@ -43,6 +43,17 @@ public class ProductMapper {
             Page<ProductEntity> page,
             Map<Long, SubscriptionDetailEntity> subscriptionDetailsByProductId,
             Map<Long, Long> soldCountsByProductId) {
+        return toProductListResponse(page, subscriptionDetailsByProductId, soldCountsByProductId, Collections.emptyMap());
+    }
+
+    /**
+     * Maps a page of products with pre-loaded subscription details, sales counts, and hardware stock counts.
+     */
+    public ProductListResponse toProductListResponse(
+            Page<ProductEntity> page,
+            Map<Long, SubscriptionDetailEntity> subscriptionDetailsByProductId,
+            Map<Long, Long> soldCountsByProductId,
+            Map<Long, Long> stockQuantitiesByProductId) {
         if (page == null) {
             return new ProductListResponse(Collections.emptyList(), null);
         }
@@ -50,11 +61,14 @@ public class ProductMapper {
                 subscriptionDetailsByProductId != null ? subscriptionDetailsByProductId : Collections.emptyMap();
         Map<Long, Long> safeSoldCounts =
                 soldCountsByProductId != null ? soldCountsByProductId : Collections.emptyMap();
+        Map<Long, Long> safeStocks =
+                stockQuantitiesByProductId != null ? stockQuantitiesByProductId : Collections.emptyMap();
 
         List<ProductListResponse.ProductItem> items = page.getContent().stream()
                 .map(entity -> toProductItem(
                         entity,
                         safeSoldCounts.getOrDefault(entity.getProductId(), 0L),
+                        resolveListStockQuantity(entity, safeStocks),
                         safeSubscriptions.get(entity.getProductId())))
                 .toList();
         PaginationMeta meta = PaginationMeta.from(page);
@@ -62,11 +76,11 @@ public class ProductMapper {
     }
 
     public ProductListResponse.ProductItem toProductItem(ProductEntity entity) {
-        return toProductItem(entity, 0L, null);
+        return toProductItem(entity, 0L, null, null);
     }
 
     private ProductListResponse.ProductItem toProductItem(
-            ProductEntity entity, long soldCount, SubscriptionDetailEntity subscriptionDetail) {
+            ProductEntity entity, long soldCount, Long stockQuantity, SubscriptionDetailEntity subscriptionDetail) {
         if (entity == null) {
             return null;
         }
@@ -82,15 +96,42 @@ public class ProductMapper {
                 .tags(toTagItemList(entity.getTags()))
                 .createdAt(entity.getCreatedAt())
                 .soldCount(soldCount)
+                .stockQuantity(stockQuantity)
                 .subscriptionDetails(entity.getProductType() == ProductType.SUBSCRIPTION
                         ? toSubscriptionDetail(subscriptionDetail)
                         : null)
                 .build();
     }
 
+    private Long resolveListStockQuantity(ProductEntity entity, Map<Long, Long> safeStocks) {
+        if (entity == null || entity.getProductId() == null) {
+            return null;
+        }
+        if (safeStocks.containsKey(entity.getProductId())) {
+            Long raw = safeStocks.get(entity.getProductId());
+            return raw != null ? Math.max(0L, raw) : null;
+        }
+        return null;
+    }
+
     public RecommendedProductResponse toRecommendedProductResponse(
             ProductEntity entity,
             long soldCount,
+            Integer rank,
+            String reason,
+            java.time.Instant latestStockedAt,
+            LedModelSnapshot ledModel,
+            SubscriptionDetailEntity subscriptionDetail) {
+        Long derivedStock = (entity != null && entity.getProductType() == ProductType.LED && ledModel != null && ledModel.stockQuantity() != null)
+                ? Math.max(0L, ledModel.stockQuantity())
+                : null;
+        return toRecommendedProductResponse(entity, soldCount, derivedStock, rank, reason, latestStockedAt, ledModel, subscriptionDetail);
+    }
+
+    public RecommendedProductResponse toRecommendedProductResponse(
+            ProductEntity entity,
+            long soldCount,
+            Long stockQuantity,
             Integer rank,
             String reason,
             java.time.Instant latestStockedAt,
@@ -110,6 +151,7 @@ public class ProductMapper {
                 .tags(toTagItemList(entity.getTags()))
                 .createdAt(entity.getCreatedAt())
                 .soldCount(soldCount)
+                .stockQuantity(stockQuantity)
                 .rank(rank)
                 .reason(reason)
                 .latestStockedAt(latestStockedAt)
@@ -185,6 +227,8 @@ public class ProductMapper {
 
         ProductType type = entity.getProductType();
 
+        Long stockQuantity = resolveDetailStockQuantity(type, ledModel, bundleItems, bundleLedModels);
+
         return ProductDetailResponse.builder()
                 .productId(entity.getProductId())
                 .productName(entity.getProductName())
@@ -195,6 +239,7 @@ public class ProductMapper {
                 .thumbnailUrl(entity.getThumbnailUrl())
                 .galleryUrls(entity.getGalleryUrls() != null ? List.copyOf(entity.getGalleryUrls()) : Collections.emptyList())
                 .tags(toDetailTagItems(entity.getTags()))
+                .stockQuantity(stockQuantity)
                 .ledDetails(type == ProductType.LED ? toLedDetail(ledModel) : null)
                 .characterDetails(type == ProductType.CHARACTER ? toCharacterDetail(characterVersion) : null)
                 .bundleDetails(type == ProductType.BUNDLE
@@ -205,6 +250,38 @@ public class ProductMapper {
                         : null)
                 .createdAt(entity.getCreatedAt())
                 .build();
+    }
+
+    private Long resolveDetailStockQuantity(
+            ProductType type,
+            LedModelSnapshot ledModel,
+            List<BundleItemEntity> bundleItems,
+            Map<Long, LedModelSnapshot> bundleLedModels) {
+        if (type == ProductType.LED) {
+            return ledModel != null && ledModel.stockQuantity() != null
+                    ? Math.max(0L, ledModel.stockQuantity())
+                    : 0L;
+        }
+        if (type == ProductType.BUNDLE && bundleItems != null && !bundleItems.isEmpty()) {
+            Map<Long, Long> requiredByModelId = new java.util.HashMap<>();
+            for (BundleItemEntity item : bundleItems) {
+                if (item.getItemType() == BundleItemType.LED && item.getModelId() != null) {
+                    requiredByModelId.merge(item.getModelId(), (long) Math.max(1, item.getQuantity()), Long::sum);
+                }
+            }
+            if (requiredByModelId.isEmpty()) {
+                return null;
+            }
+            Map<Long, LedModelSnapshot> safeLedModels = bundleLedModels != null ? bundleLedModels : Collections.emptyMap();
+            long minBundles = Long.MAX_VALUE;
+            for (Map.Entry<Long, Long> entry : requiredByModelId.entrySet()) {
+                LedModelSnapshot led = safeLedModels.get(entry.getKey());
+                long available = (led != null && led.stockQuantity() != null) ? Math.max(0L, led.stockQuantity()) : 0L;
+                minBundles = Math.min(minBundles, available / Math.max(1L, entry.getValue()));
+            }
+            return minBundles == Long.MAX_VALUE ? 0L : minBundles;
+        }
+        return null;
     }
 
     private List<ProductDetailResponse.TagItem> toDetailTagItems(Set<TagEntity> tags) {

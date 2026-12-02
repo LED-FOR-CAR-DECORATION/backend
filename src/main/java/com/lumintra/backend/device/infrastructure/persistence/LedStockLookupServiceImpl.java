@@ -39,6 +39,15 @@ public class LedStockLookupServiceImpl implements LedStockLookupService {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Long> findModelIdByProductId(Long productId) {
+        if (productId == null) {
+            return Optional.empty();
+        }
+        return ledModelRepository.findByProductId(productId).map(LedModelEntity::getModelId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<Long, Long> findStocksByModelIds(Collection<Long> modelIds) {
         if (modelIds == null || modelIds.isEmpty()) {
             return Collections.emptyMap();

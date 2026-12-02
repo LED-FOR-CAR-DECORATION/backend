@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -161,6 +162,72 @@ public class DefaultProductAvailabilityAdapter implements ProductAvailabilityPor
             return Optional.empty();
         }
         return characterLookupService.findVersionIdByProductId(productId);
+    }
+
+    @Override
+    public Optional<Long> findAvailableStock(ProductSnapshot product) {
+        if (product == null || product.productId() == null || product.productType() == null) {
+            return Optional.empty();
+        }
+
+        if (product.productType() == ProductType.LED) {
+            long stock = ledStockLookupService.findStockByProductId(product.productId()).orElse(0L);
+            return Optional.of(Math.max(0L, stock));
+        }
+
+        if (product.productType() == ProductType.BUNDLE) {
+            Map<Long, Long> requiredPerUnit = findRequiredLedModelsPerUnit(product);
+            if (requiredPerUnit.isEmpty()) {
+                return Optional.empty();
+            }
+            Map<Long, Long> stocksByModelId = ledStockLookupService.findStocksByModelIds(requiredPerUnit.keySet());
+            long minBundles = Long.MAX_VALUE;
+            for (Map.Entry<Long, Long> entry : requiredPerUnit.entrySet()) {
+                long perUnit = Math.max(1L, entry.getValue());
+                long available = Math.max(0L, stocksByModelId.getOrDefault(entry.getKey(), 0L));
+                minBundles = Math.min(minBundles, available / perUnit);
+            }
+            return Optional.of(minBundles == Long.MAX_VALUE ? 0L : minBundles);
+        }
+
+        return Optional.empty();
+    }
+
+    @Override
+    public Map<Long, Long> findRequiredLedModelsPerUnit(ProductSnapshot product) {
+        if (product == null || product.productId() == null || product.productType() == null) {
+            return Collections.emptyMap();
+        }
+
+        if (product.productType() == ProductType.LED) {
+            return ledStockLookupService.findModelIdByProductId(product.productId())
+                    .map(modelId -> Map.of(modelId, 1L))
+                    .orElse(Collections.emptyMap());
+        }
+
+        if (product.productType() == ProductType.BUNDLE) {
+            Optional<BundleSnapshot> bundleOpt = bundleLookupService.findByProductId(product.productId());
+            if (bundleOpt.isEmpty() || bundleOpt.get().items() == null) {
+                return Collections.emptyMap();
+            }
+            Map<Long, Long> requiredPerUnit = new HashMap<>();
+            for (BundleSnapshot.BundleItemSnapshot item : bundleOpt.get().items()) {
+                if (item.itemType() == BundleItemType.LED && item.modelId() != null && item.quantity() > 0) {
+                    requiredPerUnit.merge(item.modelId(), (long) item.quantity(), Long::sum);
+                }
+            }
+            return requiredPerUnit.isEmpty() ? Collections.emptyMap() : Map.copyOf(requiredPerUnit);
+        }
+
+        return Collections.emptyMap();
+    }
+
+    @Override
+    public Map<Long, Long> findLedStocksByModelIds(Collection<Long> modelIds) {
+        if (modelIds == null || modelIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return ledStockLookupService.findStocksByModelIds(modelIds);
     }
 
     @Override

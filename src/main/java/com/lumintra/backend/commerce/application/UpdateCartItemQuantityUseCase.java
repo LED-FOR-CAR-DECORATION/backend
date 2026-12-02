@@ -60,7 +60,7 @@ public class UpdateCartItemQuantityUseCase {
         }
 
         int requestedQuantity = request.quantity();
-        validateAndAuthorizeQuantity(customerId, product, requestedQuantity);
+        validateAndAuthorizeQuantity(customerId, cartItem.getCart(), product, requestedQuantity);
 
         BigDecimal effectivePrice = cartItemAvailabilityService.resolveEffectiveUnitPrice(customerId, product);
         cartItem.updateQuantityAndPrice(requestedQuantity, effectivePrice);
@@ -93,10 +93,12 @@ public class UpdateCartItemQuantityUseCase {
 
         return cartMapper.toCartResponse(
                 savedCart, allItems, productsById, availabilityByItemId, effectiveUnitPricesByProductId,
-                cartItemAvailabilityService.resolveLimits(productsById));
+                cartItemAvailabilityService.resolveLimits(productsById),
+                cartItemAvailabilityService.resolveAvailableStocks(productsById));
     }
 
-    private void validateAndAuthorizeQuantity(Long customerId, ProductSnapshot product, int requestedQuantity) {
+    private void validateAndAuthorizeQuantity(
+            Long customerId, CartEntity cart, ProductSnapshot product, int requestedQuantity) {
         ProductType productType = product.productType();
 
         if (productType == ProductType.CHARACTER || productType == ProductType.SUBSCRIPTION) {
@@ -108,8 +110,9 @@ public class UpdateCartItemQuantityUseCase {
 
         if (productType == ProductType.LED) {
             if (!productAvailabilityPort.hasSufficientLedStock(product.productId(), requestedQuantity)) {
-                throw new InsufficientStockException("Requested LED quantity exceeds available stock.");
+                throw buildInsufficientStockException(product, "Requested LED quantity exceeds available stock.");
             }
+            validateCombinedHardwareStockForCart(cart, product, requestedQuantity);
             return;
         }
 
@@ -122,16 +125,47 @@ public class UpdateCartItemQuantityUseCase {
                     throw new ProductAlreadyOwnedException("Bạn đã sở hữu toàn bộ nhân vật trong gói sản phẩm này.");
                 }
                 if (AvailabilityCheckResult.REASON_OUT_OF_STOCK.equals(reason)) {
-                    throw new InsufficientStockException("Requested bundle quantity exceeds available hardware stock.");
+                    throw buildInsufficientStockException(product, "Requested bundle quantity exceeds available hardware stock.");
                 }
                 if (AvailabilityCheckResult.REASON_QUANTITY_LIMIT.equals(reason)) {
                     throw new DigitalItemQuantityLimitException("This bundle includes a character, so its quantity cannot be more than 1.");
                 }
                 throw new ProductNotAvailableException("Bundle is unavailable or outside its active window.");
             }
+            validateCombinedHardwareStockForCart(cart, product, requestedQuantity);
             return;
         }
 
         throw new ProductNotAvailableException("Unsupported product type.");
+    }
+
+    private void validateCombinedHardwareStockForCart(CartEntity cart, ProductSnapshot product, int newQuantity) {
+        if (cart == null || cart.getCartId() == null) {
+            return;
+        }
+        Map<Long, Long> requiredPerUnit = productAvailabilityPort.findRequiredLedModelsPerUnit(product);
+        if (requiredPerUnit == null || requiredPerUnit.isEmpty()) {
+            return;
+        }
+        List<CartItemEntity> existingItems = cartItemRepository.findAllByCart_CartIdOrderByAddedAtDesc(cart.getCartId());
+        if (existingItems == null || existingItems.isEmpty()) {
+            return;
+        }
+        Map<Long, ProductSnapshot> existingProducts = productLookupService.findSnapshotsByIds(
+                existingItems.stream().map(CartItemEntity::getProductId).collect(Collectors.toSet()));
+        cartItemAvailabilityService.validateCombinedCartHardwareStock(existingItems, existingProducts, product, newQuantity);
+    }
+
+    private InsufficientStockException buildInsufficientStockException(ProductSnapshot product, String fallbackMessage) {
+        return cartItemAvailabilityService.resolveAvailableStock(product)
+                .map(raw -> {
+                    long available = Math.max(0L, raw);
+                    if (available <= 0L) {
+                        return new InsufficientStockException("Sản phẩm hiện đã hết hàng.");
+                    }
+                    return new InsufficientStockException(
+                            "Số lượng yêu cầu vượt quá tồn kho hiện có (còn " + available + " sản phẩm).");
+                })
+                .orElseGet(() -> new InsufficientStockException(fallbackMessage));
     }
 }

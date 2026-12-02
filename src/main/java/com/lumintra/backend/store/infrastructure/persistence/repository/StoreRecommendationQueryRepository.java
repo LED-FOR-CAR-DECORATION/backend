@@ -152,10 +152,75 @@ public class StoreRecommendationQueryRepository {
         Map<Long, Long> stocks = new HashMap<>(rows.size());
         for (Object[] row : rows) {
             if (row[0] != null) {
-                stocks.put(toLong(row[0]), toLong(row[1]));
+                stocks.put(toLong(row[0]), Math.max(0L, toLong(row[1])));
             }
         }
         return stocks;
+    }
+
+    /**
+     * Computes maximum purchasable units for every published BUNDLE containing at least one LED item,
+     * as min(floor(led_model.stock_quantity / required_qty_per_bundle)) across all LED models in the bundle.
+     * Digital-only bundles (without LED items) are omitted from the returned map.
+     */
+    @SuppressWarnings("unchecked")
+    public Map<Long, Long> findPublishedBundleStockByProductId() {
+        String sql = """
+                SELECT b.product_id, bi.model_id, bi.quantity, COALESCE(lm.stock_quantity, 0)
+                FROM bundle b
+                INNER JOIN product p ON p.product_id = b.product_id
+                INNER JOIN bundle_item bi ON bi.bundle_id = b.bundle_id AND bi.item_type = 'LED'
+                LEFT JOIN led_model lm ON lm.model_id = bi.model_id
+                WHERE p.status = 'PUBLISHED'
+                  AND p.product_type = 'BUNDLE'
+                  AND b.product_id IS NOT NULL
+                """;
+        List<Object[]> rows = entityManager.createNativeQuery(sql).getResultList();
+        if (rows.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, Map<Long, Long>> requiredByBundleAndModel = new HashMap<>();
+        Map<Long, Long> stockByModelId = new HashMap<>();
+        for (Object[] row : rows) {
+            if (row[0] == null) {
+                continue;
+            }
+            Long bundleProductId = toLong(row[0]);
+            Long modelId = row[1] != null ? toLong(row[1]) : -1L;
+            long qty = Math.max(1L, toLong(row[2]));
+            long modelStock = Math.max(0L, toLong(row[3]));
+
+            requiredByBundleAndModel
+                    .computeIfAbsent(bundleProductId, ignored -> new HashMap<>())
+                    .merge(modelId, qty, Long::sum);
+            stockByModelId.put(modelId, modelStock);
+        }
+
+        Map<Long, Long> result = new HashMap<>(requiredByBundleAndModel.size());
+        for (Map.Entry<Long, Map<Long, Long>> entry : requiredByBundleAndModel.entrySet()) {
+            long minBundles = Long.MAX_VALUE;
+            for (Map.Entry<Long, Long> req : entry.getValue().entrySet()) {
+                long available = req.getKey() < 0 ? 0L : stockByModelId.getOrDefault(req.getKey(), 0L);
+                minBundles = Math.min(minBundles, available / Math.max(1L, req.getValue()));
+            }
+            result.put(entry.getKey(), minBundles == Long.MAX_VALUE ? 0L : minBundles);
+        }
+        return result;
+    }
+
+    /**
+     * Combined available hardware stock map for all published LED products and LED-containing bundles.
+     */
+    public Map<Long, Long> findPublishedHardwareStockByProductId() {
+        Map<Long, Long> ledStocks = findPublishedLedStockByProductId();
+        Map<Long, Long> bundleStocks = findPublishedBundleStockByProductId();
+        if (ledStocks.isEmpty() && bundleStocks.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, Long> combined = new HashMap<>(ledStocks.size() + bundleStocks.size());
+        combined.putAll(ledStocks);
+        combined.putAll(bundleStocks);
+        return combined;
     }
 
     @SuppressWarnings("unchecked")

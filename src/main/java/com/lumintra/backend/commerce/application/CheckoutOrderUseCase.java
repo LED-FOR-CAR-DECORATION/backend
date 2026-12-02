@@ -193,6 +193,9 @@ public class CheckoutOrderUseCase {
             if (product == null || product.status() != ProductStatus.PUBLISHED) {
                 throw new ProductNotAvailableException("One or more selected products are not available for purchase.");
             }
+            if (cartItem.getQuantity() <= 0) {
+                throw new InsufficientStockException("Sản phẩm \"" + product.productName() + "\" đã hết hàng và không thể thanh toán.");
+            }
 
             ProductType type = product.productType();
             distinctProductTypes.add(type);

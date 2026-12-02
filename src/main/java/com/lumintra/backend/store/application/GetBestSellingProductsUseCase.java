@@ -59,6 +59,8 @@ public class GetBestSellingProductsUseCase {
                 : subscriptionDetailRepository.findByProductIdIn(subProductIds).stream()
                         .collect(Collectors.toMap(SubscriptionDetailEntity::getProductId, Function.identity(), (a, b) -> a));
 
+        Map<Long, Long> stockByProductId = recommendationQueryRepository.findPublishedHardwareStockByProductId();
+
         List<RecommendedProductResponse> result = new ArrayList<>(rows.size());
         int rank = 1;
         for (ProductSalesRow row : rows) {
@@ -72,6 +74,7 @@ public class GetBestSellingProductsUseCase {
             result.add(productMapper.toRecommendedProductResponse(
                     product,
                     row.soldCount(),
+                    stockByProductId != null ? stockByProductId.get(product.getProductId()) : null,
                     rank,
                     reason,
                     null,
