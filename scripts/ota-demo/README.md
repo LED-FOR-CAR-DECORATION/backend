@@ -17,14 +17,19 @@ until its row is gone. That is what this script fixes.
 ```powershell
 .\reset-ota-demo.ps1 -ModelId 2 -DryRun          # show what would change, touch nothing
 .\reset-ota-demo.ps1 -ModelId 2 -Port COM8       # reset database (asks first) and reflash the device
+.\reset-ota-demo.ps1 -ModelId 2 -Port COM8 -Build # build "before" with PlatformIO first, then flash
 ```
 
 | Option | Meaning |
 |---|---|
 | `-ModelId` | LED model used for the demo (required). Use a dedicated demo model. |
 | `-BeforeVersion` | Release to keep, default `1.0.0`. |
-| `-Port` | Serial port of the device, e.g. `COM8`. |
-| `-FirmwareBin` | "before" image, default `..\IoT-Device\.pio\build\esp32dev-ota-demo-before\firmware.bin`. |
+| `-Port` | Serial port of the device, e.g. `COM8` or `/dev/ttyUSB0`. |
+| `-IoTRepo` | IoT-Device checkout, default: next to the backend repo (`..\IoT-Device`). |
+| `-BuildEnv` | PlatformIO environment of the "before" image, default `esp32dev-ota-demo-before`. |
+| `-Build` | Build that environment with PlatformIO before flashing. |
+| `-FirmwareBin` | Image to flash, default `<IoTRepo>/.pio/build/<BuildEnv>/firmware.bin`. |
+| `-EnvFile` | Backend `.env` with the `DEV_DB_*` keys, default the backend repo's `.env`. |
 | `-WipeNvs` | Also erase NVS: saved Wi-Fi, OTA state and the CAN demo flag (Wi-Fi must be set up again). |
 | `-SkipDatabase` / `-SkipFlash` | Run only one half. |
 | `-DryRun` | Print the database plan and the esptool commands, change nothing. |
