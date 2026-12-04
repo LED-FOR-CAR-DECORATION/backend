@@ -8,18 +8,20 @@ import com.lumintra.backend.iam.domain.model.AccountStatus;
 import com.lumintra.backend.iam.domain.model.AccountType;
 import com.lumintra.backend.iam.domain.service.LoginAttemptService;
 import com.lumintra.backend.iam.domain.service.RefreshTokenService;
+import com.lumintra.backend.iam.infrastructure.integration.GoogleIdentityVerifier;
 import com.lumintra.backend.iam.infrastructure.persistence.entity.CustomerEntity;
 import com.lumintra.backend.iam.infrastructure.persistence.entity.UserAccountEntity;
 import com.lumintra.backend.iam.infrastructure.persistence.repository.CustomerRepository;
 import com.lumintra.backend.iam.infrastructure.persistence.repository.UserAccountRepository;
 import com.lumintra.backend.iam.infrastructure.security.JwtTokenProvider;
 import com.lumintra.backend.shared.exception.iam.AccountLockedException;
+import com.lumintra.backend.shared.exception.iam.GoogleSignInException;
 import com.lumintra.backend.shared.exception.iam.InvalidCredentialsException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -37,6 +39,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class GoogleLoginUseCaseTest {
+
+    private static final String SUBJECT = "google-sub-1";
 
     @Mock
     private GoogleIdTokenVerifier verifier;
@@ -56,13 +60,20 @@ class GoogleLoginUseCaseTest {
     private RefreshTokenService refreshTokenService;
 
 
-    @InjectMocks
     private GoogleLoginUseCase googleLoginUseCase;
+
+    @BeforeEach
+    void setUp() {
+        googleLoginUseCase = new GoogleLoginUseCase(new GoogleIdentityVerifier(verifier), userAccountRepository,
+                customerRepository, tokenProvider, refreshTokenService, loginAttemptService);
+    }
 
     private GoogleIdToken createMockIdToken(String email, String name, String pictureUrl) {
         GoogleIdToken idToken = mock(GoogleIdToken.class);
         GoogleIdToken.Payload payload = new GoogleIdToken.Payload();
         payload.setEmail(email);
+        payload.setEmailVerified(true);
+        payload.setSubject(SUBJECT);
         if (name != null) {
             payload.set("name", name);
         }
@@ -86,6 +97,7 @@ class GoogleLoginUseCaseTest {
 
         UserAccountEntity account = new UserAccountEntity();
         account.setAccountId(100L);
+        account.setGoogleSubject(SUBJECT);
         account.setEmail(email);
         account.setAccountType(AccountType.CUSTOMER);
         account.setStatus(AccountStatus.ACTIVE);
@@ -172,6 +184,7 @@ class GoogleLoginUseCaseTest {
 
         UserAccountEntity account = new UserAccountEntity();
         account.setAccountId(300L);
+        account.setGoogleSubject(SUBJECT);
         account.setEmail(expectedNormalized);
         account.setAccountType(AccountType.CUSTOMER);
         account.setStatus(AccountStatus.ACTIVE);
@@ -239,7 +252,7 @@ class GoogleLoginUseCaseTest {
     }
 
     @Test
-    @DisplayName("UTCID07 [A]: Rejects staff/employee account and increments failed login attempts")
+    @DisplayName("UTCID07 [A]: Rejects staff/employee account without counting a failed attempt")
     void execute_staffAccount_rejectsAndRegistersFailedAttempt() throws Exception {
         String token = "employee-token";
         GoogleLoginRequest request = new GoogleLoginRequest(token);
@@ -256,13 +269,11 @@ class GoogleLoginUseCaseTest {
         employeeAccount.setStatus(AccountStatus.ACTIVE);
 
         when(userAccountRepository.findByEmail(email)).thenReturn(Optional.of(employeeAccount));
-        when(loginAttemptService.registerFailedAttempt(email)).thenReturn(1);
-
         assertThatThrownBy(() -> googleLoginUseCase.execute(request))
                 .isInstanceOf(InvalidCredentialsException.class)
                 .hasMessage("Google login is not supported for staff accounts.");
 
-        verify(loginAttemptService).registerFailedAttempt(email);
+        verify(loginAttemptService, never()).registerFailedAttempt(anyString());
         verify(loginAttemptService, never()).resetAttempts(anyString());
         verifyNoInteractions(customerRepository, tokenProvider);
     }
@@ -294,31 +305,92 @@ class GoogleLoginUseCaseTest {
         verifyNoInteractions(tokenProvider);
     }
 
-    @Test
-    @DisplayName("UTCID09 [B]: Employee rejection reaches 5th failed attempt threshold")
-    void execute_staffAccount_reachesFailedAttemptThreshold() throws Exception {
-        String token = "employee-threshold-token";
-        GoogleLoginRequest request = new GoogleLoginRequest(token);
-        String email = "staff.threshold@lumintra.com";
+    private UserAccountEntity customerAccount(String email, AccountStatus status) {
+        UserAccountEntity account = new UserAccountEntity();
+        account.setAccountId(70L);
+        account.setEmail(email);
+        account.setAccountType(AccountType.CUSTOMER);
+        account.setStatus(status);
+        account.setPasswordHash("hash");
+        return account;
+    }
 
-        GoogleIdToken idToken = createMockIdToken(email, "Staff Lockout", null);
+    private UserAccountEntity givenExisting(String token, String email, AccountStatus status) throws Exception {
+        GoogleIdToken idToken = createMockIdToken(email, "Mai", null);
         when(verifier.verify(token)).thenReturn(idToken);
-        when(loginAttemptService.isAccountLocked(email)).thenReturn(false);
+        UserAccountEntity account = customerAccount(email, status);
+        when(userAccountRepository.findByEmail(email)).thenReturn(Optional.of(account));
+        return account;
+    }
 
-        UserAccountEntity employeeAccount = new UserAccountEntity();
-        employeeAccount.setAccountId(70L);
-        employeeAccount.setEmail(email);
-        employeeAccount.setAccountType(AccountType.EMPLOYEE);
-        employeeAccount.setStatus(AccountStatus.ACTIVE);
+    private void assertRejected(String token, GoogleSignInException.Reason reason) {
+        assertThatThrownBy(() -> googleLoginUseCase.execute(new GoogleLoginRequest(token)))
+                .isInstanceOfSatisfying(GoogleSignInException.class, ex -> assertThat(ex.getReason()).isEqualTo(reason));
+        verifyNoInteractions(tokenProvider);
+    }
 
-        when(userAccountRepository.findByEmail(email)).thenReturn(Optional.of(employeeAccount));
-        when(loginAttemptService.registerFailedAttempt(email)).thenReturn(5);
+    @Test
+    @DisplayName("UTCID09 [N]: Links Google on first sign-in to a password account and keeps the password")
+    void execute_passwordAccount_linksAndKeepsPassword() throws Exception {
+        UserAccountEntity account = givenExisting("t", "mai@example.com", AccountStatus.ACTIVE);
+        when(userAccountRepository.save(account)).thenReturn(account);
 
-        assertThatThrownBy(() -> googleLoginUseCase.execute(request))
-                .isInstanceOf(InvalidCredentialsException.class)
-                .hasMessage("Google login is not supported for staff accounts.");
+        googleLoginUseCase.execute(new GoogleLoginRequest("t"));
 
-        verify(loginAttemptService).registerFailedAttempt(email);
+        assertThat(account.getGoogleSubject()).isEqualTo(SUBJECT);
+        assertThat(account.getPasswordHash()).isEqualTo("hash");
+        verify(refreshTokenService, never()).revokeAllTokensForAccount(70L);
+    }
+
+    @Test
+    @DisplayName("UTCID11 [N]: Activates an unverified registration and drops its password")
+    void execute_pendingAccount_activatesAndClearsPassword() throws Exception {
+        UserAccountEntity account = givenExisting("t", "mai@example.com", AccountStatus.PENDING_VERIFICATION);
+        when(userAccountRepository.save(account)).thenReturn(account);
+
+        googleLoginUseCase.execute(new GoogleLoginRequest("t"));
+
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+        assertThat(account.getPasswordHash()).isNull();
+        assertThat(account.getGoogleSubject()).isEqualTo(SUBJECT);
+        verify(refreshTokenService).revokeAllTokensForAccount(70L);
+    }
+
+    @Test
+    @DisplayName("UTCID12 [A]: Rejects Google sign-in after the owner unlinked it")
+    void execute_unlinkedAccount_rejects() throws Exception {
+        UserAccountEntity account = givenExisting("t", "mai@example.com", AccountStatus.ACTIVE);
+        account.unlinkGoogle();
+
+        assertRejected("t", GoogleSignInException.Reason.LOGIN_DISABLED);
+        assertThat(account.getGoogleSubject()).isNull();
+    }
+
+    @Test
+    @DisplayName("UTCID13 [A]: Rejects another Google account that has the same email")
+    void execute_differentSubject_rejects() throws Exception {
+        givenExisting("t", "mai@example.com", AccountStatus.ACTIVE).setGoogleSubject("someone-else");
+
+        assertRejected("t", GoogleSignInException.Reason.ACCOUNT_MISMATCH);
+    }
+
+    @Test
+    @DisplayName("UTCID14 [A]: Rejects an email Google has not verified")
+    void execute_unverifiedEmail_rejects() throws Exception {
+        GoogleIdToken idToken = createMockIdToken("mai@example.com", "Mai", null);
+        idToken.getPayload().setEmailVerified(false);
+        when(verifier.verify("t")).thenReturn(idToken);
+
+        assertRejected("t", GoogleSignInException.Reason.EMAIL_NOT_VERIFIED);
+        verifyNoInteractions(userAccountRepository);
+    }
+
+    @Test
+    @DisplayName("UTCID15 [A]: Reports a Google outage as unavailable, not as bad credentials")
+    void execute_googleUnreachable_reportsUnavailable() throws Exception {
+        when(verifier.verify("t")).thenThrow(new IOException("timeout"));
+
+        assertRejected("t", GoogleSignInException.Reason.UNAVAILABLE);
     }
 
     @Test
