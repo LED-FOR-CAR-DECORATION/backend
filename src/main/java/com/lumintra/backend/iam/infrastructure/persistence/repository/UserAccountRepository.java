@@ -13,6 +13,7 @@ import java.util.Optional;
 public interface UserAccountRepository extends JpaRepository<UserAccountEntity, Long> {
     Optional<UserAccountEntity> findByEmail(String email);
     boolean existsByEmailIgnoreCase(String email);
+    Optional<UserAccountEntity> findByGoogleSubject(String googleSubject);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select account from UserAccountEntity account where account.accountId = :id")
