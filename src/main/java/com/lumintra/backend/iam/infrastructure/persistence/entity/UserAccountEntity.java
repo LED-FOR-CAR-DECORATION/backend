@@ -9,6 +9,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.DynamicUpdate;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 @DynamicUpdate
@@ -53,6 +54,14 @@ public class UserAccountEntity {
     @Column(name = "lockout_until")
     private Instant lockoutUntil;
 
+    /** Google "sub" claim of the linked Google account; null while not linked. */
+    @Column(name = "google_subject", unique = true)
+    private String googleSubject;
+
+    /** True after the owner unlinked Google; blocks Google sign-in until they link again. Null means false. */
+    @Column(name = "google_login_disabled")
+    private Boolean googleLoginDisabled;
+
     public static UserAccountEntity createCustomerAccount(String email, String passwordHash) {
         UserAccountEntity account = new UserAccountEntity();
         account.setEmail(email);
@@ -82,6 +91,38 @@ public class UserAccountEntity {
         account.accountType = AccountType.EMPLOYEE;
         account.status = AccountStatus.ACTIVE;
         return account;
+    }
+
+    public boolean isGoogleLoginTurnedOff() {
+        return Boolean.TRUE.equals(googleLoginDisabled);
+    }
+
+    public boolean hasPassword() {
+        return passwordHash != null && !passwordHash.isBlank();
+    }
+
+    // Linking and unlinking leave updatedAt alone: access and refresh tokens are bound to it, so touching it
+    // would sign the owner out.
+    public void linkGoogle(String subject) {
+        this.googleSubject = subject;
+        this.googleLoginDisabled = false;
+    }
+
+    public void unlinkGoogle() {
+        this.googleSubject = null;
+        this.googleLoginDisabled = true;
+    }
+
+    /**
+     * Google proved ownership of an address that was registered but never verified. The unverified password is
+     * dropped because someone else may have set it.
+     */
+    public void activateThroughVerifiedEmail() {
+        this.passwordHash = null;
+        this.status = AccountStatus.ACTIVE;
+        // Changing updatedAt ends earlier sessions. Microseconds match the column, so the token issued in the same
+        // request still matches after a reload.
+        this.updatedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     public void verifyEmail() {

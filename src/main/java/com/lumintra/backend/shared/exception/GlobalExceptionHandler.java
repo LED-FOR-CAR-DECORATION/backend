@@ -360,6 +360,11 @@ public class GlobalExceptionHandler {
     }
 
     // IAM exceptions
+    @ExceptionHandler(GoogleSignInException.class)
+    public ResponseEntity<ErrorResponse> handleGoogleSignIn(GoogleSignInException ex) {
+        return buildErrorResponse(ex.getCode(), ex.getMessage(), ex.getStatus());
+    }
+
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleInvalidCredentials(InvalidCredentialsException ex) {
         return buildErrorResponse("INVALID_CREDENTIALS", ex.getMessage(), HttpStatus.UNAUTHORIZED);
