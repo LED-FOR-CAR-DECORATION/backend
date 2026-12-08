@@ -7,12 +7,14 @@ import com.lumintra.backend.commission.domain.service.PricingInvariantValidator;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceConfigEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceOptionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPricingTierEntity;
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPricingTierRuleEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.mapper.CommissionPricingMapper;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPriceConfigRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPriceOptionRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPricingTierRepository;
 import com.lumintra.backend.shared.exception.commission.InvalidRuleConfigurationException;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -40,7 +43,6 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class UpdateCommissionPresetsUseCase {
 
     static final String CUSTOM_CODE = "CUSTOM";
@@ -48,8 +50,31 @@ public class UpdateCommissionPresetsUseCase {
 
     private final CommissionPricingTierRepository tierRepository;
     private final CommissionPriceOptionRepository optionRepository;
+    private final CommissionPriceConfigRepository configRepository;
     private final PricingInvariantValidator invariantValidator;
     private final CommissionPricingMapper pricingMapper;
+
+    public UpdateCommissionPresetsUseCase(
+            CommissionPricingTierRepository tierRepository,
+            CommissionPriceOptionRepository optionRepository,
+            PricingInvariantValidator invariantValidator,
+            CommissionPricingMapper pricingMapper) {
+        this(tierRepository, optionRepository, null, invariantValidator, pricingMapper);
+    }
+
+    @Autowired
+    public UpdateCommissionPresetsUseCase(
+            CommissionPricingTierRepository tierRepository,
+            CommissionPriceOptionRepository optionRepository,
+            CommissionPriceConfigRepository configRepository,
+            PricingInvariantValidator invariantValidator,
+            CommissionPricingMapper pricingMapper) {
+        this.tierRepository = tierRepository;
+        this.optionRepository = optionRepository;
+        this.configRepository = configRepository;
+        this.invariantValidator = invariantValidator;
+        this.pricingMapper = pricingMapper;
+    }
 
     @Transactional
     public List<ManagementPricingTierResponse> execute(UpdateCommissionPresetsRequest request) {
@@ -59,6 +84,7 @@ public class UpdateCommissionPresetsUseCase {
         Map<String, CommissionPricingTierEntity> tiersByCode = tierRepository.findAll().stream()
                 .collect(Collectors.toMap(t -> normalize(t.getTierCode()), Function.identity(), (a, b) -> a));
         Map<Long, CommissionPriceOptionEntity> optionsById = loadOptions(items);
+        Map<Long, CommissionPriceConfigEntity> configsById = loadConfigs(items);
 
         CommissionPricingTierEntity customTier = tiersByCode.values().stream()
                 .filter(CommissionPricingTierEntity::isCustom)
@@ -80,7 +106,7 @@ public class UpdateCommissionPresetsUseCase {
                     customTier = tier;
                 }
             }
-            apply(tier, item, optionsById);
+            apply(tier, item, optionsById, configsById);
             changed.add(tier);
         }
 
@@ -100,13 +126,14 @@ public class UpdateCommissionPresetsUseCase {
     }
 
     private void apply(CommissionPricingTierEntity tier, UpdateCommissionPresetsRequest.Preset item,
-                       Map<Long, CommissionPriceOptionEntity> optionsById) {
+                       Map<Long, CommissionPriceOptionEntity> optionsById,
+                       Map<Long, CommissionPriceConfigEntity> configsById) {
         boolean active = item.isActive() == null || item.isActive();
         BigDecimal discount = item.discountPercent() != null ? item.discountPercent() : BigDecimal.ZERO;
-        Set<CommissionPriceOptionEntity> included = resolve(item.includedOptionIds(), optionsById);
         Set<CommissionPriceOptionEntity> triggers = resolve(item.triggerOptionIds(), optionsById);
 
         if (tier.isCustom()) {
+            Set<CommissionPriceOptionEntity> included = resolve(item.includedOptionIds(), optionsById);
             if (!active) {
                 throw new InvalidRuleConfigurationException("CUSTOM tier cannot be deactivated.");
             }
@@ -114,14 +141,41 @@ public class UpdateCommissionPresetsUseCase {
                 throw new InvalidRuleConfigurationException(
                         "CUSTOM tier cannot bundle options or have trigger options.");
             }
+            if (item.ruleConfigs() != null && !item.ruleConfigs().isEmpty()) {
+                throw new InvalidRuleConfigurationException("CUSTOM tier cannot define per-tier rule overrides.");
+            }
             if (discount.signum() != 0) {
                 throw new InvalidRuleConfigurationException("CUSTOM tier cannot have a bundle discount.");
             }
-        } else {
-            validateBundledOptions(tier.getTierCode(), included, active);
-            validateTriggerOptions(tier.getTierCode(), triggers, active);
+
+            setCommonFields(tier, item, discount, active);
+            tier.getIncludedOptions().clear();
+            tier.getTriggerOptions().clear();
+            tier.getTierRules().clear();
+            return;
         }
 
+        Set<CommissionPriceOptionEntity> included;
+        if (item.ruleConfigs() != null) {
+            included = applyPerTierRuleConfigs(tier, item.ruleConfigs(), optionsById, configsById, active);
+        } else {
+            included = resolve(item.includedOptionIds(), optionsById);
+            validateBundledOptions(tier.getTierCode(), included, active);
+        }
+
+        validateTriggerOptions(tier.getTierCode(), triggers, active);
+        setCommonFields(tier, item, discount, active);
+        tier.getIncludedOptions().clear();
+        tier.getIncludedOptions().addAll(included);
+        tier.getTriggerOptions().clear();
+        tier.getTriggerOptions().addAll(triggers);
+    }
+
+    private static void setCommonFields(
+            CommissionPricingTierEntity tier,
+            UpdateCommissionPresetsRequest.Preset item,
+            BigDecimal discount,
+            boolean active) {
         tier.setName(item.tierName().trim());
         tier.setDescription(item.description() != null ? item.description().trim() : null);
         tier.setBasePrice(item.basePrice());
@@ -131,10 +185,130 @@ public class UpdateCommissionPresetsUseCase {
                 ? item.extraRevisionFeePercent() : DEFAULT_EXTRA_REVISION_FEE_PERCENT);
         tier.setActive(active);
         tier.setDisplayOrder(item.displayOrder() != null ? item.displayOrder() : 0);
-        tier.getIncludedOptions().clear();
-        tier.getIncludedOptions().addAll(included);
-        tier.getTriggerOptions().clear();
-        tier.getTriggerOptions().addAll(triggers);
+    }
+
+    private Set<CommissionPriceOptionEntity> applyPerTierRuleConfigs(
+            CommissionPricingTierEntity tier,
+            List<UpdateCommissionPresetsRequest.TierRuleConfig> ruleConfigs,
+            Map<Long, CommissionPriceOptionEntity> optionsById,
+            Map<Long, CommissionPriceConfigEntity> configsById,
+            boolean tierActive) {
+        String tierCode = tier.getTierCode();
+        Set<Long> seenConfigIds = new HashSet<>();
+        Set<CommissionPriceOptionEntity> derivedIncluded = new LinkedHashSet<>();
+        Map<Long, CommissionPricingTierRuleEntity> existingByConfigId = tier.getTierRules().stream()
+                .filter(tr -> tr.getConfig() != null && tr.getConfig().getConfigId() != null)
+                .collect(Collectors.toMap(tr -> tr.getConfig().getConfigId(), Function.identity(), (a, b) -> a));
+
+        Set<Long> retainedConfigIds = new HashSet<>();
+
+        for (UpdateCommissionPresetsRequest.TierRuleConfig rc : ruleConfigs) {
+            if (!seenConfigIds.add(rc.configId())) {
+                throw new InvalidRuleConfigurationException(String.format(
+                        "Rule config ID %d is listed more than once for tier '%s'.", rc.configId(), tierCode));
+            }
+            CommissionPriceConfigEntity config = configsById.get(rc.configId());
+            if (config == null) {
+                throw new InvalidRuleConfigurationException(String.format(
+                        "Pricing rule config with ID %d does not exist.", rc.configId()));
+            }
+
+            Set<CommissionPriceOptionEntity> ruleOptions = resolve(rc.includedOptionIds(), optionsById);
+            boolean allowCustomer = Boolean.TRUE.equals(rc.allowCustomerInput());
+            Integer fixedQty = null;
+            String fixedText = null;
+
+            if (rc.enabled()) {
+                if (tierActive && !config.isActive()) {
+                    throw new InvalidRuleConfigurationException(String.format(
+                            "Preset '%s' enables inactive rule '%s'.", tierCode, config.getRuleKey()));
+                }
+                for (CommissionPriceOptionEntity option : ruleOptions) {
+                    if (option.getConfig() == null || !Objects.equals(option.getConfig().getConfigId(), config.getConfigId())) {
+                        throw new InvalidRuleConfigurationException(String.format(
+                                "Option ID %d does not belong to rule '%s'.", option.getOptionId(), config.getRuleKey()));
+                    }
+                    if (tierActive && !option.isActive()) {
+                        throw new InvalidRuleConfigurationException(String.format(
+                                "Preset '%s' references inactive option ID %d.", tierCode, option.getOptionId()));
+                    }
+                }
+
+                SelectionType type = config.getSelectionType();
+                if (type == SelectionType.SINGLE_SELECT) {
+                    if (ruleOptions.size() != 1) {
+                        throw new InvalidRuleConfigurationException(String.format(
+                                "Preset '%s' must select exactly one option for enabled rule '%s'.",
+                                tierCode, config.getRuleKey()));
+                    }
+                    allowCustomer = false;
+                    derivedIncluded.addAll(ruleOptions);
+                } else if (type == SelectionType.MULTI_SELECT) {
+                    if (!allowCustomer && ruleOptions.isEmpty()) {
+                        throw new InvalidRuleConfigurationException(String.format(
+                                "Preset '%s' must select at least one option or allow customer input for rule '%s'.",
+                                tierCode, config.getRuleKey()));
+                    }
+                    derivedIncluded.addAll(ruleOptions);
+                } else if (type == SelectionType.QUANTITY) {
+                    if (!ruleOptions.isEmpty()) {
+                        throw new InvalidRuleConfigurationException(String.format(
+                                "QUANTITY rule '%s' cannot bundle choice options.", config.getRuleKey()));
+                    }
+                    if (!allowCustomer) {
+                        if (rc.fixedQuantity() == null) {
+                            throw new InvalidRuleConfigurationException(String.format(
+                                    "Preset '%s' requires a fixed quantity for rule '%s' when customer input is disabled.",
+                                    tierCode, config.getRuleKey()));
+                        }
+                        int minQ = config.getMinQuantity() != null ? config.getMinQuantity() : 0;
+                        int maxQ = config.getMaxQuantity() != null ? config.getMaxQuantity() : Integer.MAX_VALUE;
+                        if (rc.fixedQuantity() < minQ || rc.fixedQuantity() > maxQ) {
+                            throw new InvalidRuleConfigurationException(String.format(
+                                    "Fixed quantity for rule '%s' must be between %d and %d.",
+                                    config.getRuleKey(), minQ, maxQ));
+                        }
+                        fixedQty = rc.fixedQuantity();
+                    }
+                } else if (type == SelectionType.TEXT_INPUT) {
+                    if (!ruleOptions.isEmpty()) {
+                        throw new InvalidRuleConfigurationException(String.format(
+                                "TEXT_INPUT rule '%s' cannot bundle choice options.", config.getRuleKey()));
+                    }
+                    if (!allowCustomer) {
+                        fixedText = rc.fixedTextValue() != null ? rc.fixedTextValue().trim() : "";
+                        if (config.isRequired() && fixedText.isEmpty()) {
+                            throw new InvalidRuleConfigurationException(String.format(
+                                    "Preset '%s' requires a fixed text value for required rule '%s'.",
+                                    tierCode, config.getRuleKey()));
+                        }
+                        if (fixedText.isEmpty()) {
+                            fixedText = null;
+                        }
+                    }
+                }
+            } else {
+                allowCustomer = false;
+            }
+
+            CommissionPricingTierRuleEntity entity = existingByConfigId.get(config.getConfigId());
+            if (entity == null) {
+                entity = CommissionPricingTierRuleEntity.builder()
+                        .tier(tier)
+                        .config(config)
+                        .build();
+                tier.getTierRules().add(entity);
+            }
+            entity.setEnabled(rc.enabled());
+            entity.setAllowCustomerInput(allowCustomer);
+            entity.setFixedQuantity(fixedQty);
+            entity.setFixedTextValue(fixedText);
+            retainedConfigIds.add(config.getConfigId());
+        }
+
+        tier.getTierRules().removeIf(
+                tr -> tr.getConfig() == null || !retainedConfigIds.contains(tr.getConfig().getConfigId()));
+        return derivedIncluded;
     }
 
     private void validateBundledOptions(String tierCode, Set<CommissionPriceOptionEntity> included, boolean active) {
@@ -176,6 +350,13 @@ public class UpdateCommissionPresetsUseCase {
         for (UpdateCommissionPresetsRequest.Preset item : items) {
             ids.addAll(nullToEmpty(item.includedOptionIds()));
             ids.addAll(nullToEmpty(item.triggerOptionIds()));
+            if (item.ruleConfigs() != null) {
+                for (UpdateCommissionPresetsRequest.TierRuleConfig rc : item.ruleConfigs()) {
+                    if (rc.enabled()) {
+                        ids.addAll(nullToEmpty(rc.includedOptionIds()));
+                    }
+                }
+            }
         }
         if (ids.isEmpty()) {
             return Map.of();
@@ -184,6 +365,26 @@ public class UpdateCommissionPresetsUseCase {
         optionRepository.findAllById(ids).forEach(option -> found.put(option.getOptionId(), option));
         ids.stream().filter(id -> !found.containsKey(id)).sorted().findFirst().ifPresent(id -> {
             throw new InvalidRuleConfigurationException(String.format("Option with ID %d does not exist.", id));
+        });
+        return found;
+    }
+
+    private Map<Long, CommissionPriceConfigEntity> loadConfigs(List<UpdateCommissionPresetsRequest.Preset> items) {
+        Set<Long> configIds = new HashSet<>();
+        for (UpdateCommissionPresetsRequest.Preset item : items) {
+            if (item.ruleConfigs() != null) {
+                for (UpdateCommissionPresetsRequest.TierRuleConfig rc : item.ruleConfigs()) {
+                    configIds.add(rc.configId());
+                }
+            }
+        }
+        if (configIds.isEmpty() || configRepository == null) {
+            return Map.of();
+        }
+        Map<Long, CommissionPriceConfigEntity> found = new HashMap<>();
+        configRepository.findAllById(configIds).forEach(cfg -> found.put(cfg.getConfigId(), cfg));
+        configIds.stream().filter(id -> !found.containsKey(id)).sorted().findFirst().ifPresent(id -> {
+            throw new InvalidRuleConfigurationException(String.format("Pricing rule config with ID %d does not exist.", id));
         });
         return found;
     }
@@ -210,6 +411,7 @@ public class UpdateCommissionPresetsUseCase {
                 .isCustom(custom)
                 .includedOptions(new HashSet<>())
                 .triggerOptions(new HashSet<>())
+                .tierRules(new HashSet<>())
                 .build();
     }
 

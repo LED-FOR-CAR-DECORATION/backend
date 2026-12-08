@@ -11,10 +11,12 @@ import com.lumintra.backend.commission.api.response.PricingOptionResponse;
 import com.lumintra.backend.commission.api.response.PricingRuleResponse;
 import com.lumintra.backend.commission.api.response.PricingTierSummaryResponse;
 import com.lumintra.backend.commission.api.response.PublicCommissionPricingResponse;
+import com.lumintra.backend.commission.api.response.TierRuleConfigResponse;
 import com.lumintra.backend.commission.domain.service.PricingInvariantValidator;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceConfigEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceOptionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPricingTierEntity;
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPricingTierRuleEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -93,6 +95,7 @@ public class CommissionPricingMapper {
                 .displayOrder(tier.getDisplayOrder())
                 .triggerOptionIds(triggerOptionIds)
                 .bundledOptionIds(bundledOptionIds)
+                .ruleConfigs(tier.isCustom() ? List.of() : toRuleConfigResponses(tier, true))
                 .build();
     }
 
@@ -313,7 +316,50 @@ public class CommissionPricingMapper {
                 .triggerOptionIds(triggerOptionIds)
                 .includedOptions(bundledOptions)
                 .includedOptionIds(bundledOptionIds)
+                .ruleConfigs(tier.isCustom() ? List.of() : toRuleConfigResponses(tier, false))
                 .build();
+    }
+
+    private List<TierRuleConfigResponse> toRuleConfigResponses(
+            CommissionPricingTierEntity tier,
+            boolean activeOnly) {
+        Set<CommissionPricingTierRuleEntity> rules = tier.getTierRules();
+        if (rules == null || rules.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<Long>> bundledByConfig = new java.util.HashMap<>();
+        if (tier.getIncludedOptions() != null) {
+            tier.getIncludedOptions().stream()
+                    .filter(Objects::nonNull)
+                    .filter(opt -> !activeOnly || opt.isActive())
+                    .filter(opt -> opt.getConfig() != null && opt.getConfig().getConfigId() != null && opt.getOptionId() != null)
+                    .sorted(optionOrdering())
+                    .forEach(opt -> bundledByConfig
+                            .computeIfAbsent(opt.getConfig().getConfigId(), k -> new java.util.ArrayList<>())
+                            .add(opt.getOptionId()));
+        }
+
+        return rules.stream()
+                .filter(Objects::nonNull)
+                .filter(tr -> tr.getConfig() != null && tr.getConfig().getConfigId() != null)
+                .filter(tr -> !activeOnly || tr.getConfig().isActive())
+                .sorted(Comparator.comparing((CommissionPricingTierRuleEntity tr) -> tr.getConfig().getDisplayOrder())
+                        .thenComparing(tr -> tr.getConfig().getConfigId()))
+                .map(tr -> {
+                    Long configId = tr.getConfig().getConfigId();
+                    List<Long> optionIds = tr.isEnabled()
+                            ? bundledByConfig.getOrDefault(configId, List.of())
+                            : List.of();
+                    return TierRuleConfigResponse.builder()
+                            .configId(configId)
+                            .enabled(tr.isEnabled())
+                            .includedOptionIds(optionIds)
+                            .allowCustomerInput(tr.isAllowCustomerInput())
+                            .fixedQuantity(tr.getFixedQuantity())
+                            .fixedTextValue(tr.getFixedTextValue())
+                            .build();
+                })
+                .toList();
     }
 
     public ManagementPricingRuleResponse toManagementRuleDetail(
