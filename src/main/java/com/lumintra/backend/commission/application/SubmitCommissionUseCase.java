@@ -20,7 +20,6 @@ import com.lumintra.backend.commission.infrastructure.persistence.entity.Commiss
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceConfigEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceOptionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPricingTierEntity;
-import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPricingTierRuleEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.mapper.CommissionRequestMapper;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionAttachmentRepository;
@@ -114,15 +113,13 @@ public class SubmitCommissionUseCase {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
 
-        Map<Long, CommissionPricingTierRuleEntity> tierRulesByConfigId = extractTierRulesByConfigId(tier);
         Set<Long> bundledOptionIds = extractActiveOptionIds(tier.getIncludedOptions());
         if (!tier.isCustom()) {
-            applyAndValidateTierRules(tier, tierRulesByConfigId, selectionsByConfigId, activeOptionsByConfigId, configsById);
             validatePresetCompatibility(tier, selectionsByConfigId, allSelectedOptionIds, configsById);
         }
 
         validateDependenciesAndRequiredRules(
-                activeConfigs, configsById, optionsById, selectionsByConfigId, allSelectedOptionIds, tierRulesByConfigId
+                tier, activeConfigs, configsById, optionsById, selectionsByConfigId, allSelectedOptionIds
         );
 
         String resolvedTargetMatrixDimensions = resolveTargetMatrixDimensions(
@@ -131,7 +128,7 @@ public class SubmitCommissionUseCase {
 
         // tier.getBasePrice() already represents the final preset package base price (not reduced again by discountPercent)
         CommissionPriceBreakdownSnapshot snapshot = calculateAndBuildSnapshot(
-                tier, selectionsByConfigId, bundledOptionIds, tierRulesByConfigId
+                tier, selectionsByConfigId, bundledOptionIds
         );
         BigDecimal initialPrice = snapshot.computedInitialPrice();
         String priceBreakdownJson = serializeSnapshot(customerId, snapshot);
@@ -408,127 +405,20 @@ public class SubmitCommissionUseCase {
         }
     }
 
-    private Map<Long, CommissionPricingTierRuleEntity> extractTierRulesByConfigId(CommissionPricingTierEntity tier) {
-        if (tier == null || tier.isCustom() || tier.getTierRules() == null || tier.getTierRules().isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, CommissionPricingTierRuleEntity> map = new HashMap<>();
-        for (CommissionPricingTierRuleEntity tr : tier.getTierRules()) {
-            if (tr != null && tr.getConfig() != null && tr.getConfig().getConfigId() != null) {
-                map.put(tr.getConfig().getConfigId(), tr);
-            }
-        }
-        return map;
-    }
-
-    private void applyAndValidateTierRules(
-            CommissionPricingTierEntity tier,
-            Map<Long, CommissionPricingTierRuleEntity> tierRulesByConfigId,
-            Map<Long, NormalizedSelection> selectionsByConfigId,
-            Map<Long, List<CommissionPriceOptionEntity>> activeOptionsByConfigId,
-            Map<Long, CommissionPriceConfigEntity> configsById) {
-        if (tierRulesByConfigId.isEmpty()) {
-            return;
-        }
-
-        for (Map.Entry<Long, NormalizedSelection> entry : selectionsByConfigId.entrySet()) {
-            Long configId = entry.getKey();
-            CommissionPricingTierRuleEntity tr = tierRulesByConfigId.get(configId);
-            if (tr == null || !tr.isEnabled()) {
-                CommissionPriceConfigEntity cfg = configsById.get(configId);
-                String key = cfg != null ? cfg.getRuleKey() : String.valueOf(configId);
-                throw new PresetSelectionMismatchException(
-                        "Rule '" + key + "' is not enabled for preset tier " + tier.getTierCode()
-                );
-            }
-            CommissionPriceConfigEntity cfg = configsById.get(configId);
-            if (cfg != null && cfg.getSelectionType() == SelectionType.QUANTITY && !tr.isAllowCustomerInput()) {
-                if (tr.getFixedQuantity() == null || entry.getValue().quantity() != tr.getFixedQuantity()) {
-                    throw new PresetSelectionMismatchException(
-                            "Quantity for rule '" + cfg.getRuleKey() + "' is fixed by preset tier " + tier.getTierCode()
-                    );
-                }
-            }
-            if (cfg != null && cfg.getSelectionType() == SelectionType.TEXT_INPUT && !tr.isAllowCustomerInput()) {
-                String expected = tr.getFixedTextValue() != null ? tr.getFixedTextValue().trim() : "";
-                String actual = entry.getValue().textValue() != null ? entry.getValue().textValue().trim() : "";
-                if (!expected.equals(actual)) {
-                    throw new PresetSelectionMismatchException(
-                            "Text value for rule '" + cfg.getRuleKey() + "' is fixed by preset tier " + tier.getTierCode()
-                    );
-                }
-            }
-        }
-
-        // Inject fixed QUANTITY / TEXT_INPUT selections when fixed by the preset and omitted by caller
-        for (CommissionPricingTierRuleEntity tr : tierRulesByConfigId.values()) {
-            if (!tr.isEnabled() || tr.isAllowCustomerInput()) continue;
-            CommissionPriceConfigEntity cfg = tr.getConfig();
-            if (cfg == null || selectionsByConfigId.containsKey(cfg.getConfigId())) continue;
-            if (cfg.getSelectionType() == SelectionType.QUANTITY && tr.getFixedQuantity() != null) {
-                List<CommissionPriceOptionEntity> activeOpts = activeOptionsByConfigId.get(cfg.getConfigId());
-                if (activeOpts != null && !activeOpts.isEmpty()) {
-                    selectionsByConfigId.put(
-                            cfg.getConfigId(),
-                            new NormalizedSelection(cfg, List.of(activeOpts.get(0)), tr.getFixedQuantity(), null)
-                    );
-                }
-            } else if (cfg.getSelectionType() == SelectionType.TEXT_INPUT
-                    && tr.getFixedTextValue() != null && !tr.getFixedTextValue().isBlank()) {
-                selectionsByConfigId.put(
-                        cfg.getConfigId(),
-                        new NormalizedSelection(cfg, List.of(), 1, tr.getFixedTextValue())
-                );
-            }
-        }
-
-        // For MULTI_SELECT rules where customer customization is closed, disallow extra non-bundled options
-        Map<Long, Set<Long>> bundledByConfig = new HashMap<>();
-        if (tier.getIncludedOptions() != null) {
-            for (CommissionPriceOptionEntity opt : tier.getIncludedOptions()) {
-                if (opt != null && opt.isActive() && opt.getConfig() != null && opt.getOptionId() != null) {
-                    bundledByConfig.computeIfAbsent(opt.getConfig().getConfigId(), k -> new HashSet<>())
-                            .add(opt.getOptionId());
-                }
-            }
-        }
-        for (Map.Entry<Long, CommissionPricingTierRuleEntity> entry : tierRulesByConfigId.entrySet()) {
-            CommissionPricingTierRuleEntity tr = entry.getValue();
-            CommissionPriceConfigEntity cfg = tr.getConfig();
-            if (!tr.isEnabled() || tr.isAllowCustomerInput() || cfg == null
-                    || cfg.getSelectionType() != SelectionType.MULTI_SELECT) {
-                continue;
-            }
-            NormalizedSelection selected = selectionsByConfigId.get(entry.getKey());
-            Set<Long> selectedIds = selected == null ? Set.of() : selected.options().stream()
-                    .map(CommissionPriceOptionEntity::getOptionId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-            Set<Long> expectedIds = bundledByConfig.getOrDefault(entry.getKey(), Set.of());
-            if (!selectedIds.equals(expectedIds)) {
-                throw new PresetSelectionMismatchException(
-                        "Submitted selections do not match preset tier requirements for " + tier.getTierCode()
-                );
-            }
-        }
-    }
-
     private void validateDependenciesAndRequiredRules(
+            CommissionPricingTierEntity tier,
             List<CommissionPriceConfigEntity> activeConfigs,
             Map<Long, CommissionPriceConfigEntity> configsById,
             Map<Long, CommissionPriceOptionEntity> optionsById,
             Map<Long, NormalizedSelection> selectionsByConfigId,
-            Set<Long> allSelectedOptionIds,
-            Map<Long, CommissionPricingTierRuleEntity> tierRulesByConfigId) {
+            Set<Long> allSelectedOptionIds) {
 
-        boolean hasTierRuleConfig = tierRulesByConfigId != null && !tierRulesByConfigId.isEmpty();
+        boolean presetWithBundle = tier != null && !tier.isCustom()
+                && tier.getIncludedOptions() != null && !tier.getIncludedOptions().isEmpty();
 
         for (CommissionPriceConfigEntity config : activeConfigs) {
-            CommissionPricingTierRuleEntity tierRule = hasTierRuleConfig ? tierRulesByConfigId.get(config.getConfigId()) : null;
-            boolean enabledForTier = !hasTierRuleConfig || (tierRule != null && tierRule.isEnabled());
-
             boolean hasSelection = selectionsByConfigId.containsKey(config.getConfigId());
-            boolean isEligible = enabledForTier && isRuleEligible(
+            boolean isEligible = isRuleEligible(
                     config, configsById, optionsById, allSelectedOptionIds, 0, new HashSet<>()
             );
 
@@ -539,13 +429,12 @@ public class SubmitCommissionUseCase {
             }
 
             if (isEligible && config.isRequired() && !hasSelection) {
-                boolean fixedBlankOptional = tierRule != null && !tierRule.isAllowCustomerInput()
-                        && config.getSelectionType() == SelectionType.TEXT_INPUT;
-                if (!fixedBlankOptional) {
-                    throw new InvalidCommissionRuleSelectionException(
-                            "Required rule '" + config.getRuleKey() + "' must have a selection"
-                    );
+                if (presetWithBundle && !config.isSystem()) {
+                    continue;
                 }
+                throw new InvalidCommissionRuleSelectionException(
+                        "Required rule '" + config.getRuleKey() + "' must have a selection"
+                );
             }
         }
     }
@@ -609,19 +498,14 @@ public class SubmitCommissionUseCase {
     private CommissionPriceBreakdownSnapshot calculateAndBuildSnapshot(
             CommissionPricingTierEntity tier,
             Map<Long, NormalizedSelection> selectionsByConfigId,
-            Set<Long> bundledOptionIds,
-            Map<Long, CommissionPricingTierRuleEntity> tierRulesByConfigId) {
+            Set<Long> bundledOptionIds) {
 
         List<ModifierLineInput> chargeLines = new ArrayList<>();
         Map<LineKey, Integer> chargeIndexByKey = new HashMap<>();
 
         for (NormalizedSelection selection : selectionsByConfigId.values()) {
-            CommissionPricingTierRuleEntity tr = tierRulesByConfigId.get(selection.config().getConfigId());
-            boolean fixedNonChoice = !tier.isCustom() && tr != null && tr.isEnabled() && !tr.isAllowCustomerInput()
-                    && (selection.config().getSelectionType() == SelectionType.QUANTITY
-                    || selection.config().getSelectionType() == SelectionType.TEXT_INPUT);
             for (CommissionPriceOptionEntity option : selection.options()) {
-                boolean included = !tier.isCustom() && (bundledOptionIds.contains(option.getOptionId()) || fixedNonChoice);
+                boolean included = !tier.isCustom() && bundledOptionIds.contains(option.getOptionId());
                 if (!included) {
                     int idx = chargeLines.size();
                     chargeLines.add(new ModifierLineInput(selection.config(), option, selection.quantity()));
@@ -635,15 +519,11 @@ public class SubmitCommissionUseCase {
 
         List<RuleSelectionSnapshot> ruleSnapshots = new ArrayList<>();
         for (NormalizedSelection selection : selectionsByConfigId.values()) {
-            CommissionPricingTierRuleEntity tr = tierRulesByConfigId.get(selection.config().getConfigId());
-            boolean fixedNonChoice = !tier.isCustom() && tr != null && tr.isEnabled() && !tr.isAllowCustomerInput()
-                    && (selection.config().getSelectionType() == SelectionType.QUANTITY
-                    || selection.config().getSelectionType() == SelectionType.TEXT_INPUT);
             List<OptionSnapshot> optionSnapshots = new ArrayList<>();
             BigDecimal ruleLineAmount = BigDecimal.ZERO;
 
             for (CommissionPriceOptionEntity option : selection.options()) {
-                boolean included = !tier.isCustom() && (bundledOptionIds.contains(option.getOptionId()) || fixedNonChoice);
+                boolean included = !tier.isCustom() && bundledOptionIds.contains(option.getOptionId());
                 BigDecimal amount;
                 if (included) {
                     amount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);

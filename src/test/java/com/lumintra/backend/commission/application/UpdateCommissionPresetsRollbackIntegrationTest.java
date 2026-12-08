@@ -134,12 +134,7 @@ class UpdateCommissionPresetsRollbackIntegrationTest {
                         .extraRevisionFeePercent(new BigDecimal("10"))
                         .isActive(true)
                         .displayOrder(2)
-                        .ruleConfigs(List.of(UpdateCommissionPresetsRequest.TierRuleConfig.builder()
-                                .configId(formatRule.getConfigId())
-                                .enabled(true)
-                                .includedOptionIds(List.of(staticOpt.getOptionId()))
-                                .allowCustomerInput(false)
-                                .build()))
+                        .includedOptionIds(List.of(staticOpt.getOptionId()))
                         .build(),
                 UpdateCommissionPresetsRequest.Preset.builder()
                         .tierCode("CUSTOM")
@@ -161,14 +156,13 @@ class UpdateCommissionPresetsRollbackIntegrationTest {
             assertThat(persistedBasic.getName()).isEqualTo("Gói Cơ Bản");
             assertThat(persistedBasic.getBasePrice()).isEqualByComparingTo("150000");
             assertThat(persistedBasic.getMaxRevisions()).isEqualTo(1);
-            assertThat(persistedBasic.getTierRules()).isEmpty();
             assertThat(persistedBasic.getIncludedOptions()).isEmpty();
         });
     }
 
     @Test
-    @DisplayName("Contributing §7: Valid multi-tier preset update persists tierRules and revisions atomically")
-    void updatePresets_persistsTierRulesAtomicallyWhenAllPresetsAreValid() {
+    @DisplayName("Contributing §7: Valid multi-tier preset update persists bundled options and revisions atomically")
+    void updatePresets_persistsBundledOptionsAtomicallyWhenAllPresetsAreValid() {
         UpdateCommissionPresetsRequest validRequest = new UpdateCommissionPresetsRequest(List.of(
                 UpdateCommissionPresetsRequest.Preset.builder()
                         .tierCode("BASIC")
@@ -178,12 +172,7 @@ class UpdateCommissionPresetsRollbackIntegrationTest {
                         .extraRevisionFeePercent(new BigDecimal("10"))
                         .isActive(true)
                         .displayOrder(2)
-                        .ruleConfigs(List.of(UpdateCommissionPresetsRequest.TierRuleConfig.builder()
-                                .configId(formatRule.getConfigId())
-                                .enabled(true)
-                                .includedOptionIds(List.of(staticOpt.getOptionId()))
-                                .allowCustomerInput(false)
-                                .build()))
+                        .includedOptionIds(List.of(staticOpt.getOptionId()))
                         .build()
         ));
 
@@ -193,8 +182,6 @@ class UpdateCommissionPresetsRollbackIntegrationTest {
             CommissionPricingTierEntity persistedBasic = tierRepository.findByTierCode("BASIC").orElseThrow();
             assertThat(persistedBasic.getName()).isEqualTo("Gói Cơ Bản Mới");
             assertThat(persistedBasic.getMaxRevisions()).isEqualTo(4);
-            assertThat(persistedBasic.getTierRules()).hasSize(1);
-            assertThat(persistedBasic.getTierRules().iterator().next().isEnabled()).isTrue();
             assertThat(persistedBasic.getIncludedOptions())
                     .extracting(CommissionPriceOptionEntity::getOptionId)
                     .containsExactly(staticOpt.getOptionId());

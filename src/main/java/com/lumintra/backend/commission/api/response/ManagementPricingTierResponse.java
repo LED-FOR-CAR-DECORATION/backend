@@ -55,8 +55,5 @@ public record ManagementPricingTierResponse(
         List<BundledOptionResponse> includedOptions,
 
         @Schema(description = "List of option IDs bundled in this tier for fast management lookup")
-        List<Long> includedOptionIds,
-
-        @Schema(description = "Per-tier rule configurations controlling enabled rules, bundled options, and fixed/customer inputs")
-        List<TierRuleConfigResponse> ruleConfigs
+        List<Long> includedOptionIds
 ) {}

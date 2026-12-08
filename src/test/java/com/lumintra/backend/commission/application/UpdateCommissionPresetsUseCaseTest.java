@@ -9,7 +9,6 @@ import com.lumintra.backend.commission.infrastructure.persistence.entity.Commiss
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceOptionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPricingTierEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.mapper.CommissionPricingMapper;
-import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPriceConfigRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPriceOptionRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPricingTierRepository;
 import com.lumintra.backend.shared.exception.commission.InvalidRuleConfigurationException;
@@ -53,9 +52,8 @@ class UpdateCommissionPresetsUseCaseTest {
     void setUp() {
         tierRepository = mock(CommissionPricingTierRepository.class);
         CommissionPriceOptionRepository optionRepository = mock(CommissionPriceOptionRepository.class);
-        CommissionPriceConfigRepository configRepository = mock(CommissionPriceConfigRepository.class);
         PricingInvariantValidator validator = new PricingInvariantValidator();
-        useCase = new UpdateCommissionPresetsUseCase(tierRepository, optionRepository, configRepository, validator,
+        useCase = new UpdateCommissionPresetsUseCase(tierRepository, optionRepository, validator,
                 new CommissionPricingMapper(validator));
 
         when(tierRepository.findAll()).thenAnswer(inv -> new ArrayList<>(tiers));
@@ -63,13 +61,6 @@ class UpdateCommissionPresetsUseCaseTest {
             List<CommissionPriceOptionEntity> found = new ArrayList<>();
             for (Object id : (Iterable<?>) inv.getArgument(0)) {
                 if (options.containsKey(id)) found.add(options.get(id));
-            }
-            return found;
-        });
-        when(configRepository.findAllById(anyIterable())).thenAnswer(inv -> {
-            List<CommissionPriceConfigEntity> found = new ArrayList<>();
-            for (Object id : (Iterable<?>) inv.getArgument(0)) {
-                if (configs.containsKey(id)) found.add(configs.get(id));
             }
             return found;
         });
@@ -377,58 +368,6 @@ class UpdateCommissionPresetsUseCaseTest {
             }
             assertRejected("exceeds the maximum depth of 5",
                     preset("ADVANCED", 3, chain.stream().filter(Objects::nonNull).toArray(Long[]::new)).build());
-        }
-    }
-
-    @Nested
-    class PerTierRuleConfigs {
-
-        @Test
-        void savesPerTierEnabledAndDisabledRulesWithDerivedBundledOptions() {
-            var req = preset("STARTER", 2)
-                    .includedOptionIds(null)
-                    .ruleConfigs(List.of(
-                            UpdateCommissionPresetsRequest.TierRuleConfig.builder()
-                                    .configId(1L).enabled(true).includedOptionIds(List.of(1L)).build(),
-                            UpdateCommissionPresetsRequest.TierRuleConfig.builder()
-                                    .configId(2L).enabled(false).build(),
-                            UpdateCommissionPresetsRequest.TierRuleConfig.builder()
-                                    .configId(4L).enabled(true).allowCustomerInput(false).fixedQuantity(2).build()
-                    ))
-                    .build();
-
-            List<ManagementPricingTierResponse> response = run(req);
-            CommissionPricingTierEntity created = saved().get(0);
-            assertThat(created.getIncludedOptions()).extracting(CommissionPriceOptionEntity::getOptionId)
-                    .containsExactly(1L);
-            assertThat(created.getTierRules()).hasSize(3);
-
-            ManagementPricingTierResponse starter = response.stream()
-                    .filter(t -> "STARTER".equals(t.tierCode())).findFirst().orElseThrow();
-            assertThat(starter.ruleConfigs()).hasSize(3);
-            assertThat(starter.ruleConfigs().get(2).fixedQuantity()).isEqualTo(2);
-            assertThat(starter.ruleConfigs().get(2).allowCustomerInput()).isFalse();
-        }
-
-        @Test
-        void rejectsRuleConfigsOnCustomTier() {
-            assertRejected("CUSTOM tier cannot define per-tier rule overrides",
-                    custom().ruleConfigs(List.of(
-                            UpdateCommissionPresetsRequest.TierRuleConfig.builder()
-                                    .configId(1L).enabled(true).includedOptionIds(List.of(1L)).build()
-                    )).build());
-        }
-
-        @Test
-        void rejectsFixedQuantityOutsideRuleBounds() {
-            assertRejected("Fixed quantity for rule 'TEXT_LINES' must be between 0 and 5",
-                    preset("STARTER", 2)
-                            .includedOptionIds(null)
-                            .ruleConfigs(List.of(
-                                    UpdateCommissionPresetsRequest.TierRuleConfig.builder()
-                                            .configId(4L).enabled(true).allowCustomerInput(false).fixedQuantity(9).build()
-                            ))
-                            .build());
         }
     }
 }

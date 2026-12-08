@@ -57,27 +57,7 @@ public record UpdateCommissionPresetsRequest(
                     nullable = true)
             @Size(max = 50) List<@NotNull @Positive Long> triggerOptionIds,
             @Schema(description = "Bundled options from active choice rules (presets only)", nullable = true)
-            @Size(max = 50) List<@NotNull @Positive Long> includedOptionIds,
-            @Schema(description = "Per-tier rule configuration overrides (presets only). When provided, bundled options are derived from enabled rules", nullable = true)
-            @Size(max = 50) List<@NotNull @Valid TierRuleConfig> ruleConfigs
-    ) {
-    }
-
-    @Schema(description = "Per-tier rule configuration for a single pricing rule")
-    @Builder
-    public record TierRuleConfig(
-            @Schema(description = "Pricing rule config ID", example = "1")
-            @NotNull @Positive Long configId,
-            @Schema(description = "Whether this rule is enabled for this tier", example = "true")
-            boolean enabled,
-            @Schema(description = "Selected option IDs for this rule when enabled", nullable = true)
-            @Size(max = 50) List<@NotNull @Positive Long> includedOptionIds,
-            @Schema(description = "For QUANTITY / TEXT_INPUT / MULTI_SELECT: whether customer can provide/customize input", nullable = true)
-            Boolean allowCustomerInput,
-            @Schema(description = "Fixed quantity when QUANTITY is enabled and allowCustomerInput is false", nullable = true)
-            @Min(0) @Max(100000) Integer fixedQuantity,
-            @Schema(description = "Fixed text when TEXT_INPUT is enabled and allowCustomerInput is false", nullable = true)
-            @Size(max = 1000) String fixedTextValue
+            @Size(max = 50) List<@NotNull @Positive Long> includedOptionIds
     ) {
     }
 }

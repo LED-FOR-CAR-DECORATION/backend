@@ -43,8 +43,5 @@ public record PricingTierSummaryResponse(
         List<Long> triggerOptionIds,
 
         @Schema(description = "List of option IDs bundled in this tier for client lookup against the rules list")
-        List<Long> bundledOptionIds,
-
-        @Schema(description = "Per-tier rule overrides (empty when legacy preset uses bundledOptionIds only)")
-        List<TierRuleConfigResponse> ruleConfigs
+        List<Long> bundledOptionIds
 ) {}
