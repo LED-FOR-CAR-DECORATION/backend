@@ -26,6 +26,7 @@ import com.lumintra.backend.iam.domain.service.CustomerLookupService;
 import com.lumintra.backend.iam.domain.service.EmployeeLookupService;
 import com.lumintra.backend.store.infrastructure.bootstrap.StoreDataSeeder;
 import com.lumintra.backend.store.infrastructure.caching.StoreCacheEvictor;
+import com.lumintra.backend.store.infrastructure.persistence.BundleLookupServiceImpl;
 import com.lumintra.backend.store.infrastructure.persistence.ProductLookupServiceImpl;
 import com.lumintra.backend.store.infrastructure.persistence.entity.ProductEntity;
 import com.lumintra.backend.store.infrastructure.persistence.repository.BundleItemRepository;
@@ -62,6 +63,7 @@ import static org.mockito.BDDMockito.given;
         CommerceDataSeeder.class,
         StoreCacheEvictor.class,
         NoOpCacheManager.class,
+        BundleLookupServiceImpl.class,
         ProductLookupServiceImpl.class,
         LedModelCreationServiceImpl.class,
         LedModelLookupServiceImpl.class,

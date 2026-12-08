@@ -1,9 +1,11 @@
 package com.lumintra.backend.commerce;
 
+import com.lumintra.backend.character.domain.model.CharacterVersionSnapshot;
 import com.lumintra.backend.character.domain.service.CharacterLookupService;
 import com.lumintra.backend.commerce.application.CustomerSubscriptionEntitlementService;
 import com.lumintra.backend.commerce.domain.model.AvailabilityCheckResult;
 import com.lumintra.backend.commerce.infrastructure.integration.DefaultProductAvailabilityAdapter;
+import com.lumintra.backend.commerce.infrastructure.persistence.entity.OwnedCharacterEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.CustomerSubscriptionRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OwnedCharacterRepository;
 import com.lumintra.backend.device.domain.service.LedStockLookupService;
@@ -240,5 +242,38 @@ class DefaultProductAvailabilityAdapterTest {
         AvailabilityCheckResult bundleResult = adapter.evaluateBundleAvailability(42L, 70L, 1);
         assertThat(bundleResult.available()).isTrue();
         assertThat(adapter.resolveEffectiveUnitPrice(42L, bundleProduct)).isEqualByComparingTo("499000.00");
+    }
+
+    @Test
+    @DisplayName("Complete-Your-Bundle deducts owned character even when customer owns a different version of the same character")
+    void resolveEffectiveUnitPrice_deductsOwnedCharacterAcrossVersions() {
+        Instant now = Instant.now();
+        // Starter Combo: LED 190k + Pig v2 (25k) + Capybara v1 (30k) = 245k retail, bundlePrice = 209k
+        BundleSnapshot starterBundle = new BundleSnapshot(
+                20L, 80L, "Combo Khởi Đầu", new BigDecimal("245000.00"), new BigDecimal("209000.00"), "PUBLISHED",
+                now.minus(1, ChronoUnit.DAYS), now.plus(5, ChronoUnit.DAYS),
+                List.of(
+                        new BundleSnapshot.BundleItemSnapshot(1L, BundleItemType.LED, 15L, null, 1, new BigDecimal("190000.00")),
+                        new BundleSnapshot.BundleItemSnapshot(2L, BundleItemType.CHARACTER, null, 602L, 1, new BigDecimal("25000.00")),
+                        new BundleSnapshot.BundleItemSnapshot(3L, BundleItemType.CHARACTER, null, 603L, 1, new BigDecimal("30000.00"))
+                )
+        );
+        ProductSnapshot starterProduct = new ProductSnapshot(
+                80L, "Combo Khởi Đầu", ProductType.BUNDLE, null, new BigDecimal("209000.00"), ProductStatus.PUBLISHED);
+        when(bundleLookupService.findByProductId(80L)).thenReturn(Optional.of(starterBundle));
+        // Customer owns Pig v1 (versionId=601) while bundle references Pig v2 (versionId=602)
+        when(ownedCharacterRepository.findOwnedVersionIdsByCustomerIdAndVersionIdIn(42L, Set.of(602L, 603L)))
+                .thenReturn(Set.of());
+        when(ownedCharacterRepository.findByCustomerIdAndIsRevokedFalseOrderByGrantedAtDesc(42L))
+                .thenReturn(List.of(OwnedCharacterEntity.create(42L, 601L, 900L)));
+        when(characterLookupService.findDetailsByVersionIds(Set.of(601L, 602L, 603L)))
+                .thenReturn(Map.of(
+                        601L, new CharacterVersionSnapshot(601L, 1L, "Heo Hồng Cổ Điển", null, 1, null, 1, 0, 10L),
+                        602L, new CharacterVersionSnapshot(602L, 1L, "Heo Hồng Cổ Điển", null, 2, null, 1, 0, 10L),
+                        603L, new CharacterVersionSnapshot(603L, 2L, "Capybara Ôm Táo Đỏ", null, 1, null, 1, 0, 11L)
+                ));
+
+        // Remaining retail = 190k + 30k = 220k -> 209,000 * 220,000 / 245,000 = 187,673.47 -> 187,673.00
+        assertThat(adapter.resolveEffectiveUnitPrice(42L, starterProduct)).isEqualByComparingTo("187673.00");
     }
 }

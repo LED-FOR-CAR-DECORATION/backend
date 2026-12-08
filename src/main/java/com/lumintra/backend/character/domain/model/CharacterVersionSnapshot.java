@@ -13,8 +13,23 @@ public record CharacterVersionSnapshot(
         String previewGifUrl,
         Integer frameCount,
         Integer frameDelayMs,
-        Long productId
+        Long productId,
+        Long creatorEmployeeId
 ) {
+    public CharacterVersionSnapshot(
+            Long versionId,
+            Long characterId,
+            String characterName,
+            String description,
+            int versionNumber,
+            String previewGifUrl,
+            Integer frameCount,
+            Integer frameDelayMs,
+            Long productId
+    ) {
+        this(versionId, characterId, characterName, description, versionNumber, previewGifUrl, frameCount, frameDelayMs, productId, null);
+    }
+
     public CharacterVersionSnapshot(
             Long versionId,
             Long characterId,
@@ -25,6 +40,6 @@ public record CharacterVersionSnapshot(
             Integer frameCount,
             Integer frameDelayMs
     ) {
-        this(versionId, characterId, characterName, description, versionNumber, previewGifUrl, frameCount, frameDelayMs, null);
+        this(versionId, characterId, characterName, description, versionNumber, previewGifUrl, frameCount, frameDelayMs, null, null);
     }
 }
