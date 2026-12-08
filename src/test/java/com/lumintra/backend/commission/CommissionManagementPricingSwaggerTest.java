@@ -10,6 +10,7 @@ import com.lumintra.backend.commission.api.response.ManagementPricingRuleRespons
 import com.lumintra.backend.commission.api.response.ManagementPricingRuleSummaryResponse;
 import com.lumintra.backend.commission.api.response.ManagementPricingTierResponse;
 import com.lumintra.backend.commission.api.response.ManagementPricingTierSummaryResponse;
+import com.lumintra.backend.commission.api.response.TierRuleConfigResponse;
 import com.lumintra.backend.shared.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -89,7 +90,13 @@ class CommissionManagementPricingSwaggerTest {
                 "tierId", "tierCode", "tierName", "description",
                 "basePrice", "customCalculatedPrice", "savingsAmount", "discountPercent",
                 "maxRevisions", "extraRevisionFeePercent", "isCustom", "isActive", "displayOrder",
-                "triggerOptionIds", "includedOptions", "includedOptionIds"
+                "triggerOptionIds", "includedOptions", "includedOptionIds", "ruleConfigs"
+        );
+
+        assertSchemaOnRecordAndFields(
+                TierRuleConfigResponse.class,
+                "configId", "enabled", "includedOptionIds",
+                "allowCustomerInput", "fixedQuantity", "fixedTextValue"
         );
 
         assertSchemaOnRecordAndFields(

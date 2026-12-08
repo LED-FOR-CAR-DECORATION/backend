@@ -16,6 +16,7 @@ import com.lumintra.backend.commission.infrastructure.persistence.entity.Commiss
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceConfigEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceOptionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPricingTierEntity;
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPricingTierRuleEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.mapper.CommissionRequestMapper;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionAttachmentRepository;
@@ -803,5 +804,78 @@ class SubmitCommissionUseCaseTest {
         );
         var basicResponse = useCase.execute(42L, basicRequest);
         assertThat(basicResponse.maxRevisions()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("CMS-03 Per-tier rules: skips disabled required rule, rejects disabled rule submission, and includes fixed quantity in tier price")
+    void submitCommission_respectsPerTierRuleConfigs() {
+        CommissionPriceConfigEntity badgeConfig = CommissionPriceConfigEntity.builder()
+                .configId(4L).ruleKey("BADGE_QTY").name("Badges")
+                .selectionType(SelectionType.QUANTITY).uiType(UiType.NUMBER)
+                .minQuantity(0).maxQuantity(5).isRequired(true).isActive(true)
+                .options(new ArrayList<>()).build();
+        CommissionPriceOptionEntity badgeOpt = CommissionPriceOptionEntity.builder()
+                .optionId(40L).config(badgeConfig).optionCode("UNIT").optionLabel("Unit")
+                .modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("25000.00")).isActive(true).build();
+        badgeConfig.getOptions().add(badgeOpt);
+
+        CommissionPriceConfigEntity extraRequiredConfig = CommissionPriceConfigEntity.builder()
+                .configId(5L).ruleKey("EXTRA_REQ").name("Extra Required")
+                .selectionType(SelectionType.SINGLE_SELECT).uiType(UiType.RADIO)
+                .isRequired(true).isActive(true).options(new ArrayList<>()).build();
+        CommissionPriceOptionEntity extraOpt = CommissionPriceOptionEntity.builder()
+                .optionId(50L).config(extraRequiredConfig).optionCode("E1").optionLabel("E1")
+                .modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("15000.00")).isActive(true).build();
+        extraRequiredConfig.getOptions().add(extraOpt);
+
+        CommissionPricingTierEntity tailoredTier = CommissionPricingTierEntity.builder()
+                .tierId(20L).tierCode("TAILORED").name("Gói Riêng")
+                .basePrice(new BigDecimal("120000.00")).discountPercent(BigDecimal.ZERO)
+                .maxRevisions(2).isCustom(false).isActive(true)
+                .includedOptions(new HashSet<>(Set.of(staticImageOption, size32Option)))
+                .triggerOptions(new HashSet<>())
+                .tierRules(new HashSet<>())
+                .build();
+        tailoredTier.getTierRules().add(CommissionPricingTierRuleEntity.builder()
+                .tier(tailoredTier).config(formatTypeConfig).enabled(true).build());
+        tailoredTier.getTierRules().add(CommissionPricingTierRuleEntity.builder()
+                .tier(tailoredTier).config(matrixSizeConfig).enabled(true).build());
+        tailoredTier.getTierRules().add(CommissionPricingTierRuleEntity.builder()
+                .tier(tailoredTier).config(badgeConfig).enabled(true).allowCustomerInput(false).fixedQuantity(2).build());
+        tailoredTier.getTierRules().add(CommissionPricingTierRuleEntity.builder()
+                .tier(tailoredTier).config(extraRequiredConfig).enabled(false).build());
+
+        when(configRepository.findActiveWithActiveOptions())
+                .thenReturn(List.of(formatTypeConfig, matrixSizeConfig, badgeConfig, extraRequiredConfig));
+        when(tierRepository.findActiveWithIncludedOptionsByTierCode("TAILORED"))
+                .thenReturn(Optional.of(tailoredTier));
+        stubSaveCommission(599L);
+
+        // Disabled required rule EXTRA_REQ is omitted and fixed BADGE_QTY=2 is included in 120,000 basePrice
+        SubmitCommissionRequest okReq = new SubmitCommissionRequest(
+                "Tailored Commission", "Desc", "TAILORED",
+                List.of(
+                        new SelectedOptionItem(1L, List.of(10L), null, null),
+                        new SelectedOptionItem(2L, List.of(20L), null, null),
+                        new SelectedOptionItem(4L, List.of(), 2, null)
+                ),
+                List.of()
+        );
+        CustomerCommissionDetailResponse res = useCase.execute(42L, okReq);
+        assertThat(res.initialPrice()).isEqualByComparingTo("120000.00");
+
+        // Submitting disabled rule EXTRA_REQ is rejected
+        SubmitCommissionRequest disabledRuleReq = new SubmitCommissionRequest(
+                "Tampered", "Desc", "TAILORED",
+                List.of(
+                        new SelectedOptionItem(1L, List.of(10L), null, null),
+                        new SelectedOptionItem(2L, List.of(20L), null, null),
+                        new SelectedOptionItem(5L, List.of(50L), null, null)
+                ),
+                List.of()
+        );
+        assertThatThrownBy(() -> useCase.execute(42L, disabledRuleReq))
+                .isInstanceOf(PresetSelectionMismatchException.class)
+                .hasMessageContaining("not enabled for preset tier");
     }
 }

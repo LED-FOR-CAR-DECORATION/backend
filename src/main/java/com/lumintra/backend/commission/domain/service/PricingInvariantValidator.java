@@ -145,12 +145,6 @@ public class PricingInvariantValidator {
     public void validateRevisionLimit(CommissionPricingTierEntity tier) {
         String code = tier.getTierCode();
         int rev = tier.getMaxRevisions();
-        if ("BASIC".equalsIgnoreCase(code) && rev != 1) {
-            throw new InvalidRuleConfigurationException("BASIC tier must have exactly 1 max revision.");
-        }
-        if ("ADVANCED".equalsIgnoreCase(code) && rev != 3) {
-            throw new InvalidRuleConfigurationException("ADVANCED tier must have exactly 3 max revisions.");
-        }
         if ("CUSTOM".equalsIgnoreCase(code) && (rev < MIN_REVISIONS || rev > MAX_REVISIONS)) {
             throw new InvalidRuleConfigurationException("CUSTOM tier max revisions must be between 1 and 5.");
         }

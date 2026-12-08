@@ -106,29 +106,40 @@ class PricingInvariantValidatorTest {
     }
 
     @Test
-    @DisplayName("CMS-01 Validator UTCID03 [A]: BASIC tier with maxRevisions != 1 throws InvalidRuleConfigurationException")
-    void validateRevisionLimit_throwsException_forInvalidBasicRevisions() {
+    @DisplayName("CMS-01 Validator UTCID03 [N]: BASIC and ADVANCED tiers allow flexible maxRevisions within 1-5 and reject outside 1-5")
+    void validateRevisionLimit_allowsOneToFiveForAllPresetTiers() {
         CommissionPricingTierEntity basicTier = CommissionPricingTierEntity.builder()
                 .tierCode("BASIC")
                 .maxRevisions(2)
                 .build();
-
-        assertThatThrownBy(() -> validator.validateRevisionLimit(basicTier))
-                .isInstanceOf(InvalidRuleConfigurationException.class)
-                .hasMessageContaining("BASIC tier must have exactly 1 max revision");
-    }
-
-    @Test
-    @DisplayName("CMS-01 Validator UTCID04 [A]: ADVANCED tier with maxRevisions != 3 throws InvalidRuleConfigurationException")
-    void validateRevisionLimit_throwsException_forInvalidAdvancedRevisions() {
         CommissionPricingTierEntity advancedTier = CommissionPricingTierEntity.builder()
                 .tierCode("ADVANCED")
                 .maxRevisions(4)
                 .build();
 
+        assertThatCode(() -> validator.validateRevisionLimit(basicTier)).doesNotThrowAnyException();
+        assertThatCode(() -> validator.validateRevisionLimit(advancedTier)).doesNotThrowAnyException();
+
+        CommissionPricingTierEntity zeroTier = CommissionPricingTierEntity.builder()
+                .tierCode("BASIC")
+                .maxRevisions(0)
+                .build();
+        assertThatThrownBy(() -> validator.validateRevisionLimit(zeroTier))
+                .isInstanceOf(InvalidRuleConfigurationException.class)
+                .hasMessageContaining("between 1 and 5");
+    }
+
+    @Test
+    @DisplayName("CMS-01 Validator UTCID04 [A]: Preset tier with maxRevisions > 5 throws InvalidRuleConfigurationException")
+    void validateRevisionLimit_throwsException_forInvalidPresetRevisionsAboveMax() {
+        CommissionPricingTierEntity advancedTier = CommissionPricingTierEntity.builder()
+                .tierCode("ADVANCED")
+                .maxRevisions(6)
+                .build();
+
         assertThatThrownBy(() -> validator.validateRevisionLimit(advancedTier))
                 .isInstanceOf(InvalidRuleConfigurationException.class)
-                .hasMessageContaining("ADVANCED tier must have exactly 3 max revisions");
+                .hasMessageContaining("between 1 and 5");
     }
 
     @Test

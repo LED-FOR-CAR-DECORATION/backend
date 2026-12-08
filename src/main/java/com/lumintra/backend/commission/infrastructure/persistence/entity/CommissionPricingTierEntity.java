@@ -90,6 +90,10 @@ public class CommissionPricingTierEntity {
     @Builder.Default
     private Set<CommissionPriceOptionEntity> triggerOptions = new HashSet<>();
 
+    @OneToMany(mappedBy = "tier", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
+    private Set<CommissionPricingTierRuleEntity> tierRules = new HashSet<>();
+
     // Compatibility Aliases
     public String getTierName() { return this.name; }
     public void setTierName(String tierName) { this.name = tierName; }
