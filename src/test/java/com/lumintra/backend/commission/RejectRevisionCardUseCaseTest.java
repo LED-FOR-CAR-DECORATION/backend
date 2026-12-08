@@ -79,7 +79,7 @@ class RejectRevisionCardUseCaseTest {
         assertThat(response.messageId()).isEqualTo(402L);
         assertThat(commission.getRevisionsUsed()).isEqualTo(0);
         assertThat(commission.getExtraRevisionFee()).isEqualByComparingTo("0.00");
-        assertThat(revisions.only().getStatus()).isEqualTo(CommissionRevisionRequestStatus.REJECTED);
+        assertThat(revisions.only().getStatus()).isEqualTo(CommissionRevisionRequestStatus.SUPERSEDED);
 
         var tree = json.readTree(card.getMetadataJson());
         assertThat(tree.path("status").asText()).isEqualTo("REJECTED");

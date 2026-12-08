@@ -190,9 +190,14 @@ public class CommissionRevisionRequestEntity {
         this.status = CommissionRevisionRequestStatus.SUPERSEDED;
     }
 
-    /** Customer rejects a pending revision brief card (no quota consumed, no fee charged). */
+    /**
+     * Customer rejects a pending revision brief card (no quota consumed, no fee charged). The card's
+     * metadata records REJECTED and the reason; the record is closed as SUPERSEDED because staff
+     * must post a new brief. A new enum value is avoided: the existing status check constraint on
+     * the database would refuse it.
+     */
     public void reject() {
-        this.status = CommissionRevisionRequestStatus.REJECTED;
+        this.status = CommissionRevisionRequestStatus.SUPERSEDED;
     }
 
     /** A preview answering this revision was delivered to the customer. */
