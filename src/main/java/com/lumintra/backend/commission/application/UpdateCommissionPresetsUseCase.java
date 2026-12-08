@@ -13,8 +13,8 @@ import com.lumintra.backend.commission.infrastructure.persistence.repository.Com
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPriceOptionRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPricingTierRepository;
 import com.lumintra.backend.shared.exception.commission.InvalidRuleConfigurationException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +43,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class UpdateCommissionPresetsUseCase {
 
     static final String CUSTOM_CODE = "CUSTOM";
@@ -53,28 +54,6 @@ public class UpdateCommissionPresetsUseCase {
     private final CommissionPriceConfigRepository configRepository;
     private final PricingInvariantValidator invariantValidator;
     private final CommissionPricingMapper pricingMapper;
-
-    public UpdateCommissionPresetsUseCase(
-            CommissionPricingTierRepository tierRepository,
-            CommissionPriceOptionRepository optionRepository,
-            PricingInvariantValidator invariantValidator,
-            CommissionPricingMapper pricingMapper) {
-        this(tierRepository, optionRepository, null, invariantValidator, pricingMapper);
-    }
-
-    @Autowired
-    public UpdateCommissionPresetsUseCase(
-            CommissionPricingTierRepository tierRepository,
-            CommissionPriceOptionRepository optionRepository,
-            CommissionPriceConfigRepository configRepository,
-            PricingInvariantValidator invariantValidator,
-            CommissionPricingMapper pricingMapper) {
-        this.tierRepository = tierRepository;
-        this.optionRepository = optionRepository;
-        this.configRepository = configRepository;
-        this.invariantValidator = invariantValidator;
-        this.pricingMapper = pricingMapper;
-    }
 
     @Transactional
     public List<ManagementPricingTierResponse> execute(UpdateCommissionPresetsRequest request) {

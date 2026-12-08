@@ -45,7 +45,7 @@ public record UpdateCommissionPresetsRequest(
             @NotNull @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal basePrice,
             @Schema(description = "Bundle discount percent (presets only; CUSTOM must be 0). Defaults to 0", nullable = true)
             @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal discountPercent,
-            @Schema(description = "Free revisions: BASIC = 1, ADVANCED = 3, others 1..5", example = "1")
+            @Schema(description = "Free revisions (1..5)", example = "1")
             @NotNull @Min(1) @Max(5) Integer maxRevisions,
             @Schema(description = "Paid revision fee as a percent of the initial price. Defaults to 10", nullable = true)
             @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal extraRevisionFeePercent,

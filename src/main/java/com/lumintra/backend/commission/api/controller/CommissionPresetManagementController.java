@@ -37,8 +37,8 @@ public class CommissionPresetManagementController {
     @Operation(
             summary = "Configure commission presets and the CUSTOM base mode",
             description = "Creates or fully replaces each listed tier, keyed by tierCode (case-insensitive); tiers not listed "
-                    + "are unchanged and an unknown code creates a new preset. maxRevisions: BASIC = 1, ADVANCED = 3, "
-                    + "others 1..5. CUSTOM cannot be deactivated, bundle or trigger on options, or carry a discount. "
+                    + "are unchanged and an unknown code creates a new preset. maxRevisions: 1..5 for all tiers. "
+                    + "CUSTOM cannot be deactivated, bundle or trigger on options, or carry a discount. "
                     + "Presets may bundle options of active SINGLE_SELECT/MULTI_SELECT rules (one per single-select rule); "
                     + "every bundled option's prerequisite chain (max depth 5) must be bundled or listed in triggerOptionIds. "
                     + "No CUSTOM-over-preset price floor; changes only affect future commission requests. "
