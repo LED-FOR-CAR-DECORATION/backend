@@ -146,7 +146,8 @@ public class CharacterLookupServiceImpl implements CharacterLookupService {
                 version.getPreviewGifUrl(),
                 version.getFrameCount(),
                 version.getFrameDelayMs(),
-                version.getProductId()
+                version.getProductId(),
+                character != null ? character.getCreatorEmployeeId() : null
         );
     }
 }

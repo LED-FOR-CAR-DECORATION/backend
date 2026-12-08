@@ -24,6 +24,7 @@ import com.lumintra.backend.iam.domain.service.CustomerLookupService;
 import com.lumintra.backend.store.domain.model.ProductSnapshot;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
+import com.lumintra.backend.store.domain.service.BundleLookupService;
 import com.lumintra.backend.store.domain.service.ProductLookupService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -83,6 +84,9 @@ class CommerceDataSeederTest {
 
     @Mock
     private CharacterLookupService characterLookupService;
+
+    @Mock
+    private BundleLookupService bundleLookupService;
 
     @Mock
     private ApplicationArguments applicationArguments;

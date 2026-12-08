@@ -26,6 +26,18 @@ public record ManagedStoreProductResponse(
             List<String> galleryUrls,
             List<ProductListResponse.ProductItem.TagItem> tags,
             Instant createdAt,
-            Instant updatedAt
+            Instant updatedAt,
+            CharacterReviewInfo characterInfo
+    ) {}
+
+    @Builder
+    public record CharacterReviewInfo(
+            Long characterId,
+            String characterName,
+            String previewGifUrl,
+            Integer frameCount,
+            Integer frameDelayMs,
+            String creatorName,
+            String creatorEmail
     ) {}
 }

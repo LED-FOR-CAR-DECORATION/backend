@@ -1,11 +1,13 @@
 package com.lumintra.backend.commerce.infrastructure.integration;
 
+import com.lumintra.backend.character.domain.model.CharacterVersionSnapshot;
 import com.lumintra.backend.character.domain.service.CharacterLookupService;
 import com.lumintra.backend.commerce.application.CustomerSubscriptionEntitlementService;
 import com.lumintra.backend.commerce.domain.model.AvailabilityCheckResult;
 import com.lumintra.backend.commerce.domain.model.BundleCheckoutInspection;
 import com.lumintra.backend.commerce.domain.model.BundleComposition;
 import com.lumintra.backend.commerce.domain.service.ProductAvailabilityPort;
+import com.lumintra.backend.commerce.infrastructure.persistence.entity.OwnedCharacterEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.CustomerSubscriptionRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OwnedCharacterRepository;
 import com.lumintra.backend.device.domain.service.LedStockLookupService;
@@ -24,7 +26,9 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -334,7 +338,56 @@ public class DefaultProductAvailabilityAdapter implements ProductAvailabilityPor
         if (customerId == null || versionIds == null || versionIds.isEmpty()) {
             return Collections.emptySet();
         }
-        Set<Long> owned = ownedCharacterRepository.findOwnedVersionIdsByCustomerIdAndVersionIdIn(customerId, versionIds);
-        return owned != null ? owned : Collections.emptySet();
+        Set<Long> directMatches = ownedCharacterRepository.findOwnedVersionIdsByCustomerIdAndVersionIdIn(customerId, versionIds);
+        Set<Long> resolved = directMatches != null ? new HashSet<>(directMatches) : new HashSet<>();
+        if (resolved.size() >= versionIds.size()) {
+            return resolved;
+        }
+
+        // Also match by characterId across versions (e.g., customer owns v1 while bundle references v2).
+        List<OwnedCharacterEntity> allOwned =
+                ownedCharacterRepository.findByCustomerIdAndIsRevokedFalseOrderByGrantedAtDesc(customerId);
+        if (allOwned == null || allOwned.isEmpty()) {
+            return resolved;
+        }
+
+        Set<Long> unmatchedBundleVersionIds = new HashSet<>(versionIds);
+        unmatchedBundleVersionIds.removeAll(resolved);
+
+        Set<Long> allOwnedVersionIds = allOwned.stream()
+                .map(OwnedCharacterEntity::getVersionId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (allOwnedVersionIds.isEmpty()) {
+            return resolved;
+        }
+
+        Set<Long> lookupVersionIds = new HashSet<>(unmatchedBundleVersionIds);
+        lookupVersionIds.addAll(allOwnedVersionIds);
+        Map<Long, CharacterVersionSnapshot> detailsByVersionId =
+                characterLookupService.findDetailsByVersionIds(lookupVersionIds);
+        if (detailsByVersionId == null || detailsByVersionId.isEmpty()) {
+            return resolved;
+        }
+
+        Set<Long> ownedCharacterIds = allOwnedVersionIds.stream()
+                .map(detailsByVersionId::get)
+                .filter(Objects::nonNull)
+                .map(CharacterVersionSnapshot::characterId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (ownedCharacterIds.isEmpty()) {
+            return resolved;
+        }
+
+        for (Long bundleVersionId : unmatchedBundleVersionIds) {
+            CharacterVersionSnapshot bundleVersion = detailsByVersionId.get(bundleVersionId);
+            if (bundleVersion != null
+                    && bundleVersion.characterId() != null
+                    && ownedCharacterIds.contains(bundleVersion.characterId())) {
+                resolved.add(bundleVersionId);
+            }
+        }
+        return resolved;
     }
 }

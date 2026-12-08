@@ -21,9 +21,12 @@ import com.lumintra.backend.commerce.infrastructure.persistence.repository.Owned
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.PaymentTransactionRepository;
 import com.lumintra.backend.iam.domain.model.CustomerProfileSnapshot;
 import com.lumintra.backend.iam.domain.service.CustomerLookupService;
+import com.lumintra.backend.store.domain.model.BundleItemType;
+import com.lumintra.backend.store.domain.model.BundleSnapshot;
 import com.lumintra.backend.store.domain.model.ProductSnapshot;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
+import com.lumintra.backend.store.domain.service.BundleLookupService;
 import com.lumintra.backend.store.domain.service.ProductLookupService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -78,6 +81,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
     private final CustomerLookupService customerLookupService;
     private final ProductLookupService productLookupService;
     private final CharacterLookupService characterLookupService;
+    private final BundleLookupService bundleLookupService;
 
     @Value("${app.seed.test-customer-email:customer123@gmail.com}")
     private String customerEmail;
@@ -1019,8 +1023,9 @@ public class CommerceDataSeeder implements ApplicationRunner {
             return null;
         }
         boolean isCharacter = product.productType() == ProductType.CHARACTER;
+        boolean isBundle = product.productType() == ProductType.BUNDLE;
         int effectiveQty = (product.productType() != ProductType.LED) ? 1 : quantity;
-        return new ItemSeed(product.productId(), effectiveQty, product.basePrice(), isCharacter);
+        return new ItemSeed(product.productId(), effectiveQty, product.basePrice(), isCharacter, isBundle);
     }
 
     private ItemSeed uniqueSingleProduct(
@@ -1249,6 +1254,21 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         ownedCharacterRepository.save(OwnedCharacterEntity.create(customerId, versionId, orderItemId));
                     }
                 });
+            } else if (shouldGrantDigital && item.isBundle() && bundleLookupService != null) {
+                bundleLookupService.findByProductId(item.productId()).ifPresent(bundle -> {
+                    if (bundle.items() == null) {
+                        return;
+                    }
+                    Long orderItemId = savedItem != null ? savedItem.getOrderItemId() : null;
+                    for (BundleSnapshot.BundleItemSnapshot bundleItem : bundle.items()) {
+                        if (bundleItem.itemType() == BundleItemType.CHARACTER && bundleItem.versionId() != null) {
+                            Long versionId = bundleItem.versionId();
+                            if (!ownedCharacterRepository.existsByCustomerIdAndVersionIdAndIsRevokedFalse(customerId, versionId)) {
+                                ownedCharacterRepository.save(OwnedCharacterEntity.create(customerId, versionId, orderItemId));
+                            }
+                        }
+                    }
+                });
             }
         }
 
@@ -1316,9 +1336,13 @@ public class CommerceDataSeeder implements ApplicationRunner {
             List<ProductSnapshot> subscriptionProducts
     ) {}
 
-    private record ItemSeed(Long productId, int quantity, BigDecimal unitPrice, boolean isCharacter) {
+    private record ItemSeed(Long productId, int quantity, BigDecimal unitPrice, boolean isCharacter, boolean isBundle) {
         private ItemSeed(Long productId, int quantity, BigDecimal unitPrice) {
-            this(productId, quantity, unitPrice, false);
+            this(productId, quantity, unitPrice, false, false);
+        }
+
+        private ItemSeed(Long productId, int quantity, BigDecimal unitPrice, boolean isCharacter) {
+            this(productId, quantity, unitPrice, isCharacter, false);
         }
     }
 
