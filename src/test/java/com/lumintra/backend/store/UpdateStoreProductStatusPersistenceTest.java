@@ -114,6 +114,26 @@ class UpdateStoreProductStatusPersistenceTest {
         verifyNoInteractions(cacheEvictor);
     }
 
+    @Test
+    void rejectsProductWithReasonAndClearsWhenReopenedOrPublished() {
+        long id = insertProduct(ProductStatus.UNPUBLISHED);
+        useCase.execute(id, new UpdateStoreProductStatusRequest(Status.REJECTED, "  Low contrast pixels  "));
+        em.flush();
+        em.clear();
+
+        var rejected = productRepository.findById(id).orElseThrow();
+        assertThat(rejected.getStatus()).isEqualTo(ProductStatus.REJECTED);
+        assertThat(rejected.getRejectionReason()).isEqualTo("Low contrast pixels");
+
+        useCase.execute(id, request(Status.PUBLISHED));
+        em.flush();
+        em.clear();
+
+        var published = productRepository.findById(id).orElseThrow();
+        assertThat(published.getStatus()).isEqualTo(ProductStatus.PUBLISHED);
+        assertThat(published.getRejectionReason()).isNull();
+    }
+
     private long insertProduct(ProductStatus status) {
         var product =
                 ProductEntity.create(
@@ -130,6 +150,6 @@ class UpdateStoreProductStatusPersistenceTest {
     }
 
     private UpdateStoreProductStatusRequest request(Status status) {
-        return new UpdateStoreProductStatusRequest(status);
+        return new UpdateStoreProductStatusRequest(status, null);
     }
 }

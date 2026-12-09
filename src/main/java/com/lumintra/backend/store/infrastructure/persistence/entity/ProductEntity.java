@@ -55,6 +55,9 @@ public class ProductEntity {
     @Column(name = "status", nullable = false, length = 30)
     private ProductStatus status;
 
+    @Column(name = "rejection_reason", columnDefinition = "TEXT")
+    private String rejectionReason;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
         name = "product_tag",

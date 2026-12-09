@@ -21,6 +21,7 @@ public record ManagedStoreProductResponse(
             String description,
             ProductType productType,
             ProductStatus status,
+            String rejectionReason,
             BigDecimal basePrice,
             String thumbnailUrl,
             List<String> galleryUrls,

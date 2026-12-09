@@ -127,6 +127,7 @@ public class ListManagedStoreProductsUseCase {
                 .description(entity.getDescription())
                 .productType(entity.getProductType())
                 .status(entity.getStatus())
+                .rejectionReason(entity.getRejectionReason())
                 .basePrice(entity.getBasePrice())
                 .thumbnailUrl(entity.getThumbnailUrl())
                 .galleryUrls(entity.getGalleryUrls() != null

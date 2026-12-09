@@ -4,6 +4,8 @@ import com.lumintra.backend.character.domain.service.CharacterProductLinkService
 import com.lumintra.backend.character.infrastructure.persistence.repository.CharacterVersionRepository;
 import com.lumintra.backend.shared.exception.store.StoreProductReferenceException;
 import com.lumintra.backend.shared.exception.store.StoreProductReferenceException.Reason;
+import com.lumintra.backend.store.domain.model.ProductStatus;
+import com.lumintra.backend.store.domain.service.ProductLookupService;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CharacterProductLinkServiceImpl implements CharacterProductLinkService {
     private final CharacterVersionRepository versions;
+    private final ProductLookupService productLookupService;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
@@ -46,9 +49,14 @@ public class CharacterProductLinkServiceImpl implements CharacterProductLinkServ
                     "Only characters with type STORE can be linked to a store product.");
         }
         if (version.getProductId() != null) {
-            throw new StoreProductReferenceException(
-                    Reason.CHARACTER_VERSION_ALREADY_LINKED,
-                    "Character version already belongs to a product.");
+            boolean unlocked = productLookupService.findSnapshotById(version.getProductId())
+                    .map(snap -> snap.status() == ProductStatus.DELETED || snap.status() == ProductStatus.REJECTED)
+                    .orElse(false);
+            if (!unlocked) {
+                throw new StoreProductReferenceException(
+                        Reason.CHARACTER_VERSION_ALREADY_LINKED,
+                        "Character version already belongs to a product.");
+            }
         }
         version.setProductId(productId);
     }
