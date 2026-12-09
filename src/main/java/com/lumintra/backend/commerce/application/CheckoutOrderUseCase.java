@@ -211,7 +211,7 @@ public class CheckoutOrderUseCase {
                     productAvailabilityPort.findCharacterVersionId(product.productId()).ifPresent(versionId -> {
                         if (!claimedCharacterVersionIds.add(versionId)) {
                             throw new InvalidCartItemException(
-                                    "Đơn hàng có nhân vật bị trùng giữa sản phẩm lẻ và gói Combo. Vui lòng bỏ bớt 1 mục trước khi thanh toán.");
+                                    "Đơn hàng có nhân vật bị trùng giữa sản phẩm lẻ và gói Bundle. Vui lòng bỏ bớt 1 mục trước khi thanh toán.");
                         }
                     });
                 }
@@ -235,7 +235,7 @@ public class CheckoutOrderUseCase {
                     for (Long versionId : bundleInspection.unownedCharacterVersionIds()) {
                         if (!claimedCharacterVersionIds.add(versionId)) {
                             throw new InvalidCartItemException(
-                                    "Đơn hàng có nhân vật bị trùng giữa các gói Combo hoặc sản phẩm lẻ. Vui lòng bỏ bớt mục trùng trước khi thanh toán.");
+                                    "Đơn hàng có nhân vật bị trùng giữa các gói Bundle hoặc sản phẩm lẻ. Vui lòng bỏ bớt mục trùng trước khi thanh toán.");
                         }
                     }
                 }

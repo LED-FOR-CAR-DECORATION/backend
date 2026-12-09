@@ -81,7 +81,7 @@ class CreateBundlePersistenceTest {
         assertThat(products.findById(result.productId()).orElseThrow().getProductType())
                 .isEqualTo(ProductType.BUNDLE);
         assertThat(bundles.findById(result.bundleId()).orElseThrow().getStatus())
-                .isEqualTo("UNPUBLISHED");
+                .isEqualTo("PUBLISHED");
         assertThat(bundleItemRepository.findAllByBundle_BundleId(result.bundleId()))
                 .extracting(BundleItemEntity::getQuantity)
                 .containsExactly(2);

@@ -68,10 +68,9 @@ public class DefaultProductAvailabilityAdapter implements ProductAvailabilityPor
         }
 
         if (productType == ProductType.CHARACTER) {
-            boolean directlyOwned = characterLookupService.findVersionIdByProductId(productId)
+            return characterLookupService.findVersionIdByProductId(productId)
                     .map(versionId -> ownedCharacterRepository.existsByCustomerIdAndVersionIdAndIsRevokedFalse(customerId, versionId))
                     .orElse(false);
-            return directlyOwned || customerSubscriptionEntitlementService.hasActiveAllAccessCharacters(customerId);
         }
 
         if (productType == ProductType.SUBSCRIPTION) {

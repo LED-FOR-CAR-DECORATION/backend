@@ -52,22 +52,6 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
         return resolveValidActiveSubscriptions(customerId);
     }
 
-    /**
-     * All-character-access subscriptions have been retired; always returns empty.
-     */
-    @Transactional(readOnly = true)
-    public Optional<CustomerActiveSubscriptionResponse> findActiveAllAccessSubscription(Long customerId) {
-        return Optional.empty();
-    }
-
-    /**
-     * All-character-access subscriptions have been retired; always returns false.
-     */
-    @Transactional(readOnly = true)
-    public boolean hasActiveAllAccessCharacters(Long customerId) {
-        return false;
-    }
-
     @Transactional(readOnly = true)
     public boolean hasActiveSubscriptionForProduct(Long customerId, Long productId) {
         if (customerId == null || productId == null) {

@@ -4,6 +4,7 @@ import com.lumintra.backend.shared.exception.store.PlanCodeAlreadyExistsExceptio
 import com.lumintra.backend.shared.exception.store.StoreProductTagNotFoundException;
 import com.lumintra.backend.store.api.request.CreateSubscriptionRequest;
 import com.lumintra.backend.store.api.response.CreatedSubscriptionResponse;
+import com.lumintra.backend.store.domain.event.StoreProductUpdatedEvent;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
 import com.lumintra.backend.store.infrastructure.persistence.entity.ProductEntity;
@@ -15,6 +16,7 @@ import com.lumintra.backend.store.infrastructure.persistence.repository.TagRepos
 import lombok.RequiredArgsConstructor;
 
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,7 @@ public class CreateSubscriptionUseCase {
     private final ProductRepository products;
     private final SubscriptionDetailRepository subscriptions;
     private final TagRepository tags;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public CreatedSubscriptionResponse execute(CreateSubscriptionRequest request) {
@@ -54,7 +57,7 @@ public class CreateSubscriptionUseCase {
                                 request.description(),
                                 request.thumbnailUrl(),
                                 request.galleryUrls() == null ? List.of() : request.galleryUrls(),
-                                ProductStatus.UNPUBLISHED,
+                                ProductStatus.PUBLISHED,
                                 new HashSet<>(selectedTags)));
         int bonusRevisions =
                 request.maxCommissionRevisions() == null ? 0 : request.maxCommissionRevisions();
@@ -91,6 +94,7 @@ public class CreateSubscriptionUseCase {
             }
             throw ex;
         }
+        events.publishEvent(new StoreProductUpdatedEvent(product.getProductId()));
 
         return new CreatedSubscriptionResponse(
                 detail.getSubscriptionDetailId(),

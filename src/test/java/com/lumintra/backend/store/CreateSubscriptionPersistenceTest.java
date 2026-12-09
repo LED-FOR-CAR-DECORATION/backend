@@ -75,7 +75,7 @@ class CreateSubscriptionPersistenceTest {
         assertThat(productRepository.findById(result.productId()).orElseThrow().getProductType())
                 .isEqualTo(com.lumintra.backend.store.domain.model.ProductType.SUBSCRIPTION);
         assertThat(result.status())
-                .isEqualTo(com.lumintra.backend.store.domain.model.ProductStatus.UNPUBLISHED);
+                .isEqualTo(com.lumintra.backend.store.domain.model.ProductStatus.PUBLISHED);
         assertThat(subscriptionDetailRepository.findByProductId(result.productId())).isPresent();
 
         long productCount = productRepository.count();

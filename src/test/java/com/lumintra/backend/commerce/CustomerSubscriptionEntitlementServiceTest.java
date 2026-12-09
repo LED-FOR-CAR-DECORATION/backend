@@ -63,8 +63,6 @@ class CustomerSubscriptionEntitlementServiceTest {
                         true, null, false, 10, 20, 20
                 )));
 
-        assertThat(service.hasActiveAllAccessCharacters(42L)).isFalse();
-        assertThat(service.findActiveAllAccessSubscription(42L)).isEmpty();
         Optional<CustomerActiveSubscriptionResponse> active = service.findActiveSubscription(42L);
         assertThat(active).isPresent();
         assertThat(active.get().allAccessCharacters()).isFalse();
@@ -90,7 +88,6 @@ class CustomerSubscriptionEntitlementServiceTest {
                         false, 30, false, 3, 5, 5
                 )));
 
-        assertThat(service.hasActiveAllAccessCharacters(42L)).isFalse();
         assertThat(service.findActiveSubscription(42L)).isPresent();
         assertThat(service.findMaxMobileProfiles(42L)).isEqualTo(5);
         assertThat(service.findMaxDiyDesigns(42L)).isEqualTo(5);
@@ -109,7 +106,6 @@ class CustomerSubscriptionEntitlementServiceTest {
                         false, 30, false, 5, 10, 10
                 )));
 
-        assertThat(service.hasActiveAllAccessCharacters(43L)).isFalse();
         assertThat(service.findActiveSubscription(43L)).isEmpty();
         assertThat(service.findMaxMobileProfiles(43L)).isEqualTo(3);
         assertThat(service.findMaxDiyDesigns(43L)).isEqualTo(3);
@@ -142,7 +138,6 @@ class CustomerSubscriptionEntitlementServiceTest {
                 ));
 
         assertThat(service.findActiveSubscriptions(42L)).hasSize(2);
-        assertThat(service.hasActiveAllAccessCharacters(42L)).isFalse();
         // Tier-based max: +5 free revisions per commission, 10 mobile profiles, 10 DIY designs
         assertThat(service.findMaxFreeCommissionRevisions(42L)).isEqualTo(5);
         assertThat(service.findMaxMobileProfiles(42L)).isEqualTo(10);

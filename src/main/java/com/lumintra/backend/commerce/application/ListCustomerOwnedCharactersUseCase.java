@@ -2,7 +2,6 @@ package com.lumintra.backend.commerce.application;
 
 import com.lumintra.backend.character.domain.model.CharacterVersionSnapshot;
 import com.lumintra.backend.character.domain.service.CharacterLookupService;
-import com.lumintra.backend.commerce.api.response.CustomerActiveSubscriptionResponse;
 import com.lumintra.backend.commerce.api.response.CustomerOwnedCharacterResponse;
 import com.lumintra.backend.commerce.domain.model.CommissionArtworkSnapshot;
 import com.lumintra.backend.commerce.domain.service.CustomerCommissionArtworkLookupService;
@@ -11,7 +10,6 @@ import com.lumintra.backend.commerce.infrastructure.persistence.entity.OwnedChar
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OwnedCharacterRepository;
 import com.lumintra.backend.store.domain.model.ProductSnapshot;
-import com.lumintra.backend.store.domain.model.ProductType;
 import com.lumintra.backend.store.domain.service.ProductLookupService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -34,7 +32,6 @@ public class ListCustomerOwnedCharactersUseCase {
     private final OrderItemRepository orderItemRepository;
     private final CharacterLookupService characterLookupService;
     private final ProductLookupService productLookupService;
-    private final CustomerSubscriptionEntitlementService customerSubscriptionEntitlementService;
     private final CustomerCommissionArtworkLookupService customerCommissionArtworkLookupService;
 
     /**
@@ -80,17 +77,14 @@ public class ListCustomerOwnedCharactersUseCase {
 
         List<OwnedCharacterEntity> ownedEntities = ownedCharacterRepository
                 .findByCustomerIdAndIsRevokedFalseOrderByGrantedAtDesc(customerId);
-        Optional<CustomerActiveSubscriptionResponse> activeAllAccess =
-                customerSubscriptionEntitlementService.findActiveAllAccessSubscription(customerId);
 
-        if (ownedEntities.isEmpty() && activeAllAccess.isEmpty()) {
+        if (ownedEntities.isEmpty()) {
             return Collections.emptyList();
         }
 
         List<CustomerOwnedCharacterResponse> result = new ArrayList<>();
-        Set<Long> includedCharacterIds = new HashSet<>();
 
-        if (!ownedEntities.isEmpty()) {
+        {
             // Collect version IDs
             Set<Long> versionIds = ownedEntities.stream()
                     .map(OwnedCharacterEntity::getVersionId)
@@ -155,10 +149,6 @@ public class ListCustomerOwnedCharactersUseCase {
                     productName = version.characterName();
                 }
 
-                if (version.characterId() != null) {
-                    includedCharacterIds.add(version.characterId());
-                }
-
                 result.add(new CustomerOwnedCharacterResponse(
                         version.characterId(),
                         version.characterName(),
@@ -175,46 +165,8 @@ public class ListCustomerOwnedCharactersUseCase {
             }
         }
 
-        if (activeAllAccess.isPresent()) {
-            CustomerActiveSubscriptionResponse subscription = activeAllAccess.get();
-            List<ProductSnapshot> publishedCharacters = productLookupService.findPublishedByType(ProductType.CHARACTER);
-            Set<Long> catalogProductIds = publishedCharacters.stream()
-                    .map(ProductSnapshot::productId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-            Map<Long, CharacterVersionSnapshot> versionsByProductId =
-                    catalogProductIds.isEmpty() ? Map.of() : characterLookupService.findDetailsByProductIds(catalogProductIds);
-
-            String sourcePlanName = subscription.planName() != null && !subscription.planName().isBlank()
-                    ? subscription.planName()
-                    : "All-Access VIP Pass";
-
-            for (ProductSnapshot product : publishedCharacters) {
-                CharacterVersionSnapshot version = versionsByProductId.get(product.productId());
-                if (version == null || version.characterId() == null) {
-                    continue;
-                }
-                if (!includedCharacterIds.add(version.characterId())) {
-                    continue;
-                }
-                result.add(new CustomerOwnedCharacterResponse(
-                        version.characterId(),
-                        version.characterName(),
-                        version.previewGifUrl(),
-                        version.frameCount(),
-                        version.frameDelayMs(),
-                        subscription.orderId(),
-                        product.productId(),
-                        sourcePlanName,
-                        BigDecimal.ZERO,
-                        subscription.activatedAt(),
-                        true
-                ));
-            }
-        }
-
-        log.info("Returned owned characters for customer [customerId={}] [count={}] [allAccess={}]",
-                customerId, result.size(), activeAllAccess.isPresent());
+        log.info("Returned owned characters for customer [customerId={}] [count={}]",
+                customerId, result.size());
         return result;
     }
 }
