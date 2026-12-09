@@ -47,11 +47,36 @@ public interface LedInstanceFulfillmentPort {
     );
 
     /**
-     * Reverts an LED hardware unit from IN_TRANSIT back to IN_STOCK (e.g. upon unlinking/cancellation).
+     * Reverts an LED hardware unit from IN_TRANSIT or RETURNED back to IN_STOCK
+     * (e.g. upon unlinking, cancellation, or intact return refund).
      *
      * @param instanceId hardware instance identifier
      */
     void releaseToStock(Long instanceId);
+
+    /**
+     * Transitions linked LED hardware units from IN_TRANSIT to RETURNED when delivery fails
+     * or the parcel is returned to the warehouse.
+     */
+    default int markReturned(Collection<Long> instanceIds) {
+        return 0;
+    }
+
+    /**
+     * Transitions damaged LED hardware units from IN_TRANSIT or RETURNED to DECOMMISSIONED
+     * during staff return inspection.
+     */
+    default int markDecommissioned(Collection<Long> instanceIds) {
+        return 0;
+    }
+
+    /**
+     * Transitions intact returned LED hardware units from RETURNED back to IN_TRANSIT
+     * when staff prepares the order for redelivery.
+     */
+    default int markInTransitForRedelivery(Collection<Long> instanceIds) {
+        return 0;
+    }
 
     /**
      * PERF-05: up to {@code limit} IN_STOCK units of a model (fulfillment screen candidates), lowest id first.

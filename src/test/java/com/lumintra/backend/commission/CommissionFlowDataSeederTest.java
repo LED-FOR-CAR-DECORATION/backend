@@ -179,6 +179,7 @@ class CommissionFlowDataSeederTest {
         });
 
         when(commissionRequestRepository.count()).thenReturn(0L);
+        when(commissionRequestRepository.existsByTitle(CommissionFlowDataSeeder.DEC_DAILY_SENTINEL_TITLE)).thenReturn(true);
         when(tierRepository.findByIsCustomTrueAndIsActiveTrue()).thenReturn(Optional.of(customTier));
         when(customerLookupService.findProfileByEmail("customer@lumintra.com"))
                 .thenReturn(Optional.of(new CustomerProfileSnapshot(42L, "Test Customer", "0901234567", "customer@lumintra.com")));
@@ -328,6 +329,7 @@ class CommissionFlowDataSeederTest {
                         existingAddon, existingVariants, existingNotes, existingGif));
         when(tierRepository.findByIsCustomTrueAndIsActiveTrue()).thenReturn(Optional.of(customTier));
         when(commissionRequestRepository.count()).thenReturn(10L);
+        when(commissionRequestRepository.existsByTitle(CommissionFlowDataSeeder.DEC_DAILY_SENTINEL_TITLE)).thenReturn(true);
 
         seeder.run(new DefaultApplicationArguments());
 
@@ -348,5 +350,67 @@ class CommissionFlowDataSeederTest {
         verify(configRepository, never()).save(any());
         verify(commissionRequestRepository, never()).saveAndFlush(any());
         verifyNoInteractions(paymentSessionPort, customerLookupService);
+    }
+
+    @Test
+    @DisplayName("Flow 3 Seeder [N]: When base scenarios exist without December daily sentinel, seeds 1 commission per day across December")
+    void run_existingCommissionsWithoutDecemberDaily_seedsEvenlyAcrossDecember() {
+        when(configRepository.findActiveWithActiveOptions())
+                .thenReturn(List.of(formatTypeConfig, matrixSizeConfig, frameRangeConfig));
+        when(configRepository.existsByRuleKeyIgnoreCase(anyString())).thenReturn(true);
+        when(tierRepository.findByIsCustomTrueAndIsActiveTrue()).thenReturn(Optional.of(customTier));
+        when(commissionRequestRepository.count()).thenReturn(10L);
+        when(commissionRequestRepository.existsByTitle(CommissionFlowDataSeeder.DEC_DAILY_SENTINEL_TITLE)).thenReturn(false);
+
+        when(customerLookupService.findProfileByEmail("customer@lumintra.com"))
+                .thenReturn(Optional.of(new CustomerProfileSnapshot(42L, "Test Customer", "0901234567", "customer@lumintra.com")));
+        when(employeeLookupService.findActiveStaffEmployeeIds()).thenReturn(List.of(12L));
+        when(employeeLookupService.findProfilesByEmployeeIds(List.of(12L)))
+                .thenReturn(Map.of(12L, new EmployeeProfileSnapshot(12L, "Test Staff", "staff@lumintra.com")));
+        when(employeeLookupService.findActiveDesigners())
+                .thenReturn(List.of(new EmployeeProfileSnapshot(15L, "Test Designer", "designer@lumintra.com")));
+
+        AtomicLong nextCommissionId = new AtomicLong(500L);
+        List<CommissionRequestEntity> createdCommissions = new ArrayList<>();
+        when(commissionRequestRepository.saveAndFlush(any(CommissionRequestEntity.class))).thenAnswer(inv -> {
+            CommissionRequestEntity req = inv.getArgument(0);
+            if (req.getCommissionId() == null) {
+                req.setCommissionId(nextCommissionId.getAndIncrement());
+                createdCommissions.add(req);
+            }
+            return req;
+        });
+        when(commissionRequestRepository.save(any(CommissionRequestEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AtomicLong nextSubmissionId = new AtomicLong(600L);
+        when(submissionRepository.saveAndFlush(any(CommissionSubmissionEntity.class))).thenAnswer(inv -> {
+            CommissionSubmissionEntity sub = inv.getArgument(0);
+            if (sub.getSubmissionId() == null) {
+                sub.setSubmissionId(nextSubmissionId.getAndIncrement());
+            }
+            return sub;
+        });
+
+        seeder.run(new DefaultApplicationArguments());
+
+        java.time.ZoneId vnZone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+        java.time.LocalDate todayVn = java.time.LocalDate.now(vnZone);
+        java.time.YearMonth decYm = java.time.YearMonth.of(todayVn.getYear(), 12);
+        int maxDay = todayVn.getMonthValue() == 12 ? todayVn.getDayOfMonth() : decYm.lengthOfMonth();
+
+        assertThat(createdCommissions).hasSize(maxDay);
+        assertThat(createdCommissions.get(0).getTitle()).isEqualTo(CommissionFlowDataSeeder.DEC_DAILY_SENTINEL_TITLE);
+
+        ArgumentCaptor<Instant> createdAtCaptor = ArgumentCaptor.forClass(Instant.class);
+        verify(commissionRequestRepository, times(maxDay))
+                .updateTimestampsForSeed(anyLong(), createdAtCaptor.capture(), any(Instant.class));
+        List<Integer> days = createdAtCaptor.getAllValues().stream()
+                .map(ts -> ts.atZone(vnZone).getDayOfMonth())
+                .distinct()
+                .sorted()
+                .toList();
+        assertThat(days).hasSize(maxDay);
+        assertThat(days.get(0)).isEqualTo(1);
+        assertThat(days.get(days.size() - 1)).isEqualTo(maxDay);
     }
 }

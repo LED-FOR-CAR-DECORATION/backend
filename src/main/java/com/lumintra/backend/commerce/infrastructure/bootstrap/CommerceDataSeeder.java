@@ -42,6 +42,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -65,6 +66,8 @@ public class CommerceDataSeeder implements ApplicationRunner {
     private static final String WEBHOOK_TEST_SEED_MARKER_SUFFIX = "SEED0011";
     private static final String WARRANTY_ORDERS_SEED_MARKER_SUFFIX = "SEED0012";
     private static final String DASHBOARD_SALES_SEED_MARKER_SUFFIX = "SALES001";
+    private static final String DECEMBER_DAILY_SEED_MARKER_SUFFIX = "DEC26D01";
+    private static final ZoneId REPORTING_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final String LEGACY_SEED_TRACKING_URL_PREFIX = "https://ahamove.com/tracking/";
     private static final String AHAMOVE_TRACKING_URL_PREFIX = "https://expressstg.ahamove.com/s/";
 
@@ -110,6 +113,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
         seedWebhookTestOrder(customerId, customer, products);
         seedWarrantyAndAdditionalOrders(customerId, customer, products);
         seedDashboardSalesHistory(customer, products);
+        seedDecemberDailyOrders(customer, products);
         normalizeLegacySeedTrackingUrls();
         seedSubscriptionAndOwnership(customerId, products);
 
@@ -839,36 +843,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
         ProductSnapshot sub1 = subs.size() > 1 ? subs.get(1) : sub0;
 
         // Track digital/bundle products already bought per customer so no customer ever buys duplicates.
-        Map<Long, Set<Long>> usedDigitalByCustomer = new HashMap<>();
-        Long primaryId = primaryCustomer.customerId();
-        if (chars.size() >= 7) {
-            // Reserve characters already seeded in primary customer's Orders 3, 9, 12 + Combo1/Combo2 characters
-            // so primary test customer can still demo purchasing Combo 1 and Combo 2 cleanly.
-            Set<Long> primaryReserved = usedDigitalByCustomer.computeIfAbsent(primaryId, ignored -> new HashSet<>());
-            for (int reservedIdx : new int[]{0, 1, 3, 4, 5, 6, 8, 9}) {
-                if (reservedIdx < chars.size() && chars.get(reservedIdx).productId() != null) {
-                    primaryReserved.add(chars.get(reservedIdx).productId());
-                }
-            }
-            if (bundle0 != null && bundle0.productId() != null) {
-                primaryReserved.add(bundle0.productId());
-            }
-            if (bundle1 != null && bundle1.productId() != null) {
-                primaryReserved.add(bundle1.productId());
-            }
-            if (sub0 != null && sub0.productId() != null) {
-                primaryReserved.add(sub0.productId());
-            }
-            if (sub1 != null && sub1.productId() != null) {
-                primaryReserved.add(sub1.productId());
-            }
-        }
-        if (customerPool.size() > 1 && chars.size() > 2 && chars.get(2).productId() != null) {
-            // Customer 2 already purchased chars[2] in Order 15
-            usedDigitalByCustomer
-                    .computeIfAbsent(customerPool.get(1).customerId(), ignored -> new HashSet<>())
-                    .add(chars.get(2).productId());
-        }
+        Map<Long, Set<Long>> usedDigitalByCustomer = buildUsedDigitalByCustomer(primaryCustomer, customerPool, products);
 
         int seq = 1;
 
@@ -998,6 +973,158 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 seq - 1, prev3Ym, currentYm);
     }
 
+    private void seedDecemberDailyOrders(
+            CustomerProfileSnapshot primaryCustomer,
+            ProductSeedContext products) {
+        if (paymentTransactionRepository.existsByTransactionCodeEndingWith(DECEMBER_DAILY_SEED_MARKER_SUFFIX)) {
+            log.info("December daily sales orders already seeded [marker=*{}]. Skipping.",
+                    DECEMBER_DAILY_SEED_MARKER_SUFFIX);
+            return;
+        }
+
+        List<CustomerProfileSnapshot> customerPool = resolveSalesCustomerPool(primaryCustomer);
+        LocalDate todayVn = LocalDate.now(REPORTING_ZONE);
+        YearMonth decYm = YearMonth.of(todayVn.getYear(), 12);
+        int maxDay = todayVn.getMonthValue() == 12 ? todayVn.getDayOfMonth() : decYm.lengthOfMonth();
+
+        List<ProductSnapshot> leds = products.ledProducts();
+        List<ProductSnapshot> chars = products.characterProducts();
+        List<ProductSnapshot> bundles = products.bundleProducts();
+        List<ProductSnapshot> subs = products.subscriptionProducts();
+
+        ProductSnapshot led0 = pickAt(leds, 0);
+        ProductSnapshot led1 = pickAt(leds, 1);
+        ProductSnapshot led2 = pickAt(leds, 2);
+        ProductSnapshot bundle0 = bundles.isEmpty() ? null : bundles.get(0);
+        ProductSnapshot bundle1 = bundles.size() > 1 ? bundles.get(1) : bundle0;
+        ProductSnapshot sub0 = pickAt(subs, 0);
+        ProductSnapshot sub1 = subs.size() > 1 ? subs.get(1) : sub0;
+
+        Map<Long, Set<Long>> usedDigitalByCustomer = buildUsedDigitalByCustomer(primaryCustomer, customerPool, products);
+        Set<Long> physicalProductIds = new HashSet<>();
+        for (ProductSnapshot led : leds) {
+            if (led != null && led.productId() != null) {
+                physicalProductIds.add(led.productId());
+            }
+        }
+
+        int seq = 1;
+        for (int day = 1; day <= maxDay; day++) {
+            // Morning order (10:15 +07:00): steady hardware or mixed LED + digital/bundle
+            CustomerProfileSnapshot morningCustomer = pickCustomer(customerPool, day);
+            Instant morningAt = decYm.atDay(day).atTime(10, 15).atZone(REPORTING_ZONE).toInstant();
+            ProductSnapshot morningLed = pickAt(leds, day - 1);
+            int morningQty = (day % 2 == 0) ? 2 : 1;
+
+            List<ItemSeed> morningItems;
+            if (day % 3 == 0 && bundle0 != null && !morningCustomer.customerId().equals(primaryCustomer.customerId())) {
+                ProductSnapshot targetBundle = (day % 2 == 0) ? bundle1 : bundle0;
+                morningItems = buildSalesItems(morningCustomer, usedDigitalByCustomer, morningLed,
+                        item(morningLed, 1),
+                        uniqueSingleProduct(morningCustomer, targetBundle, usedDigitalByCustomer, led1));
+            } else if (day % 2 == 0) {
+                morningItems = buildSalesItems(morningCustomer, usedDigitalByCustomer, morningLed,
+                        item(morningLed, morningQty),
+                        uniqueDigitalItem(morningCustomer, chars, day, usedDigitalByCustomer));
+            } else {
+                morningItems = buildItems(item(morningLed, morningQty),
+                        day % 5 == 0 ? item(pickAt(leds, day), 1) : null);
+            }
+            String morningCode = String.format("DEC26D%02d", seq++);
+            seedTimedCompletedOrder(
+                    morningCode,
+                    morningCustomer,
+                    morningAt,
+                    resolveOrderTypeFromItems(morningItems, physicalProductIds),
+                    morningItems
+            );
+
+            // Afternoon order (15:45 +07:00): rotating character, subscription, bundle, or secondary LED
+            CustomerProfileSnapshot afternoonCustomer = pickCustomer(customerPool, day + 1);
+            Instant afternoonAt = decYm.atDay(day).atTime(15, 45).atZone(REPORTING_ZONE).toInstant();
+            ProductSnapshot afternoonLed = pickAt(leds, day);
+
+            List<ItemSeed> afternoonItems;
+            if (day % 4 == 0 && sub0 != null && !afternoonCustomer.customerId().equals(primaryCustomer.customerId())) {
+                ProductSnapshot targetSub = (day % 8 == 0) ? sub1 : sub0;
+                afternoonItems = buildSalesItems(afternoonCustomer, usedDigitalByCustomer, afternoonLed,
+                        uniqueSingleProduct(afternoonCustomer, targetSub, usedDigitalByCustomer, null),
+                        uniqueDigitalItem(afternoonCustomer, chars, day + 2, usedDigitalByCustomer));
+            } else if (!afternoonCustomer.customerId().equals(primaryCustomer.customerId()) && !chars.isEmpty()) {
+                afternoonItems = buildSalesItems(afternoonCustomer, usedDigitalByCustomer, afternoonLed,
+                        uniqueDigitalItem(afternoonCustomer, chars, day + 1, usedDigitalByCustomer),
+                        uniqueDigitalItem(afternoonCustomer, chars, day + 4, usedDigitalByCustomer));
+            } else {
+                afternoonItems = buildItems(item(afternoonLed, 1), item(led2 != null ? led2 : led0, 1));
+            }
+            String afternoonCode = String.format("DEC26D%02d", seq++);
+            seedTimedCompletedOrder(
+                    afternoonCode,
+                    afternoonCustomer,
+                    afternoonAt,
+                    resolveOrderTypeFromItems(afternoonItems, physicalProductIds),
+                    afternoonItems
+            );
+        }
+
+        log.info("Seeded {} December daily orders evenly across days 1..{} of {}.",
+                seq - 1, maxDay, decYm);
+    }
+
+    private OrderType resolveOrderTypeFromItems(List<ItemSeed> items, Set<Long> physicalProductIds) {
+        boolean hasPhysical = items.stream().anyMatch(i -> physicalProductIds.contains(i.productId()));
+        boolean hasNonPhysical = items.stream().anyMatch(i -> !physicalProductIds.contains(i.productId()));
+        if (hasPhysical && hasNonPhysical) {
+            return OrderType.MIXED;
+        }
+        return hasPhysical ? OrderType.PHYSICAL : OrderType.DIGITAL;
+    }
+
+    private Map<Long, Set<Long>> buildUsedDigitalByCustomer(
+            CustomerProfileSnapshot primaryCustomer,
+            List<CustomerProfileSnapshot> customerPool,
+            ProductSeedContext products) {
+        List<ProductSnapshot> chars = products.characterProducts();
+        List<ProductSnapshot> bundles = products.bundleProducts();
+        List<ProductSnapshot> subs = products.subscriptionProducts();
+        ProductSnapshot bundle0 = bundles.isEmpty() ? null : bundles.get(0);
+        ProductSnapshot bundle1 = bundles.size() > 1 ? bundles.get(1) : bundle0;
+        ProductSnapshot sub0 = pickAt(subs, 0);
+        ProductSnapshot sub1 = subs.size() > 1 ? subs.get(1) : sub0;
+
+        Map<Long, Set<Long>> usedDigitalByCustomer = new HashMap<>();
+        Long primaryId = primaryCustomer.customerId();
+        if (chars.size() >= 7) {
+            // Reserve characters already seeded in primary customer's Orders 3, 9, 12 + Combo1/Combo2 characters
+            // so primary test customer can still demo purchasing Combo 1 and Combo 2 cleanly.
+            Set<Long> primaryReserved = usedDigitalByCustomer.computeIfAbsent(primaryId, ignored -> new HashSet<>());
+            for (int reservedIdx : new int[]{0, 1, 3, 4, 5, 6, 8, 9}) {
+                if (reservedIdx < chars.size() && chars.get(reservedIdx).productId() != null) {
+                    primaryReserved.add(chars.get(reservedIdx).productId());
+                }
+            }
+            if (bundle0 != null && bundle0.productId() != null) {
+                primaryReserved.add(bundle0.productId());
+            }
+            if (bundle1 != null && bundle1.productId() != null) {
+                primaryReserved.add(bundle1.productId());
+            }
+            if (sub0 != null && sub0.productId() != null) {
+                primaryReserved.add(sub0.productId());
+            }
+            if (sub1 != null && sub1.productId() != null) {
+                primaryReserved.add(sub1.productId());
+            }
+        }
+        if (customerPool.size() > 1 && chars.size() > 2 && chars.get(2).productId() != null) {
+            // Customer 2 already purchased chars[2] in Order 15
+            usedDigitalByCustomer
+                    .computeIfAbsent(customerPool.get(1).customerId(), ignored -> new HashSet<>())
+                    .add(chars.get(2).productId());
+        }
+        return usedDigitalByCustomer;
+    }
+
     private List<CustomerProfileSnapshot> resolveSalesCustomerPool(CustomerProfileSnapshot primaryCustomer) {
         List<CustomerProfileSnapshot> pool = new ArrayList<>();
         pool.add(primaryCustomer);
@@ -1106,11 +1233,23 @@ public class CommerceDataSeeder implements ApplicationRunner {
         if (items.isEmpty()) {
             return seq;
         }
+        seedTimedCompletedOrder(String.format("SALES%03d", seq), customer, orderCreatedAt, orderType, items);
+        return seq + 1;
+    }
+
+    private void seedTimedCompletedOrder(
+            String codeSuffix,
+            CustomerProfileSnapshot customer,
+            Instant orderCreatedAt,
+            OrderType orderType,
+            List<ItemSeed> items) {
+        if (items.isEmpty()) {
+            return;
+        }
         BigDecimal totalAmount = items.stream()
                 .map(i -> i.unitPrice().multiply(BigDecimal.valueOf(i.quantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        String codeSuffix = String.format("SALES%03d", seq);
         String recipientName = customer.fullName() != null && !customer.fullName().isBlank()
                 ? customer.fullName() : "Khách hàng Lumintra";
         String recipientPhone = customer.phone() != null && !customer.phone().isBlank()
@@ -1143,7 +1282,6 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 new PaymentSeed(codeSuffix, PaymentStatus.SUCCESS, orderCreatedAt.plus(10, ChronoUnit.MINUTES))
         );
         orderRepository.updateTimestampsForSeed(savedOrder.getOrderId(), orderCreatedAt);
-        return seq + 1;
     }
 
     private void migrateLegacySeedTransactionCodes() {

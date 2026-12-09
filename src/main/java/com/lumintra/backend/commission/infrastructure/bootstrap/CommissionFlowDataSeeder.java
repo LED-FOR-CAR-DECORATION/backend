@@ -50,6 +50,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -77,6 +80,11 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
     public static final String RULE_GIF_EXPORT_PROFILE = "GIF_EXPORT_PROFILE";
 
     private static final String PRIVATE_SEED_PREFIX = "commissions/seed/";
+    public static final String DEC_DAILY_SENTINEL_TITLE = "Cá Koi Ánh Trăng Tuần Hoàn";
+    private static final ZoneId REPORTING_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final String SEED_CUSTOMER_2_EMAIL = "minhanh.nguyen@gmail.com";
+    private static final String SEED_CUSTOMER_3_EMAIL = "quocbao.tran@gmail.com";
+    private static final String SEED_CUSTOMER_4_EMAIL = "thaovy.le@gmail.com";
 
     private final CommissionPriceConfigRepository configRepository;
     private final CommissionPricingTierRepository tierRepository;
@@ -117,8 +125,10 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         CommissionPriceOptionEntity animatedGifOption = findOption(configsByKey.get("FORMAT_TYPE"), "ANIMATED_GIF");
         seedCustomPricingRules(configsByKey, animatedGifOption);
 
-        if (commissionRequestRepository.count() > 0) {
-            log.info("Commission requests already exist in database. Skipping Flow 3 sample ticket seeding.");
+        boolean seedBaseScenarios = commissionRequestRepository.count() == 0;
+        boolean seedDecemberDaily = !commissionRequestRepository.existsByTitle(DEC_DAILY_SENTINEL_TITLE);
+        if (!seedBaseScenarios && !seedDecemberDaily) {
+            log.info("Commission requests and December daily commissions already exist in database. Skipping Flow 3 seeding.");
             return;
         }
 
@@ -135,7 +145,12 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         }
 
         PricingContext pricingContext = new PricingContext(customTier, configsByKey);
-        seedCommissionScenarios(customer.customerId(), staffEmployeeId, designerEmployeeId, pricingContext);
+        if (seedBaseScenarios) {
+            seedCommissionScenarios(customer.customerId(), staffEmployeeId, designerEmployeeId, pricingContext);
+        }
+        if (seedDecemberDaily) {
+            seedDecemberDailyCommissions(customer, staffEmployeeId, designerEmployeeId, pricingContext);
+        }
 
         log.info("Flow 3 Commission seed data verification complete [customerId={}] [staffId={}] [designerId={}].",
                 customer.customerId(), staffEmployeeId, designerEmployeeId);
@@ -569,6 +584,196 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         ));
     }
 
+    private void seedDecemberDailyCommissions(
+            CustomerProfileSnapshot primaryCustomer,
+            Long staffEmployeeId,
+            Long designerEmployeeId,
+            PricingContext ctx) {
+        LocalDate todayVn = LocalDate.now(REPORTING_ZONE);
+        YearMonth decYm = YearMonth.of(todayVn.getYear(), 12);
+        int maxDay = todayVn.getMonthValue() == 12 ? todayVn.getDayOfMonth() : decYm.lengthOfMonth();
+
+        List<CustomerProfileSnapshot> customerPool = resolveCustomerPool(primaryCustomer);
+        List<DecemberCommissionSpec> specs = buildDecemberCommissionSpecs();
+
+        for (int day = 1; day <= maxDay; day++) {
+            DecemberCommissionSpec spec = specs.get((day - 1) % specs.size());
+            String title = day <= specs.size()
+                    ? spec.title()
+                    : spec.title() + " (Ngày " + day + ")";
+
+            CustomerProfileSnapshot targetCustomer = customerPool.get((day - 1) % customerPool.size());
+            Instant createdAt = decYm.atDay(day).atTime(11, 30).atZone(REPORTING_ZONE).toInstant();
+            Instant updatedAt = createdAt.plus(3, ChronoUnit.HOURS);
+
+            ComputedBreakdown breakdown = spec.animated()
+                    ? ctx.buildBreakdown(
+                            ctx.single("FORMAT_TYPE", "ANIMATED_GIF"),
+                            ctx.single("MATRIX_SIZE", spec.matrixSize()),
+                            ctx.single("FRAME_RANGE", spec.frameRange()),
+                            ctx.multi(RULE_ADDON_EXTRAS, spec.addons()),
+                            ctx.quantity(RULE_EXTRA_VARIANTS, spec.extraVariants()))
+                    : ctx.buildBreakdown(
+                            ctx.single("FORMAT_TYPE", "STATIC_IMAGE"),
+                            ctx.single("MATRIX_SIZE", spec.matrixSize()),
+                            ctx.multi(RULE_ADDON_EXTRAS, spec.addons()),
+                            ctx.quantity(RULE_EXTRA_VARIANTS, spec.extraVariants()));
+
+            Long assignedDesigner = spec.status() == CommissionStatus.PAID ? null : designerEmployeeId;
+            CommissionRequestEntity saved = saveCommission(
+                    targetCustomer.customerId(),
+                    title,
+                    spec.description(),
+                    spec.matrixSize(),
+                    spec.status(),
+                    staffEmployeeId,
+                    assignedDesigner,
+                    spec.revisionsUsed(),
+                    breakdown
+            );
+
+            if (spec.extraRevisionFee().compareTo(BigDecimal.ZERO) > 0) {
+                saved.setExtraRevisionFee(spec.extraRevisionFee());
+                saved.setTotalPrice(saved.getInitialPrice().add(spec.extraRevisionFee()));
+                saved = commissionRequestRepository.save(saved);
+            }
+
+            addSystemUnlockMessage(saved);
+            if (spec.status() == CommissionStatus.PREVIEW_DELIVERED && designerEmployeeId != null) {
+                saved.setAutoCompleteAt(updatedAt.plus(5, ChronoUnit.DAYS));
+                CommissionSubmissionEntity approved = saveSubmission(
+                        saved.getCommissionId(),
+                        designerEmployeeId,
+                        1,
+                        PRIVATE_SEED_PREFIX + spec.mediaFile(),
+                        "Bản hoàn thiện bước xem trước phục vụ kiểm tra hiển thị LED.",
+                        CommissionSubmissionStatus.STAFF_APPROVED,
+                        staffEmployeeId,
+                        "Đạt kiểm duyệt nội bộ.",
+                        updatedAt.minus(30, ChronoUnit.MINUTES),
+                        updatedAt
+                );
+                addChatMessage(
+                        saved.getCommissionId(),
+                        staffEmployeeId != null ? staffEmployeeId : designerEmployeeId,
+                        CommissionMessageSenderRole.STAFF,
+                        CommissionMessageType.DELIVERABLE_CARD,
+                        "Bản xem trước đã vượt qua kiểm duyệt chất lượng.",
+                        approved.getImageUrl(),
+                        deliverableMetadataJson(approved)
+                );
+                saved = commissionRequestRepository.save(saved);
+            } else if (spec.status() == CommissionStatus.COMPLETED && designerEmployeeId != null) {
+                CommissionSubmissionEntity accepted = saveSubmission(
+                        saved.getCommissionId(),
+                        designerEmployeeId,
+                        1,
+                        PRIVATE_SEED_PREFIX + spec.mediaFile(),
+                        "Tác phẩm pixel hoàn thiện theo kích thước " + spec.matrixSize() + ".",
+                        CommissionSubmissionStatus.CUSTOMER_ACCEPTED,
+                        staffEmployeeId,
+                        "Đã duyệt và bàn giao.",
+                        updatedAt.minus(1, ChronoUnit.HOURS),
+                        updatedAt
+                );
+                saved.setApprovedSubmissionId(accepted.getSubmissionId());
+                saved = commissionRequestRepository.save(saved);
+            } else if (spec.status() == CommissionStatus.INTERNAL_REVIEW && designerEmployeeId != null) {
+                saveSubmission(
+                        saved.getCommissionId(),
+                        designerEmployeeId,
+                        1,
+                        PRIVATE_SEED_PREFIX + spec.mediaFile(),
+                        "Bản dựng nháp chờ duyệt nội bộ.",
+                        CommissionSubmissionStatus.PENDING_STAFF_REVIEW,
+                        null,
+                        null,
+                        null,
+                        null
+                );
+            }
+
+            commissionRequestRepository.updateTimestampsForSeed(saved.getCommissionId(), createdAt, updatedAt);
+        }
+
+        log.info("Seeded {} December daily commissions evenly across days 1..{} of {}.",
+                maxDay, maxDay, decYm);
+    }
+
+    private List<CustomerProfileSnapshot> resolveCustomerPool(CustomerProfileSnapshot primaryCustomer) {
+        List<CustomerProfileSnapshot> pool = new ArrayList<>();
+        pool.add(primaryCustomer);
+        customerLookupService.findProfileByEmail(SEED_CUSTOMER_2_EMAIL).ifPresent(pool::add);
+        customerLookupService.findProfileByEmail(SEED_CUSTOMER_3_EMAIL).ifPresent(pool::add);
+        customerLookupService.findProfileByEmail(SEED_CUSTOMER_4_EMAIL).ifPresent(pool::add);
+        return pool;
+    }
+
+    private List<DecemberCommissionSpec> buildDecemberCommissionSpecs() {
+        return List.of(
+                new DecemberCommissionSpec(
+                        DEC_DAILY_SENTINEL_TITLE,
+                        "Đôi cá Koi bơi vòng tròn ánh bạc trên nền xanh đêm dùng cho LED kính hậu.",
+                        "32x64", true, "6-15", List.of("COMMERCIAL_LICENSE"), 1,
+                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, "hologram-fox-final.webp"),
+                new DecemberCommissionSpec(
+                        "Đèn Lồng Phố Cổ Lung Linh",
+                        "Chuỗi đèn lồng đỏ vàng nhấp nháy nhẹ nhàng phong cách lễ hội cuối năm.",
+                        "32x32", true, "1-5", List.of("PARALLAX_EFFECT"), 0,
+                        CommissionStatus.COMPLETED, 1, new BigDecimal("50000.00"), "sakura-mood.webp"),
+                new DecemberCommissionSpec(
+                        "Tia Chớp Tím Cyberpunk",
+                        "Hiệu ứng tia sét neon tím chạy dọc khung viền ma trận 64x64.",
+                        "64x64", true, "16-30", List.of("PARALLAX_EFFECT", "COMMERCIAL_LICENSE"), 1,
+                        CommissionStatus.PREVIEW_DELIVERED, 0, BigDecimal.ZERO, "oni-glow.webp"),
+                new DecemberCommissionSpec(
+                        "Mèo Thần Tài Vẫy Tay",
+                        "Biểu tượng mèo may mắn phong cách pixel sắc nét trang trí cửa hàng.",
+                        "32x64", true, "6-15", List.of("SOURCE_FILE_ASEPRITE"), 0,
+                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, "shiba-pose-ref.webp"),
+                new DecemberCommissionSpec(
+                        "Cánh Quạt Turbo Phát Sáng",
+                        "Cánh quạt tua-bin xoay đều kèm vệt sáng xanh ngọc cho màn hình taplo.",
+                        "64x64", true, "6-15", List.of("COMMERCIAL_LICENSE"), 1,
+                        CommissionStatus.IN_PROGRESS, 0, BigDecimal.ZERO, "turbo-gauges-v2.webp"),
+                new DecemberCommissionSpec(
+                        "Bảng Tên Quán Cà Phê Đêm",
+                        "Ly cà phê bốc khói phong cách tối giản có viền chữ phát sáng.",
+                        "32x64", false, "1-5", List.of("SOURCE_FILE_ASEPRITE"), 0,
+                        CommissionStatus.COMPLETED, 1, new BigDecimal("40000.00"), "cyber-palette.webp"),
+                new DecemberCommissionSpec(
+                        "Rồng Lửa Pixel Cuộn Tròn",
+                        "Linh vật rồng phong cách arcade chuyển động rực lửa 64x64.",
+                        "64x64", true, "16-30", List.of("PARALLAX_EFFECT", "COMMERCIAL_LICENSE"), 2,
+                        CommissionStatus.INTERNAL_REVIEW, 0, BigDecimal.ZERO, "oni-front.webp"),
+                new DecemberCommissionSpec(
+                        "Đuôi Xe Đua Drift Ban Đêm",
+                        "Hoạt ảnh dải đèn hậu đỏ chạy vệt tốc độ dùng cho LED sau kính xe.",
+                        "32x64", true, "6-15", List.of("COMMERCIAL_LICENSE"), 0,
+                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, "rx7-tail-lights.webp"),
+                new DecemberCommissionSpec(
+                        "Bầu Trời Sao Băng Mùa Đông",
+                        "Khung cảnh sao băng lướt qua dãy núi tuyết tối giản tông xanh lạnh.",
+                        "32x32", true, "6-15", List.of("PARALLAX_EFFECT"), 0,
+                        CommissionStatus.PAID, 0, BigDecimal.ZERO, "ghost-chaser-v1.webp"),
+                new DecemberCommissionSpec(
+                        "Huy Hiệu Mecha Khiên Năng Lượng",
+                        "Huy hiệu giáp chiến cơ với viền sáng tương phản cao.",
+                        "64x64", false, "1-5", List.of("SOURCE_FILE_ASEPRITE"), 1,
+                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, "mecha-core.webp"),
+                new DecemberCommissionSpec(
+                        "Đồng Hồ Đếm Ngược Năm Mới",
+                        "Hiệu ứng pháo hoa pixel kết hợp khung số đếm ngược rực rỡ.",
+                        "32x64", true, "16-30", List.of("COMMERCIAL_LICENSE"), 0,
+                        CommissionStatus.IN_PROGRESS, 0, BigDecimal.ZERO, "turbo-gauges-v1.webp"),
+                new DecemberCommissionSpec(
+                        "Sóng Âm Nhạc Sàn Disco",
+                        "Cột sóng âm thanh nhảy nhịp theo phong cách điện tử retro.",
+                        "32x32", true, "6-15", List.of("PARALLAX_EFFECT"), 0,
+                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, "oni-swatch.webp")
+        );
+    }
+
     private CommissionRequestEntity saveCommission(
             Long customerId,
             String title,
@@ -853,4 +1058,18 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
     ) {}
 
     private record AttachmentSeed(String imageUrl, String caption) {}
+
+    private record DecemberCommissionSpec(
+            String title,
+            String description,
+            String matrixSize,
+            boolean animated,
+            String frameRange,
+            List<String> addons,
+            int extraVariants,
+            CommissionStatus status,
+            int revisionsUsed,
+            BigDecimal extraRevisionFee,
+            String mediaFile
+    ) {}
 }

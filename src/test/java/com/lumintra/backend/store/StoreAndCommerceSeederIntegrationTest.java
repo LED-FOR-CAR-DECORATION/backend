@@ -148,7 +148,7 @@ class StoreAndCommerceSeederIntegrationTest {
 
         // Verify store catalog counts
         assertThat(tagRepository.count()).isEqualTo(12);
-        assertThat(productRepository.count()).isEqualTo(19);
+        assertThat(productRepository.count()).isEqualTo(18);
         assertThat(ledModelRepository.count()).isEqualTo(3);
         assertThat(characterRepository.count()).isEqualTo(10);
         assertThat(characterRepository.findAll())
@@ -156,23 +156,29 @@ class StoreAndCommerceSeederIntegrationTest {
         assertThat(characterVersionRepository.count()).isEqualTo(10);
         assertThat(bundleRepository.count()).isEqualTo(2);
         assertThat(bundleItemRepository.count()).isEqualTo(6);
-        assertThat(subscriptionDetailRepository.count()).isEqualTo(4);
+        assertThat(subscriptionDetailRepository.count()).isEqualTo(3);
 
         ProductEntity ledPro = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_LED_PRO).orElseThrow();
         ProductEntity ledCompact = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_LED_COMPACT).orElseThrow();
         ProductEntity charFirst = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_CHAR_01).orElseThrow();
         ProductEntity charLast = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_CHAR_10).orElseThrow();
-        ProductEntity subVip = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_SUB_VIP).orElseThrow();
-        assertThat(subVip.getBasePrice()).isEqualByComparingTo("999999.00");
+        ProductEntity subStandard = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_SUB_STANDARD_30D).orElseThrow();
+        assertThat(subStandard.getBasePrice()).isEqualByComparingTo("399999.00");
 
         // Verify no shopping cart items are seeded for customers
         assertThat(cartRepository.count()).isZero();
         assertThat(cartItemRepository.count()).isZero();
 
-        // Verify orders & order items reference real seeded products across multiple months
+        // Verify orders & order items reference real seeded products across multiple months + December daily
+        java.time.LocalDate todayVn = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        int maxDecDay = todayVn.getMonthValue() == 12
+                ? todayVn.getDayOfMonth()
+                : java.time.YearMonth.of(todayVn.getYear(), 12).lengthOfMonth();
+        int expectedOrders = 37 + (maxDecDay * 2);
+
         List<OrderEntity> orders = orderRepository.findAll();
-        assertThat(orders).hasSize(37); // 10 lifecycle + 1 webhook + 2 primary warranty + 24 multi-month sales
-        assertThat(paymentTransactionRepository.count()).isEqualTo(37);
+        assertThat(orders).hasSize(expectedOrders);
+        assertThat(paymentTransactionRepository.count()).isEqualTo(expectedOrders);
 
         Set<Long> allSeededProductIds = productRepository.findAll().stream()
                 .map(ProductEntity::getProductId)
@@ -200,7 +206,7 @@ class StoreAndCommerceSeederIntegrationTest {
         // Verify subscription and owned characters reference real seeded records without duplicates
         List<CustomerSubscriptionEntity> subscriptions = customerSubscriptionRepository.findAll();
         assertThat(subscriptions).hasSize(1);
-        assertThat(subscriptions.get(0).getProductId()).isEqualTo(subVip.getProductId());
+        assertThat(subscriptions.get(0).getProductId()).isEqualTo(subStandard.getProductId());
 
         Long ownedLastVersionId = characterLookupService.findVersionIdByProductId(charLast.getProductId())
                 .orElseThrow();
@@ -223,16 +229,16 @@ class StoreAndCommerceSeederIntegrationTest {
         commerceDataSeeder.run(args);
 
         assertThat(tagRepository.count()).isEqualTo(12);
-        assertThat(productRepository.count()).isEqualTo(19);
+        assertThat(productRepository.count()).isEqualTo(18);
         assertThat(ledModelRepository.count()).isEqualTo(3);
         assertThat(characterVersionRepository.count()).isEqualTo(10);
         assertThat(bundleRepository.count()).isEqualTo(2);
         assertThat(bundleItemRepository.count()).isEqualTo(6);
-        assertThat(subscriptionDetailRepository.count()).isEqualTo(4);
+        assertThat(subscriptionDetailRepository.count()).isEqualTo(3);
         assertThat(cartRepository.count()).isZero();
         assertThat(cartItemRepository.count()).isZero();
-        assertThat(orderRepository.count()).isEqualTo(37);
-        assertThat(paymentTransactionRepository.count()).isEqualTo(37);
+        assertThat(orderRepository.count()).isEqualTo(expectedOrders);
+        assertThat(paymentTransactionRepository.count()).isEqualTo(expectedOrders);
         assertThat(customerSubscriptionRepository.count()).isEqualTo(1);
         assertThat(ownedCharacterRepository.count()).isEqualTo(expectedOwnedCount);
     }

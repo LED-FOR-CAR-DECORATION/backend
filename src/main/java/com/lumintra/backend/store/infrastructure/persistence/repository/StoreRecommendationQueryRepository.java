@@ -294,25 +294,21 @@ public class StoreRecommendationQueryRepository {
             }
         }
 
-        // 2. Active subscriptions & all-access character entitlement
+        // 2. Active subscriptions (all-character-access plans have been retired)
         Set<Long> activeSubscriptionProductIds = new HashSet<>();
         boolean hasAllAccessCharacters = false;
         String subsSql = """
-                SELECT cs.product_id, COALESCE(sd.all_access_characters, FALSE)
+                SELECT cs.product_id
                 FROM customer_subscription cs
-                LEFT JOIN subscription_detail sd ON sd.product_id = cs.product_id
                 WHERE cs.customer_id = :customerId
                   AND cs.status = 'ACTIVE'
                 """;
-        List<Object[]> subRows = entityManager.createNativeQuery(subsSql)
+        List<?> subRows = entityManager.createNativeQuery(subsSql)
                 .setParameter("customerId", customerId)
                 .getResultList();
-        for (Object[] row : subRows) {
-            if (row[0] != null) {
-                activeSubscriptionProductIds.add(toLong(row[0]));
-            }
-            if (Boolean.TRUE.equals(row[1])) {
-                hasAllAccessCharacters = true;
+        for (Object row : subRows) {
+            if (row != null) {
+                activeSubscriptionProductIds.add(toLong(row));
             }
         }
 

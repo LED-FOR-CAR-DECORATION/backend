@@ -8,5 +8,27 @@ public record SubscriptionDetailSnapshot(
         Integer durationDays,
         boolean allAccessCharacters,
         int maxCommissionRevisions,
-        int maxMobileProfiles
-) {}
+        int maxMobileProfiles,
+        int maxDiyDesigns
+) {
+    public SubscriptionDetailSnapshot(
+            Long productId,
+            String planCode,
+            String planName,
+            boolean isLifetime,
+            Integer durationDays,
+            boolean allAccessCharacters,
+            int maxCommissionRevisions,
+            int maxMobileProfiles) {
+        this(
+                productId,
+                planCode,
+                planName,
+                isLifetime,
+                durationDays,
+                allAccessCharacters,
+                maxCommissionRevisions,
+                maxMobileProfiles,
+                3);
+    }
+}

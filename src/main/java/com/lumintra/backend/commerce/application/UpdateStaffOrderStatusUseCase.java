@@ -2,8 +2,11 @@ package com.lumintra.backend.commerce.application;
 
 import com.lumintra.backend.commerce.api.request.UpdateStaffOrderStatusRequest;
 import com.lumintra.backend.commerce.api.response.StaffOrderStatusResponse;
+import com.lumintra.backend.commerce.domain.model.FulfillmentDeviceSnapshot;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
+import com.lumintra.backend.commerce.domain.model.OrderType;
 import com.lumintra.backend.commerce.domain.service.LedInstanceFulfillmentPort;
+import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderDeliveryEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemFulfillmentEntity;
@@ -16,6 +19,7 @@ import com.lumintra.backend.commerce.infrastructure.persistence.repository.Owned
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.PaymentTransactionRepository;
 import com.lumintra.backend.device.domain.service.LedInventoryService;
 import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
+import com.lumintra.backend.shared.exception.commerce.InsufficientStockException;
 import com.lumintra.backend.shared.exception.commerce.OrderNotFoundException;
 import com.lumintra.backend.shared.exception.commerce.OrderStatusTransitionException;
 import com.lumintra.backend.store.domain.model.BundleItemType;
@@ -83,24 +87,63 @@ public class UpdateStaffOrderStatusUseCase {
         OrderStatus previousStatus = order.getStatus();
         order.validateStaffTransition(targetStatus);
 
-        if (previousStatus == OrderStatus.DELIVERY_FAILED && targetStatus == OrderStatus.PROCESSING) {
-            orderDeliveryRepository.findByOrder_OrderId(orderId)
-                    .ifPresent(delivery -> delivery.validateRedeliveryAllowed());
+        OrderDeliveryEntity delivery = null;
+        if (previousStatus == OrderStatus.DELIVERY_FAILED
+                && (targetStatus == OrderStatus.PROCESSING || targetStatus == OrderStatus.REFUND)) {
+            delivery = orderDeliveryRepository.findByOrder_OrderId(orderId).orElse(null);
+        }
+
+        OrderStatus effectiveTargetStatus = targetStatus;
+        List<Long> intactRedeliveryInstanceIds = List.of();
+        Map<Long, Long> replacementStockToDeduct = Collections.emptyMap();
+
+        if (previousStatus == OrderStatus.DELIVERY_FAILED && targetStatus == OrderStatus.PROCESSING && delivery != null) {
+            delivery.validateRedeliveryAllowed();
+            if (order.getOrderType() != OrderType.DIGITAL) {
+                delivery.validateReturnInspected();
+
+                List<OrderItemEntity> orderItems = orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(orderId);
+                Map<Long, Long> requiredByModel = collectLedHardwareQuantities(orderId, orderItems);
+                long requiredTotal = requiredByModel.values().stream().mapToLong(Long::longValue).sum();
+
+                List<OrderItemFulfillmentEntity> linkedFulfillments =
+                        orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(orderId);
+                intactRedeliveryInstanceIds = linkedFulfillments.stream()
+                        .map(OrderItemFulfillmentEntity::getInstanceId)
+                        .filter(Objects::nonNull)
+                        .toList();
+
+                if (intactRedeliveryInstanceIds.size() < requiredTotal) {
+                    replacementStockToDeduct = computeMissingHardwareByModel(requiredByModel, intactRedeliveryInstanceIds);
+                    if (!replacementStockToDeduct.isEmpty()
+                            && !ledInventoryService.deductStocksIfAvailable(replacementStockToDeduct)) {
+                        throw new InsufficientStockException(
+                                "Insufficient LED stock to replace damaged hardware for redelivery.");
+                    }
+                    effectiveTargetStatus = OrderStatus.PARTIALLY_FULFILLED;
+                }
+            }
         }
 
         Instant updatedAt = Instant.now();
         int updatedRows = orderRepository.updateStatusIfCurrent(
                 orderId,
                 previousStatus,
-                targetStatus,
+                effectiveTargetStatus,
                 updatedAt
         );
         if (updatedRows == 0) {
             log.warn("Concurrent order status transition conflict [orderId={}] [expectedStatus={}] [targetStatus={}] [employeeAccountId={}]",
-                    orderId, previousStatus, targetStatus, employeeAccountId);
+                    orderId, previousStatus, effectiveTargetStatus, employeeAccountId);
             throw new OrderStatusTransitionException(
                     "Order status changed concurrently and can no longer transition from "
-                            + previousStatus + " to " + targetStatus + ".");
+                            + previousStatus + " to " + effectiveTargetStatus + ".");
+        }
+
+        if (previousStatus == OrderStatus.DELIVERY_FAILED
+                && targetStatus == OrderStatus.PROCESSING
+                && !intactRedeliveryInstanceIds.isEmpty()) {
+            ledInstanceFulfillmentPort.markInTransitForRedelivery(intactRedeliveryInstanceIds);
         }
 
         Map<Long, Long> restoredLedStocks = Collections.emptyMap();
@@ -110,15 +153,31 @@ public class UpdateStaffOrderStatusUseCase {
 
         if (targetStatus == OrderStatus.CANCELED || targetStatus == OrderStatus.REFUND) {
             List<OrderItemEntity> orderItems = orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(orderId);
-            restoredLedStocks = collectLedHardwareQuantities(orderId, orderItems);
-            if (!restoredLedStocks.isEmpty()) {
-                ledInventoryService.restoreStocks(restoredLedStocks);
-            }
+            boolean inspectedReturnRefund = previousStatus == OrderStatus.DELIVERY_FAILED
+                    && targetStatus == OrderStatus.REFUND
+                    && delivery != null
+                    && delivery.isReturnInspected();
 
             if (targetStatus == OrderStatus.REFUND) {
-                releasedInstances = releaseFulfilledLedInstances(orderId);
+                List<OrderItemFulfillmentEntity> fulfillments =
+                        orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(orderId);
+                if (inspectedReturnRefund) {
+                    // Only restore stock for intact units that remain linked; damaged units were already DECOMMISSIONED & unlinked.
+                    restoredLedStocks = collectModelQuantitiesFromFulfillments(fulfillments);
+                } else {
+                    restoredLedStocks = collectLedHardwareQuantities(orderId, orderItems);
+                }
+                if (!restoredLedStocks.isEmpty()) {
+                    ledInventoryService.restoreStocks(restoredLedStocks);
+                }
+                releasedInstances = releaseFulfilledLedInstances(fulfillments);
                 revokedCharacters = revokeOwnedCharacters(order.getCustomerId(), orderItems, updatedAt);
                 orderDeliveryRepository.markReturnedOnRefund(orderId, request.normalizedReason(), updatedAt);
+            } else {
+                restoredLedStocks = collectLedHardwareQuantities(orderId, orderItems);
+                if (!restoredLedStocks.isEmpty()) {
+                    ledInventoryService.restoreStocks(restoredLedStocks);
+                }
             }
         } else if (targetStatus == OrderStatus.REFUNDED) {
             refundedPayments = paymentTransactionRepository.markRefundedByOrderId(orderId);
@@ -127,17 +186,15 @@ public class UpdateStaffOrderStatusUseCase {
             }
         }
 
-        log.info("Order status updated by staff [orderId={}] [employeeAccountId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}] [releasedInstances={}] [revokedCharacters={}] [refundedPayments={}]",
-                orderId, employeeAccountId, previousStatus, targetStatus,
-                restoredLedStocks.size(), releasedInstances, revokedCharacters, refundedPayments);
+        log.info("Order status updated by staff [orderId={}] [employeeAccountId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}] [deductedReplacementModels={}] [releasedInstances={}] [revokedCharacters={}] [refundedPayments={}]",
+                orderId, employeeAccountId, previousStatus, effectiveTargetStatus,
+                restoredLedStocks.size(), replacementStockToDeduct.size(), releasedInstances, revokedCharacters, refundedPayments);
 
-        return orderMapper.toStaffOrderStatusResponse(orderId, previousStatus, targetStatus, updatedAt);
+        return orderMapper.toStaffOrderStatusResponse(orderId, previousStatus, effectiveTargetStatus, updatedAt);
     }
 
-    private int releaseFulfilledLedInstances(Long orderId) {
-        List<OrderItemFulfillmentEntity> fulfillments =
-                orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(orderId);
-        if (fulfillments.isEmpty()) {
+    private int releaseFulfilledLedInstances(List<OrderItemFulfillmentEntity> fulfillments) {
+        if (fulfillments == null || fulfillments.isEmpty()) {
             return 0;
         }
         orderItemFulfillmentRepository.deleteAll(fulfillments);
@@ -145,6 +202,51 @@ public class UpdateStaffOrderStatusUseCase {
             ledInstanceFulfillmentPort.releaseToStock(fulfillment.getInstanceId());
         }
         return fulfillments.size();
+    }
+
+    private Map<Long, Long> computeMissingHardwareByModel(
+            Map<Long, Long> requiredByModel,
+            List<Long> linkedInstanceIds) {
+        if (requiredByModel.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, Long> linkedByModel = new HashMap<>();
+        if (!linkedInstanceIds.isEmpty()) {
+            for (FulfillmentDeviceSnapshot device : ledInstanceFulfillmentPort.findDevicesByInstanceIds(linkedInstanceIds)) {
+                if (device.modelId() != null) {
+                    linkedByModel.merge(device.modelId(), 1L, Long::sum);
+                }
+            }
+        }
+        Map<Long, Long> missing = new HashMap<>();
+        for (Map.Entry<Long, Long> entry : requiredByModel.entrySet()) {
+            long required = entry.getValue();
+            long linked = linkedByModel.getOrDefault(entry.getKey(), 0L);
+            if (required > linked) {
+                missing.put(entry.getKey(), required - linked);
+            }
+        }
+        return missing;
+    }
+
+    private Map<Long, Long> collectModelQuantitiesFromFulfillments(List<OrderItemFulfillmentEntity> fulfillments) {
+        if (fulfillments == null || fulfillments.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> instanceIds = fulfillments.stream()
+                .map(OrderItemFulfillmentEntity::getInstanceId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (instanceIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, Long> quantitiesByModel = new HashMap<>();
+        for (FulfillmentDeviceSnapshot device : ledInstanceFulfillmentPort.findDevicesByInstanceIds(instanceIds)) {
+            if (device.modelId() != null) {
+                quantitiesByModel.merge(device.modelId(), 1L, Long::sum);
+            }
+        }
+        return quantitiesByModel;
     }
 
     private int revokeOwnedCharacters(Long customerId, List<OrderItemEntity> items, Instant updatedAt) {

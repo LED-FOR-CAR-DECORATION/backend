@@ -28,7 +28,7 @@ public record CustomerActiveSubscriptionResponse(
         @Schema(description = "Duration in days for non-lifetime plans", example = "30")
         Integer durationDays,
 
-        @Schema(description = "Whether this plan unlocks all published store characters", example = "true")
+        @Schema(description = "Deprecated: always false; all-character-access plans have been retired", example = "false")
         boolean allAccessCharacters,
 
         @Schema(description = "Additional complimentary commission revisions added on top of each commission tier's base allowance", example = "5")
@@ -37,8 +37,11 @@ public record CustomerActiveSubscriptionResponse(
         @Schema(description = "Legacy compatibility field matching maxCommissionRevisions", example = "5")
         int remainingCommissionRevisions,
 
-        @Schema(description = "Maximum mobile device profiles allowed", example = "10")
+        @Schema(description = "Maximum mobile text profiles allowed", example = "10")
         int maxMobileProfiles,
+
+        @Schema(description = "Maximum mobile DIY pixel-art designs allowed", example = "10")
+        int maxDiyDesigns,
 
         @Schema(description = "Activation timestamp", example = "2026-11-24T06:00:00Z")
         Instant activatedAt,
@@ -46,9 +49,42 @@ public record CustomerActiveSubscriptionResponse(
         @Schema(description = "Expiration timestamp (null for lifetime plans)")
         Instant expiresAt,
 
-        @Schema(description = "Purchase price paid for this subscription (or base price if granted without order)", example = "999999.00")
+        @Schema(description = "Purchase price paid for this subscription (or base price if granted without order)", example = "599999.00")
         BigDecimal paidPrice
 ) {
+    public CustomerActiveSubscriptionResponse(
+            Long subscriptionId,
+            Long productId,
+            Long orderId,
+            String planCode,
+            String planName,
+            boolean isLifetime,
+            Integer durationDays,
+            boolean allAccessCharacters,
+            int maxCommissionRevisions,
+            int remainingCommissionRevisions,
+            int maxMobileProfiles,
+            Instant activatedAt,
+            Instant expiresAt,
+            BigDecimal paidPrice) {
+        this(
+                subscriptionId,
+                productId,
+                orderId,
+                planCode,
+                planName,
+                isLifetime,
+                durationDays,
+                allAccessCharacters,
+                maxCommissionRevisions,
+                remainingCommissionRevisions,
+                maxMobileProfiles,
+                3,
+                activatedAt,
+                expiresAt,
+                paidPrice);
+    }
+
     public CustomerActiveSubscriptionResponse(
             Long subscriptionId,
             Long productId,
@@ -75,6 +111,7 @@ public record CustomerActiveSubscriptionResponse(
                 maxCommissionRevisions,
                 remainingCommissionRevisions,
                 maxMobileProfiles,
+                3,
                 activatedAt,
                 expiresAt,
                 null);
@@ -105,6 +142,7 @@ public record CustomerActiveSubscriptionResponse(
                 maxCommissionRevisions,
                 maxCommissionRevisions,
                 maxMobileProfiles,
+                3,
                 activatedAt,
                 expiresAt,
                 null);

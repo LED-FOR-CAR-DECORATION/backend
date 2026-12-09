@@ -302,35 +302,21 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 Set.of(animeTag, cuteTag, bundleTag),
                                 seededAny);
 
-                seedSubscriptionProduct(
-                                PRODUCT_SUB_VIP,
-                                SUBSCRIPTION_PLAN_CODE_VIP,
-                                new BigDecimal("999999.00"),
-                                "Mở khóa toàn bộ thư viện nhân vật",
-                                "https://cdn.lumintra.shop/store/products/subscription/Vip_Standard.webp",
-                                true,
-                                null,
-                                true,
-                                0,
-                                3,
-                                Map.of(),
-                                "Mở khóa toàn bộ thư viện nhân vật",
-                                Set.of(subscriptionTag),
-                                seededAny);
+                retireLegacySubscriptionPlan(SUBSCRIPTION_PLAN_CODE_VIP, seededAny);
 
                 seedSubscriptionProduct(
                                 PRODUCT_SUB_STANDARD_30D,
                                 SUBSCRIPTION_PLAN_CODE_STANDARD_30D,
                                 new BigDecimal("399999.00"),
-                                "Tối đa 5 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +3 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
+                                "Tối đa 5 mẫu chữ & 5 bản DIY tự vẽ trên ứng dụng điện thoại · Cộng thêm +3 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 "https://cdn.lumintra.shop/store/products/subscription/Vip_Standard.webp",
                                 false,
                                 30,
-                                false,
                                 3,
                                 5,
+                                5,
                                 Map.of(),
-                                "Tối đa 5 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +3 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
+                                "Tối đa 5 mẫu chữ & 5 bản DIY tự vẽ trên ứng dụng điện thoại · Cộng thêm +3 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 Set.of(subscriptionTag),
                                 seededAny);
 
@@ -338,31 +324,31 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_SUB_PRO_30D,
                                 SUBSCRIPTION_PLAN_CODE_PRO_30D,
                                 new BigDecimal("599999.00"),
-                                "Tối đa 10 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
+                                "Tối đa 10 mẫu chữ & 10 bản DIY tự vẽ trên ứng dụng điện thoại · Cộng thêm +5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 "https://cdn.lumintra.shop/store/products/subscription/Vip_Extend.webp",
                                 false,
                                 30,
-                                false,
                                 5,
                                 10,
+                                10,
                                 Map.of(),
-                                "Tối đa 10 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
+                                "Tối đa 10 mẫu chữ & 10 bản DIY tự vẽ trên ứng dụng điện thoại · Cộng thêm +5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 Set.of(subscriptionTag),
                                 seededAny);
 
                 seedSubscriptionProduct(
                                 PRODUCT_SUB_ULTIMATE_LIFETIME,
                                 SUBSCRIPTION_PLAN_CODE_ULTIMATE_LIFETIME,
-                                new BigDecimal("4999999.00"),
-                                "Mở khóa toàn bộ thư viện nhân vật · Tối đa 20 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +10 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
+                                new BigDecimal("1999999.00"),
+                                "Tối đa 20 mẫu chữ & 20 bản DIY tự vẽ trên ứng dụng điện thoại · Cộng thêm +10 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 "https://cdn.lumintra.shop/store/products/subscription/Vip_Pro.webp",
                                 true,
                                 null,
-                                true,
                                 10,
                                 20,
+                                20,
                                 Map.of(),
-                                "Mở khóa toàn bộ thư viện nhân vật · Tối đa 20 mẫu chữ trên ứng dụng điện thoại · Cộng thêm +10 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
+                                "Tối đa 20 mẫu chữ & 20 bản DIY tự vẽ trên ứng dụng điện thoại · Cộng thêm +10 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
                                 Set.of(subscriptionTag),
                                 seededAny);
 
@@ -600,6 +586,27 @@ public class StoreDataSeeder implements ApplicationRunner {
                 }
         }
 
+        private void retireLegacySubscriptionPlan(String planCode, AtomicBoolean seededAny) {
+                subscriptionDetailRepository.findByPlanCode(planCode).ifPresent(legacyDetail -> {
+                        if (legacyDetail.isAllAccessCharacters()) {
+                                legacyDetail.setAllAccessCharacters(false);
+                                subscriptionDetailRepository.save(legacyDetail);
+                                seededAny.set(true);
+                        }
+                        if (legacyDetail.getProductId() != null) {
+                                productRepository.findById(legacyDetail.getProductId()).ifPresent(existingProduct -> {
+                                        if (existingProduct.getStatus() == ProductStatus.PUBLISHED) {
+                                                existingProduct.setStatus(ProductStatus.UNPUBLISHED);
+                                                productRepository.save(existingProduct);
+                                                seededAny.set(true);
+                                                log.info("Unpublished retired subscription plan [productId={}] [planCode={}]",
+                                                                existingProduct.getProductId(), planCode);
+                                        }
+                                });
+                        }
+                });
+        }
+
         private void seedSubscriptionProduct(
                         String productName,
                         String planCode,
@@ -608,9 +615,9 @@ public class StoreDataSeeder implements ApplicationRunner {
                         String thumbnailUrl,
                         boolean isLifetime,
                         Integer durationDays,
-                        boolean unlocksAllCharacters,
                         int freeCommissionRevisions,
                         int maxMobileSlots,
+                        int maxDiySlots,
                         Map<String, Object> benefitFeatures,
                         String benefitSummary,
                         Set<TagEntity> tags,
@@ -620,8 +627,24 @@ public class StoreDataSeeder implements ApplicationRunner {
                         var legacyDetailOpt = subscriptionDetailRepository.findByPlanCode(planCode);
                         if (legacyDetailOpt.isPresent()) {
                                 SubscriptionDetailEntity legacyDetail = legacyDetailOpt.get();
+                                boolean detailChanged = false;
                                 if (!productName.equals(legacyDetail.getPlanName())) {
                                         legacyDetail.setPlanName(productName);
+                                        detailChanged = true;
+                                }
+                                if (legacyDetail.isAllAccessCharacters()) {
+                                        legacyDetail.setAllAccessCharacters(false);
+                                        detailChanged = true;
+                                }
+                                if (legacyDetail.getMaxDiyDesigns() != maxDiySlots) {
+                                        legacyDetail.setMaxDiyDesigns(maxDiySlots);
+                                        detailChanged = true;
+                                }
+                                if (!benefitSummary.equals(legacyDetail.getPerksDescription())) {
+                                        legacyDetail.setPerksDescription(benefitSummary);
+                                        detailChanged = true;
+                                }
+                                if (detailChanged) {
                                         subscriptionDetailRepository.save(legacyDetail);
                                         seededAny.set(true);
                                 }
@@ -652,18 +675,51 @@ public class StoreDataSeeder implements ApplicationRunner {
                                                 tags,
                                                 seededAny);
 
-                boolean detailMissing = subscriptionDetailRepository.findByProductId(product.getProductId()).isEmpty()
-                                && subscriptionDetailRepository.findByPlanCode(planCode).isEmpty();
-                if (detailMissing) {
+                var existingDetailOpt = subscriptionDetailRepository.findByProductId(product.getProductId());
+                if (existingDetailOpt.isPresent()) {
+                        SubscriptionDetailEntity existingDetail = existingDetailOpt.get();
+                        boolean wasAllAccess = existingDetail.isAllAccessCharacters();
+                        boolean detailChanged = false;
+                        if (wasAllAccess) {
+                                existingDetail.setAllAccessCharacters(false);
+                                detailChanged = true;
+                        }
+                        if (existingDetail.getMaxDiyDesigns() != maxDiySlots) {
+                                existingDetail.setMaxDiyDesigns(maxDiySlots);
+                                detailChanged = true;
+                        }
+                        if (detailChanged) {
+                                existingDetail.setPerksDescription(benefitSummary);
+                                subscriptionDetailRepository.save(existingDetail);
+                                boolean productChanged = false;
+                                if (!description.equals(product.getDescription())) {
+                                        product.setDescription(description);
+                                        productChanged = true;
+                                }
+                                if (wasAllAccess && (product.getBasePrice() == null
+                                                || product.getBasePrice().compareTo(price) != 0)) {
+                                        product.setBasePrice(price);
+                                        productChanged = true;
+                                }
+                                if (productChanged) {
+                                        productRepository.save(product);
+                                }
+                                seededAny.set(true);
+                        }
+                        return;
+                }
+
+                if (subscriptionDetailRepository.findByPlanCode(planCode).isEmpty()) {
                         subscriptionDetailRepository.save(SubscriptionDetailEntity.create(
                                         product.getProductId(),
                                         planCode,
                                         productName,
                                         isLifetime,
                                         durationDays,
-                                        unlocksAllCharacters,
+                                        false,
                                         freeCommissionRevisions,
                                         maxMobileSlots,
+                                        maxDiySlots,
                                         benefitFeatures,
                                         benefitSummary));
                         seededAny.set(true);

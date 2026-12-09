@@ -180,19 +180,20 @@ class ProductDetailRepositoryQueryTest {
 
         SubscriptionDetailEntity vipDetail = SubscriptionDetailEntity.create(
                 vipProduct.getProductId(),
-                "VIP_LIFETIME",
-                "Lumintra All-Access VIP Pass",
+                "VIP_ULTIMATE_LIFETIME",
+                "Gói Cao Cấp",
                 true,
                 999, // ignored when isLifetime == true
-                true,
+                false,
                 5,
                 10,
+                12,
                 Map.of(
                         "commissionPriorityQueue", true,
                         "commissionDiscountPercent", 15,
                         "mobileCloudBackup", true
                 ),
-                "Unlimited catalog characters, 5 commission revisions, and 10 mobile profiles"
+                "5 commission revisions, 10 mobile profiles, and 12 DIY designs"
         );
         SubscriptionDetailEntity monthlyDetail = SubscriptionDetailEntity.create(
                 creatorMonthlyProduct.getProductId(),
@@ -203,8 +204,9 @@ class ProductDetailRepositoryQueryTest {
                 false,
                 2,
                 10,
+                8,
                 Map.of("commissionPriorityQueue", false),
-                "2 commission revisions and 10 mobile profiles for 30 days"
+                "2 commission revisions, 10 mobile profiles, and 8 DIY designs for 30 days"
         );
         em.persist(vipDetail);
         em.persist(monthlyDetail);
@@ -221,19 +223,20 @@ class ProductDetailRepositoryQueryTest {
         assertThat(foundVip).isPresent();
         assertThat(foundVip.get().getSubscriptionDetailId()).isNotNull();
         assertThat(foundVip.get().getProductId()).isEqualTo(vipProduct.getProductId());
-        assertThat(foundVip.get().getPlanCode()).isEqualTo("VIP_LIFETIME");
-        assertThat(foundVip.get().getPlanName()).isEqualTo("Lumintra All-Access VIP Pass");
+        assertThat(foundVip.get().getPlanCode()).isEqualTo("VIP_ULTIMATE_LIFETIME");
+        assertThat(foundVip.get().getPlanName()).isEqualTo("Gói Cao Cấp");
         assertThat(foundVip.get().isLifetime()).isTrue();
         assertThat(foundVip.get().getDurationDays()).isNull();
-        assertThat(foundVip.get().isAllAccessCharacters()).isTrue();
+        assertThat(foundVip.get().isAllAccessCharacters()).isFalse();
         assertThat(foundVip.get().getMaxCommissionRevisions()).isEqualTo(5);
         assertThat(foundVip.get().getMaxMobileProfiles()).isEqualTo(10);
+        assertThat(foundVip.get().getMaxDiyDesigns()).isEqualTo(12);
         assertThat(foundVip.get().getFeatures())
                 .containsEntry("commissionPriorityQueue", true)
                 .containsEntry("commissionDiscountPercent", 15)
                 .containsEntry("mobileCloudBackup", true);
         assertThat(foundVip.get().getPerksDescription())
-                .isEqualTo("Unlimited catalog characters, 5 commission revisions, and 10 mobile profiles");
+                .isEqualTo("5 commission revisions, 10 mobile profiles, and 12 DIY designs");
         assertThat(foundVip.get().getCreatedAt()).isNotNull();
 
         assertThat(foundMonthly).isPresent();
@@ -243,6 +246,7 @@ class ProductDetailRepositoryQueryTest {
         assertThat(foundMonthly.get().isAllAccessCharacters()).isFalse();
         assertThat(foundMonthly.get().getMaxCommissionRevisions()).isEqualTo(2);
         assertThat(foundMonthly.get().getMaxMobileProfiles()).isEqualTo(10);
+        assertThat(foundMonthly.get().getMaxDiyDesigns()).isEqualTo(8);
 
         assertThat(missing).isEmpty();
     }
@@ -256,10 +260,10 @@ class ProductDetailRepositoryQueryTest {
         em.persist(subscription);
         em.persist(led);
         var detail = SubscriptionDetailEntity.create(subscription.getProductId(), "MONTHLY",
-                "Monthly plan", false, 30, true, 0, 3, Map.of(), null);
+                "Monthly plan", false, 30, false, 0, 5, 5, Map.of(), null);
         em.persist(detail);
         em.persist(SubscriptionDetailEntity.create(led.getProductId(), "OTHER", "Other",
-                true, null, false, 0, 3, Map.of(), null));
+                true, null, false, 0, 3, 3, Map.of(), null));
         em.flush();
 
         assertThat(subscriptionDetailRepository.listManagedPlans()).singleElement().satisfies(plan -> {
@@ -270,7 +274,9 @@ class ProductDetailRepositoryQueryTest {
             assertThat(plan.basePrice()).isEqualByComparingTo("25.00");
             assertThat(plan.lifetime()).isFalse();
             assertThat(plan.durationDays()).isEqualTo(30);
-            assertThat(plan.allAccessCharacters()).isTrue();
+            assertThat(plan.allAccessCharacters()).isFalse();
+            assertThat(plan.maxMobileProfiles()).isEqualTo(5);
+            assertThat(plan.maxDiyDesigns()).isEqualTo(5);
             assertThat(plan.status()).isEqualTo(ProductStatus.ARCHIVED);
             assertThat(plan.createdAt()).isNotNull();
         });

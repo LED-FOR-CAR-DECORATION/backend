@@ -52,9 +52,10 @@ public class SubscriptionLookupServiceImpl implements SubscriptionLookupService 
                 entity.getPlanName(),
                 entity.isLifetime(),
                 entity.getDurationDays(),
-                entity.isAllAccessCharacters(),
+                false,
                 entity.getMaxCommissionRevisions(),
-                entity.getMaxMobileProfiles()
+                entity.getMaxMobileProfiles(),
+                entity.getMaxDiyDesigns()
         );
     }
 }

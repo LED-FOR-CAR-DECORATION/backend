@@ -40,17 +40,20 @@ public class UpdateSubscriptionUseCase {
 
         detail.setPlanName(request.planName());
         detail.setDurationDays(request.durationDays());
-        detail.setAllAccessCharacters(request.allAccessCharacters());
+        detail.setAllAccessCharacters(false);
         if (request.maxCommissionRevisions() != null) {
             detail.setMaxCommissionRevisions(Math.max(0, request.maxCommissionRevisions()));
         }
         if (request.maxMobileProfiles() != null) {
             detail.setMaxMobileProfiles(Math.max(1, request.maxMobileProfiles()));
         }
+        if (request.maxDiyDesigns() != null) {
+            detail.setMaxDiyDesigns(Math.max(1, request.maxDiyDesigns()));
+        }
         detail.setPerksDescription(
                 buildPerksDescription(
-                        detail.isAllAccessCharacters(),
                         detail.getMaxMobileProfiles(),
+                        detail.getMaxDiyDesigns(),
                         detail.getMaxCommissionRevisions()));
         product.setProductName(request.planName());
         product.setBasePrice(request.basePrice());
@@ -71,21 +74,22 @@ public class UpdateSubscriptionUseCase {
                 detail.isAllAccessCharacters(),
                 detail.getMaxCommissionRevisions(),
                 detail.getMaxMobileProfiles(),
+                detail.getMaxDiyDesigns(),
                 product.getStatus(),
                 detail.getCreatedAt(),
                 product.getTags().stream().map(TagEntity::getTagId).sorted().toList());
     }
 
     private String buildPerksDescription(
-            boolean allAccessCharacters,
             int maxMobileProfiles,
+            int maxDiyDesigns,
             int maxCommissionRevisions) {
         var parts = new java.util.ArrayList<String>();
-        if (allAccessCharacters) {
-            parts.add("Mở khóa toàn bộ thư viện nhân vật");
-        }
         if (maxMobileProfiles > 3) {
             parts.add("Tối đa " + maxMobileProfiles + " mẫu chữ trên ứng dụng điện thoại");
+        }
+        if (maxDiyDesigns > 3) {
+            parts.add("Tối đa " + maxDiyDesigns + " bản DIY tự vẽ trên ứng dụng điện thoại");
         }
         if (maxCommissionRevisions > 0) {
             parts.add("Cộng thêm +" + maxCommissionRevisions + " lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng");

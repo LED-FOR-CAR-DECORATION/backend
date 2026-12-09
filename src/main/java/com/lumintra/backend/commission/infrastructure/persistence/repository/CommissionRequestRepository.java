@@ -99,4 +99,18 @@ public interface CommissionRequestRepository extends JpaRepository<CommissionReq
             where c.isSlaOverdue = false and c.slaDueAt is not null and c.slaDueAt < :now
               and c.status in :statuses""")
     int flagSlaOverdue(@Param("statuses") Collection<CommissionStatus> statuses, @Param("now") Instant now);
+
+    boolean existsByTitle(String title);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+            UPDATE commission
+            SET created_at = :createdAt,
+                updated_at = :updatedAt
+            WHERE commission_id = :commissionId
+            """, nativeQuery = true)
+    int updateTimestampsForSeed(
+            @Param("commissionId") Long commissionId,
+            @Param("createdAt") Instant createdAt,
+            @Param("updatedAt") Instant updatedAt);
 }

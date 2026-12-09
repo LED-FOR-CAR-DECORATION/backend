@@ -50,6 +50,9 @@ public class SubscriptionDetailEntity {
     @Column(name = "max_mobile_profiles", nullable = false)
     private int maxMobileProfiles = 3;
 
+    @Column(name = "max_diy_designs", nullable = false, columnDefinition = "integer default 3")
+    private int maxDiyDesigns = 3;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "features", nullable = false)
     private Map<String, Object> features = new HashMap<>();
@@ -76,15 +79,42 @@ public class SubscriptionDetailEntity {
             int maxMobileProfiles,
             Map<String, Object> features,
             String perksDescription) {
+        return create(
+                productId,
+                planCode,
+                planName,
+                isLifetime,
+                durationDays,
+                allAccessCharacters,
+                maxCommissionRevisions,
+                maxMobileProfiles,
+                3,
+                features,
+                perksDescription);
+    }
+
+    public static SubscriptionDetailEntity create(
+            Long productId,
+            String planCode,
+            String planName,
+            boolean isLifetime,
+            Integer durationDays,
+            boolean allAccessCharacters,
+            int maxCommissionRevisions,
+            int maxMobileProfiles,
+            int maxDiyDesigns,
+            Map<String, Object> features,
+            String perksDescription) {
         SubscriptionDetailEntity entity = new SubscriptionDetailEntity();
         entity.setProductId(productId);
         entity.setPlanCode(planCode);
         entity.setPlanName(planName);
         entity.setLifetime(isLifetime);
         entity.setDurationDays(isLifetime ? null : durationDays);
-        entity.setAllAccessCharacters(allAccessCharacters);
+        entity.setAllAccessCharacters(false);
         entity.setMaxCommissionRevisions(Math.max(0, maxCommissionRevisions));
         entity.setMaxMobileProfiles(Math.max(0, maxMobileProfiles));
+        entity.setMaxDiyDesigns(Math.max(0, maxDiyDesigns));
         entity.setFeatures(features != null ? new HashMap<>(features) : new HashMap<>());
         entity.setPerksDescription(perksDescription);
         return entity;
@@ -102,6 +132,34 @@ public class SubscriptionDetailEntity {
             int maxMobileProfiles,
             Map<String, Object> features,
             String perksDescription) {
+        return of(
+                subscriptionDetailId,
+                productId,
+                planCode,
+                planName,
+                isLifetime,
+                durationDays,
+                allAccessCharacters,
+                maxCommissionRevisions,
+                maxMobileProfiles,
+                3,
+                features,
+                perksDescription);
+    }
+
+    public static SubscriptionDetailEntity of(
+            Long subscriptionDetailId,
+            Long productId,
+            String planCode,
+            String planName,
+            boolean isLifetime,
+            Integer durationDays,
+            boolean allAccessCharacters,
+            int maxCommissionRevisions,
+            int maxMobileProfiles,
+            int maxDiyDesigns,
+            Map<String, Object> features,
+            String perksDescription) {
         SubscriptionDetailEntity entity = create(
                 productId,
                 planCode,
@@ -111,6 +169,7 @@ public class SubscriptionDetailEntity {
                 allAccessCharacters,
                 maxCommissionRevisions,
                 maxMobileProfiles,
+                maxDiyDesigns,
                 features,
                 perksDescription
         );

@@ -20,6 +20,7 @@ public record UpdatedSubscriptionResponse(
         boolean allAccessCharacters,
         int maxCommissionRevisions,
         int maxMobileProfiles,
+        int maxDiyDesigns,
         ProductStatus status,
         Instant createdAt,
         List<Long> tagIds) {}

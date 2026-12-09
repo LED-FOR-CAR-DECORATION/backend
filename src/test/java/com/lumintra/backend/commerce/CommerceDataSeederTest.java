@@ -145,6 +145,7 @@ class CommerceDataSeederTest {
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0011")).willReturn(false);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0012")).willReturn(false);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SALES001")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("DEC26D01")).willReturn(true);
 
         given(orderRepository.save(any(OrderEntity.class))).willAnswer(inv -> {
             OrderEntity o = inv.getArgument(0);
@@ -287,6 +288,7 @@ class CommerceDataSeederTest {
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0011")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0012")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SALES001")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("DEC26D01")).willReturn(true);
         given(paymentTransactionRepository.findByTransactionCodeStartingWith("LMT-SEED-TXN-"))
                 .willReturn(List.of(legacy1, legacy10));
         given(customerSubscriptionRepository.existsByCustomerIdAndStatus(TEST_CUSTOMER_ID, "ACTIVE")).willReturn(true);
@@ -312,6 +314,7 @@ class CommerceDataSeederTest {
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0011")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0012")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SALES001")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("DEC26D01")).willReturn(true);
         given(customerSubscriptionRepository.existsByCustomerIdAndStatus(TEST_CUSTOMER_ID, "ACTIVE")).willReturn(true);
 
         seeder.run(applicationArguments);
@@ -350,6 +353,7 @@ class CommerceDataSeederTest {
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0011")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0012")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SALES001")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("DEC26D01")).willReturn(true);
         given(customerSubscriptionRepository.existsByCustomerIdAndStatus(99L, "ACTIVE")).willReturn(true);
 
         seeder.run(applicationArguments);
@@ -414,6 +418,7 @@ class CommerceDataSeederTest {
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0011")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0012")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SALES001")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("DEC26D01")).willReturn(true);
         given(orderRepository.save(any(OrderEntity.class))).willAnswer(inv -> {
             OrderEntity o = inv.getArgument(0);
             ReflectionTestUtils.setField(o, "orderId", 300L);
@@ -444,6 +449,7 @@ class CommerceDataSeederTest {
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0011")).willReturn(false);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0012")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SALES001")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("DEC26D01")).willReturn(true);
         given(orderRepository.save(any(OrderEntity.class))).willAnswer(inv -> {
             OrderEntity o = inv.getArgument(0);
             ReflectionTestUtils.setField(o, "orderId", 111L);
@@ -497,6 +503,7 @@ class CommerceDataSeederTest {
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0011")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0012")).willReturn(false);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SALES001")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("DEC26D01")).willReturn(true);
         given(orderRepository.save(any(OrderEntity.class))).willAnswer(inv -> {
             OrderEntity o = inv.getArgument(0);
             ReflectionTestUtils.setField(o, "orderId", 200L);
@@ -555,6 +562,7 @@ class CommerceDataSeederTest {
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0011")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0012")).willReturn(true);
         given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SALES001")).willReturn(false);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("DEC26D01")).willReturn(true);
 
         java.util.concurrent.atomic.AtomicLong orderIdSeq = new java.util.concurrent.atomic.AtomicLong(500L);
         given(orderRepository.save(any(OrderEntity.class))).willAnswer(inv -> {
@@ -584,6 +592,67 @@ class CommerceDataSeederTest {
                 .filteredOn(item -> !Long.valueOf(101L).equals(item.getProductId())
                         && !Long.valueOf(102L).equals(item.getProductId()))
                 .allSatisfy(item -> assertThat(item.getQuantity()).isEqualTo(1));
+    }
+
+    @Test
+    @DisplayName("N: When DEC26D01 is absent, seeds 2 completed orders per day evenly across December days")
+    void run_decemberDailyAbsent_seedsEvenlyDistributedDecemberOrders() {
+        CustomerProfileSnapshot primary = new CustomerProfileSnapshot(
+                TEST_CUSTOMER_ID, "Test Customer", "0901234567", TEST_EMAIL);
+        given(customerLookupService.findProfileByEmail(TEST_EMAIL)).willReturn(Optional.of(primary));
+
+        List<ProductSnapshot> catalog = List.of(
+                new ProductSnapshot(101L, "Lumintra Matrix 64x64 Pro", ProductType.LED, "thumb1",
+                        new BigDecimal("250000.00"), ProductStatus.PUBLISHED),
+                new ProductSnapshot(102L, "Lumintra Matrix 32x64 Compact", ProductType.LED, "thumb1b",
+                        new BigDecimal("190000.00"), ProductStatus.PUBLISHED),
+                new ProductSnapshot(201L, "Char 1", ProductType.CHARACTER, "c1",
+                        new BigDecimal("49000.00"), ProductStatus.PUBLISHED),
+                new ProductSnapshot(202L, "Char 2", ProductType.CHARACTER, "c2",
+                        new BigDecimal("59000.00"), ProductStatus.PUBLISHED),
+                new ProductSnapshot(203L, "Char 3", ProductType.CHARACTER, "c3",
+                        new BigDecimal("69000.00"), ProductStatus.PUBLISHED),
+                new ProductSnapshot(301L, "Lumintra VIP Pass", ProductType.SUBSCRIPTION, "s1",
+                        new BigDecimal("999999.00"), ProductStatus.PUBLISHED)
+        );
+        given(productLookupService.findAllSnapshots()).willReturn(catalog);
+
+        given(paymentTransactionRepository.existsByTransactionCode("LMT-SEED-TXN-001")).willReturn(false);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0001")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0011")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SEED0012")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("SALES001")).willReturn(true);
+        given(paymentTransactionRepository.existsByTransactionCodeEndingWith("DEC26D01")).willReturn(false);
+
+        java.util.concurrent.atomic.AtomicLong orderIdSeq = new java.util.concurrent.atomic.AtomicLong(700L);
+        given(orderRepository.save(any(OrderEntity.class))).willAnswer(inv -> {
+            OrderEntity o = inv.getArgument(0);
+            ReflectionTestUtils.setField(o, "orderId", orderIdSeq.getAndIncrement());
+            return o;
+        });
+        given(customerSubscriptionRepository.existsByCustomerIdAndStatus(TEST_CUSTOMER_ID, "ACTIVE")).willReturn(true);
+
+        seeder.run(applicationArguments);
+
+        java.time.ZoneId vnZone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+        java.time.LocalDate todayVn = java.time.LocalDate.now(vnZone);
+        java.time.YearMonth decYm = java.time.YearMonth.of(todayVn.getYear(), 12);
+        int maxDay = todayVn.getMonthValue() == 12 ? todayVn.getDayOfMonth() : decYm.lengthOfMonth();
+
+        verify(orderRepository, times(maxDay * 2)).save(orderCaptor.capture());
+        assertThat(orderCaptor.getAllValues())
+                .allSatisfy(order -> assertThat(order.getStatus()).isEqualTo(OrderStatus.COMPLETED));
+
+        ArgumentCaptor<Instant> tsCaptor = ArgumentCaptor.forClass(Instant.class);
+        verify(orderRepository, times(maxDay * 2)).updateTimestampsForSeed(any(Long.class), tsCaptor.capture());
+        List<Integer> distinctDays = tsCaptor.getAllValues().stream()
+                .map(ts -> ts.atZone(vnZone).getDayOfMonth())
+                .distinct()
+                .sorted()
+                .toList();
+        assertThat(distinctDays).hasSize(maxDay);
+        assertThat(distinctDays.get(0)).isEqualTo(1);
+        assertThat(distinctDays.get(distinctDays.size() - 1)).isEqualTo(maxDay);
     }
 
     private List<ProductSnapshot> defaultSeedProducts() {

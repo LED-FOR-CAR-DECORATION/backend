@@ -4,15 +4,18 @@ import com.lumintra.backend.commerce.api.request.AhamoveWebhookRequest;
 import com.lumintra.backend.commerce.api.response.AhamoveWebhookResponse;
 import com.lumintra.backend.commerce.domain.model.DeliveryStatus;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
+import com.lumintra.backend.commerce.domain.service.LedInstanceFulfillmentPort;
 import com.lumintra.backend.commerce.infrastructure.integration.AhamoveProperties;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderDeliveryEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEntity;
+import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemFulfillmentEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.mapper.OrderMapper;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderDeliveryRepository;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemFulfillmentRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderRepository;
-import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -29,7 +32,6 @@ import java.util.Optional;
 import java.util.Set;
 
 @Service
-@RequiredArgsConstructor
 @EnableConfigurationProperties(AhamoveProperties.class)
 public class ProcessAhamoveWebhookUseCase {
 
@@ -103,8 +105,34 @@ public class ProcessAhamoveWebhookUseCase {
 
     private final OrderDeliveryRepository orderDeliveryRepository;
     private final OrderRepository orderRepository;
+    private final OrderItemFulfillmentRepository orderItemFulfillmentRepository;
+    private final LedInstanceFulfillmentPort ledInstanceFulfillmentPort;
     private final OrderMapper orderMapper;
     private final AhamoveProperties ahamoveProperties;
+
+    @Autowired
+    public ProcessAhamoveWebhookUseCase(
+            OrderDeliveryRepository orderDeliveryRepository,
+            OrderRepository orderRepository,
+            OrderItemFulfillmentRepository orderItemFulfillmentRepository,
+            LedInstanceFulfillmentPort ledInstanceFulfillmentPort,
+            OrderMapper orderMapper,
+            AhamoveProperties ahamoveProperties) {
+        this.orderDeliveryRepository = orderDeliveryRepository;
+        this.orderRepository = orderRepository;
+        this.orderItemFulfillmentRepository = orderItemFulfillmentRepository;
+        this.ledInstanceFulfillmentPort = ledInstanceFulfillmentPort;
+        this.orderMapper = orderMapper;
+        this.ahamoveProperties = ahamoveProperties;
+    }
+
+    public ProcessAhamoveWebhookUseCase(
+            OrderDeliveryRepository orderDeliveryRepository,
+            OrderRepository orderRepository,
+            OrderMapper orderMapper,
+            AhamoveProperties ahamoveProperties) {
+        this(orderDeliveryRepository, orderRepository, null, null, orderMapper, ahamoveProperties);
+    }
 
     @Transactional
     public AhamoveWebhookResponse execute(HttpHeaders headers, AhamoveWebhookRequest request) {
@@ -204,6 +232,22 @@ public class ProcessAhamoveWebhookUseCase {
         OrderStatus effectiveOrderStatus = orderUpdated > 0
                 ? transition.targetOrderStatus()
                 : currentOrderStatus;
+
+        if ((effectiveOrderStatus == OrderStatus.DELIVERY_FAILED
+                || effectiveDeliveryStatus == DeliveryStatus.FAILED
+                || effectiveDeliveryStatus == DeliveryStatus.RETURNED)
+                && orderItemFulfillmentRepository != null
+                && ledInstanceFulfillmentPort != null) {
+            List<Long> linkedInstanceIds = orderItemFulfillmentRepository
+                    .findAllByOrderItem_Order_OrderId(order.getOrderId())
+                    .stream()
+                    .map(OrderItemFulfillmentEntity::getInstanceId)
+                    .filter(java.util.Objects::nonNull)
+                    .toList();
+            if (!linkedInstanceIds.isEmpty()) {
+                ledInstanceFulfillmentPort.markReturned(linkedInstanceIds);
+            }
+        }
 
         log.info("AhaMove webhook processed [orderId={}] [trackingNumber={}] [deliveryStatus={}] [orderStatus={}]",
                 order.getOrderId(), delivery.getTrackingNumber(), effectiveDeliveryStatus, effectiveOrderStatus);

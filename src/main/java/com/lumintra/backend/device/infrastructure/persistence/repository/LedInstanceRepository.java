@@ -104,4 +104,18 @@ public interface LedInstanceRepository extends JpaRepository<LedInstanceEntity, 
             @Param("expectedStatus") LedInstanceStatus expectedStatus,
             @Param("targetStatus") LedInstanceStatus targetStatus,
             @Param("updatedAt") Instant updatedAt);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE LedInstanceEntity i
+            SET i.status = :targetStatus,
+                i.updatedAt = :updatedAt
+            WHERE i.instanceId IN :instanceIds
+              AND i.status IN :expectedStatuses
+            """)
+    int updateStatusByIdsIfIn(
+            @Param("instanceIds") Collection<Long> instanceIds,
+            @Param("expectedStatuses") Collection<LedInstanceStatus> expectedStatuses,
+            @Param("targetStatus") LedInstanceStatus targetStatus,
+            @Param("updatedAt") Instant updatedAt);
 }

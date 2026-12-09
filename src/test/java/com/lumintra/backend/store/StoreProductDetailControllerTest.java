@@ -256,19 +256,20 @@ class StoreProductDetailControllerTest {
                 .tags(List.of())
                 .subscriptionDetails(ProductDetailResponse.SubscriptionDetail.builder()
                         .subscriptionDetailId(7L)
-                        .planCode("VIP_LIFETIME")
-                        .planName("Lumintra All-Access VIP Pass")
+                        .planCode("VIP_ULTIMATE_LIFETIME")
+                        .planName("Gói Cao Cấp")
                         .isLifetime(true)
                         .durationDays(null)
-                        .allAccessCharacters(true)
+                        .allAccessCharacters(false)
                         .maxCommissionRevisions(5)
                         .maxMobileProfiles(10)
+                        .maxDiyDesigns(10)
                         .features(Map.of(
                                 "commissionPriorityQueue", true,
                                 "commissionDiscountPercent", 15,
                                 "mobileCloudBackup", true
                         ))
-                        .perksDescription("Unlimited access to catalog characters, 5 commission revisions, and 10 mobile profiles")
+                        .perksDescription("5 commission revisions, 10 mobile profiles, and 10 DIY designs")
                         .build())
                 .createdAt(Instant.parse("2026-10-04T09:00:00Z"))
                 .build();
@@ -279,19 +280,20 @@ class StoreProductDetailControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.productType").value("SUBSCRIPTION"))
                 .andExpect(jsonPath("$.data.subscriptionDetails.subscriptionDetailId").value(7))
-                .andExpect(jsonPath("$.data.subscriptionDetails.planCode").value("VIP_LIFETIME"))
-                .andExpect(jsonPath("$.data.subscriptionDetails.planName").value("Lumintra All-Access VIP Pass"))
+                .andExpect(jsonPath("$.data.subscriptionDetails.planCode").value("VIP_ULTIMATE_LIFETIME"))
+                .andExpect(jsonPath("$.data.subscriptionDetails.planName").value("Gói Cao Cấp"))
                 .andExpect(jsonPath("$.data.subscriptionDetails.isLifetime").value(true))
                 .andExpect(jsonPath("$.data.subscriptionDetails.lifetime").doesNotExist())
                 .andExpect(jsonPath("$.data.subscriptionDetails.durationDays").isEmpty())
-                .andExpect(jsonPath("$.data.subscriptionDetails.allAccessCharacters").value(true))
+                .andExpect(jsonPath("$.data.subscriptionDetails.allAccessCharacters").value(false))
                 .andExpect(jsonPath("$.data.subscriptionDetails.maxCommissionRevisions").value(5))
                 .andExpect(jsonPath("$.data.subscriptionDetails.maxMobileProfiles").value(10))
+                .andExpect(jsonPath("$.data.subscriptionDetails.maxDiyDesigns").value(10))
                 .andExpect(jsonPath("$.data.subscriptionDetails.features.commissionPriorityQueue").value(true))
                 .andExpect(jsonPath("$.data.subscriptionDetails.features.commissionDiscountPercent").value(15))
                 .andExpect(jsonPath("$.data.subscriptionDetails.features.mobileCloudBackup").value(true))
                 .andExpect(jsonPath("$.data.subscriptionDetails.perksDescription")
-                        .value("Unlimited access to catalog characters, 5 commission revisions, and 10 mobile profiles"));
+                        .value("5 commission revisions, 10 mobile profiles, and 10 DIY designs"));
 
         verify(getProductDetailUseCase).execute(99L);
     }

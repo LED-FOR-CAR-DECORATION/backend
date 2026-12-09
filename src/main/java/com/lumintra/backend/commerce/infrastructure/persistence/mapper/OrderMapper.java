@@ -373,6 +373,8 @@ public class OrderMapper {
                 .estimatedDeliveryAt(delivery.getEstimatedDeliveryAt())
                 .deliveredAt(delivery.getDeliveredAt())
                 .failureReason(delivery.getFailureReason())
+                .returnInspectedAt(delivery.getReturnInspectedAt())
+                .returnInspectionNote(delivery.getReturnInspectionNote())
                 .deliveryAttemptCount(delivery.getDeliveryAttemptCount())
                 .maxDeliveryAttempts(OrderDeliveryEntity.MAX_DELIVERY_ATTEMPTS)
                 .build();

@@ -74,6 +74,12 @@ public class OrderDeliveryEntity {
     @Column(name = "failure_reason", length = 500)
     private String failureReason;
 
+    @Column(name = "return_inspected_at")
+    private Instant returnInspectedAt;
+
+    @Column(name = "return_inspection_note", length = 500)
+    private String returnInspectionNote;
+
     @Column(name = "delivery_attempt_count", nullable = false, columnDefinition = "integer default 0")
     private int deliveryAttemptCount = 0;
 
@@ -122,6 +128,17 @@ public class OrderDeliveryEntity {
             throw new OrderStatusTransitionException(
                     "Order has reached the maximum number of redelivery attempts ("
                             + MAX_REDELIVERY_ATTEMPTS + "). Please refund the order instead.");
+        }
+    }
+
+    public boolean isReturnInspected() {
+        return this.returnInspectedAt != null;
+    }
+
+    public void validateReturnInspected() {
+        if (!isReturnInspected()) {
+            throw new OrderStatusTransitionException(
+                    "Return inspection must be confirmed before preparing redelivery.");
         }
     }
 }

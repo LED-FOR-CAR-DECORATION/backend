@@ -157,7 +157,7 @@ class StoreDataSeederTest {
 
         verify(tagRepository, times(12)).save(any(TagEntity.class));
 
-        verify(productRepository, times(19)).save(productCaptor.capture());
+        verify(productRepository, times(18)).save(productCaptor.capture());
         List<ProductEntity> savedProducts = productCaptor.getAllValues();
         assertThat(savedProducts)
                 .extracting(ProductEntity::getProductName)
@@ -177,7 +177,6 @@ class StoreDataSeederTest {
                         StoreDataSeeder.PRODUCT_CHAR_10,
                         StoreDataSeeder.PRODUCT_BUNDLE_STARTER,
                         StoreDataSeeder.PRODUCT_BUNDLE_ANIME_TRIO,
-                        StoreDataSeeder.PRODUCT_SUB_VIP,
                         StoreDataSeeder.PRODUCT_SUB_STANDARD_30D,
                         StoreDataSeeder.PRODUCT_SUB_PRO_30D,
                         StoreDataSeeder.PRODUCT_SUB_ULTIMATE_LIFETIME
@@ -202,13 +201,11 @@ class StoreDataSeederTest {
                         ProductType.BUNDLE,
                         ProductType.SUBSCRIPTION,
                         ProductType.SUBSCRIPTION,
-                        ProductType.SUBSCRIPTION,
                         ProductType.SUBSCRIPTION
                 );
         assertThat(savedProducts)
                 .extracting(ProductEntity::getStatus)
                 .containsExactly(
-                        ProductStatus.PUBLISHED,
                         ProductStatus.PUBLISHED,
                         ProductStatus.PUBLISHED,
                         ProductStatus.PUBLISHED,
@@ -271,8 +268,8 @@ class StoreDataSeederTest {
                         org.assertj.core.groups.Tuple.tuple(BundleItemType.CHARACTER, null, 510L, 1)
                 );
 
-        // Subscription details link the 4 seeded subscription plans (116L..119L)
-        verify(subscriptionDetailRepository, times(4)).save(subscriptionCaptor.capture());
+        // Subscription details link the 3 seeded subscription plans (116L..118L)
+        verify(subscriptionDetailRepository, times(3)).save(subscriptionCaptor.capture());
         assertThat(subscriptionCaptor.getAllValues())
                 .extracting(
                         SubscriptionDetailEntity::getProductId,
@@ -281,21 +278,19 @@ class StoreDataSeederTest {
                         SubscriptionDetailEntity::getDurationDays,
                         SubscriptionDetailEntity::isAllAccessCharacters,
                         SubscriptionDetailEntity::getMaxCommissionRevisions,
-                        SubscriptionDetailEntity::getMaxMobileProfiles)
+                        SubscriptionDetailEntity::getMaxMobileProfiles,
+                        SubscriptionDetailEntity::getMaxDiyDesigns)
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple(
-                                116L, StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_VIP, true, null, true, 0, 3),
+                                116L, StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_STANDARD_30D, false, 30, false, 3, 5, 5),
                         org.assertj.core.groups.Tuple.tuple(
-                                117L, StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_STANDARD_30D, false, 30, false, 3, 5),
+                                117L, StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_PRO_30D, false, 30, false, 5, 10, 10),
                         org.assertj.core.groups.Tuple.tuple(
-                                118L, StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_PRO_30D, false, 30, false, 5, 10),
-                        org.assertj.core.groups.Tuple.tuple(
-                                119L, StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_ULTIMATE_LIFETIME, true, null, true, 10, 20)
+                                118L, StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_ULTIMATE_LIFETIME, true, null, false, 10, 20, 20)
                 );
-        assertThat(savedProducts.get(15).getBasePrice()).isEqualByComparingTo("999999.00");
-        assertThat(savedProducts.get(16).getBasePrice()).isEqualByComparingTo("399999.00");
-        assertThat(savedProducts.get(17).getBasePrice()).isEqualByComparingTo("599999.00");
-        assertThat(savedProducts.get(18).getBasePrice()).isEqualByComparingTo("4999999.00");
+        assertThat(savedProducts.get(15).getBasePrice()).isEqualByComparingTo("399999.00");
+        assertThat(savedProducts.get(16).getBasePrice()).isEqualByComparingTo("599999.00");
+        assertThat(savedProducts.get(17).getBasePrice()).isEqualByComparingTo("1999999.00");
 
         verify(storeCacheEvictor, times(1)).evictAllProducts();
     }
@@ -322,7 +317,7 @@ class StoreDataSeederTest {
     void run_existingPlanCode_skipsDuplicateSubscriptionDetail() {
         stubExistingCatalog();
         given(subscriptionDetailRepository.findByProductId(116L)).willReturn(Optional.empty());
-        given(subscriptionDetailRepository.findByPlanCode(StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_VIP))
+        given(subscriptionDetailRepository.findByPlanCode(StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_STANDARD_30D))
                 .willReturn(Optional.of(mock(SubscriptionDetailEntity.class)));
 
         seeder.run(applicationArguments);
@@ -351,10 +346,9 @@ class StoreDataSeederTest {
 
         stubExistingProduct(StoreDataSeeder.PRODUCT_BUNDLE_STARTER, 114L, ProductType.BUNDLE, ProductStatus.PUBLISHED, "169000.00");
         stubExistingProduct(StoreDataSeeder.PRODUCT_BUNDLE_ANIME_TRIO, 115L, ProductType.BUNDLE, ProductStatus.PUBLISHED, "129000.00");
-        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_VIP, 116L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "999999.00");
-        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_STANDARD_30D, 117L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "399999.00");
-        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_PRO_30D, 118L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "599999.00");
-        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_ULTIMATE_LIFETIME, 119L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "4999999.00");
+        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_STANDARD_30D, 116L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "399999.00");
+        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_PRO_30D, 117L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "599999.00");
+        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_ULTIMATE_LIFETIME, 118L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "1999999.00");
 
         given(ledModelLookupService.findByProductId(101L))
                 .willReturn(Optional.of(new LedModelSnapshot(101L, StoreDataSeeder.PRODUCT_LED_PRO, Map.of(), 50L)));
@@ -377,14 +371,20 @@ class StoreDataSeederTest {
         ReflectionTestUtils.setField(existingAnimeBundle, "bundleId", 901L);
         given(bundleRepository.findByProductId(115L)).willReturn(Optional.of(existingAnimeBundle));
 
+        given(subscriptionDetailRepository.findByPlanCode(StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_VIP))
+                .willReturn(Optional.empty());
         given(subscriptionDetailRepository.findByProductId(116L))
-                .willReturn(Optional.of(mock(SubscriptionDetailEntity.class)));
+                .willReturn(Optional.of(SubscriptionDetailEntity.create(
+                        116L, StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_STANDARD_30D, StoreDataSeeder.PRODUCT_SUB_STANDARD_30D,
+                        false, 30, false, 3, 5, 5, Map.of(), "desc")));
         given(subscriptionDetailRepository.findByProductId(117L))
-                .willReturn(Optional.of(mock(SubscriptionDetailEntity.class)));
+                .willReturn(Optional.of(SubscriptionDetailEntity.create(
+                        117L, StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_PRO_30D, StoreDataSeeder.PRODUCT_SUB_PRO_30D,
+                        false, 30, false, 5, 10, 10, Map.of(), "desc")));
         given(subscriptionDetailRepository.findByProductId(118L))
-                .willReturn(Optional.of(mock(SubscriptionDetailEntity.class)));
-        given(subscriptionDetailRepository.findByProductId(119L))
-                .willReturn(Optional.of(mock(SubscriptionDetailEntity.class)));
+                .willReturn(Optional.of(SubscriptionDetailEntity.create(
+                        118L, StoreDataSeeder.SUBSCRIPTION_PLAN_CODE_ULTIMATE_LIFETIME, StoreDataSeeder.PRODUCT_SUB_ULTIMATE_LIFETIME,
+                        true, null, false, 10, 20, 20, Map.of(), "desc")));
     }
 
     private void stubExistingProduct(

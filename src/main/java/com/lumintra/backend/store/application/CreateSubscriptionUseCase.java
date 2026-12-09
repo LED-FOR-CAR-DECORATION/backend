@@ -60,10 +60,12 @@ public class CreateSubscriptionUseCase {
                 request.maxCommissionRevisions() == null ? 0 : request.maxCommissionRevisions();
         int maxMobileProfiles =
                 request.maxMobileProfiles() == null ? 3 : request.maxMobileProfiles();
+        int maxDiyDesigns =
+                request.maxDiyDesigns() == null ? 3 : request.maxDiyDesigns();
         String perksDescription =
                 buildPerksDescription(
-                        request.allAccessCharacters(),
                         maxMobileProfiles,
+                        maxDiyDesigns,
                         bonusRevisions);
         var detail =
                 SubscriptionDetailEntity.create(
@@ -72,9 +74,10 @@ public class CreateSubscriptionUseCase {
                         request.planName(),
                         request.lifetime(),
                         request.durationDays(),
-                        request.allAccessCharacters(),
+                        false,
                         bonusRevisions,
                         maxMobileProfiles,
+                        maxDiyDesigns,
                         Map.of(),
                         perksDescription);
         try {
@@ -102,21 +105,22 @@ public class CreateSubscriptionUseCase {
                 detail.isAllAccessCharacters(),
                 detail.getMaxCommissionRevisions(),
                 detail.getMaxMobileProfiles(),
+                detail.getMaxDiyDesigns(),
                 product.getStatus(),
                 detail.getCreatedAt(),
                 ids);
     }
 
     private String buildPerksDescription(
-            boolean allAccessCharacters,
             int maxMobileProfiles,
+            int maxDiyDesigns,
             int maxCommissionRevisions) {
         var parts = new java.util.ArrayList<String>();
-        if (allAccessCharacters) {
-            parts.add("Mở khóa toàn bộ thư viện nhân vật");
-        }
         if (maxMobileProfiles > 3) {
             parts.add("Tối đa " + maxMobileProfiles + " mẫu chữ trên ứng dụng điện thoại");
+        }
+        if (maxDiyDesigns > 3) {
+            parts.add("Tối đa " + maxDiyDesigns + " bản DIY tự vẽ trên ứng dụng điện thoại");
         }
         if (maxCommissionRevisions > 0) {
             parts.add("Cộng thêm +" + maxCommissionRevisions + " lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng");

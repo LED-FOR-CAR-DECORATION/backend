@@ -1,10 +1,12 @@
 package com.lumintra.backend.commerce.api.controller;
 
 import com.lumintra.backend.commerce.api.request.DispatchOrderRequest;
+import com.lumintra.backend.commerce.api.request.InspectReturnedOrderRequest;
 import com.lumintra.backend.commerce.api.request.StaffOrderFilterRequest;
 import com.lumintra.backend.commerce.api.request.UpdateStaffOrderDeliveryAddressRequest;
 import com.lumintra.backend.commerce.api.request.UpdateStaffOrderStatusRequest;
 import com.lumintra.backend.commerce.api.response.DispatchOrderResponse;
+import com.lumintra.backend.commerce.api.response.InspectReturnedOrderResponse;
 import com.lumintra.backend.commerce.api.response.OrderFulfillmentOptionsResponse;
 import com.lumintra.backend.commerce.api.response.OrderStatusCountsResponse;
 import com.lumintra.backend.commerce.api.response.StaffOrderDetailResponse;
@@ -14,6 +16,7 @@ import com.lumintra.backend.commerce.application.CountStaffOrdersByStatusUseCase
 import com.lumintra.backend.commerce.application.DispatchOrderUseCase;
 import com.lumintra.backend.commerce.application.GetOrderFulfillmentOptionsUseCase;
 import com.lumintra.backend.commerce.application.GetStaffOrderDetailUseCase;
+import com.lumintra.backend.commerce.application.InspectReturnedOrderUseCase;
 import com.lumintra.backend.commerce.application.ListStaffOrdersUseCase;
 import com.lumintra.backend.commerce.application.UpdateStaffOrderDeliveryAddressUseCase;
 import com.lumintra.backend.commerce.application.UpdateStaffOrderStatusUseCase;
@@ -59,6 +62,7 @@ public class StaffOrderController {
     private final GetStaffOrderDetailUseCase getStaffOrderDetailUseCase;
     private final UpdateStaffOrderStatusUseCase updateStaffOrderStatusUseCase;
     private final UpdateStaffOrderDeliveryAddressUseCase updateStaffOrderDeliveryAddressUseCase;
+    private final InspectReturnedOrderUseCase inspectReturnedOrderUseCase;
     private final DispatchOrderUseCase dispatchOrderUseCase;
     private final CountStaffOrdersByStatusUseCase countStaffOrdersByStatusUseCase;
     private final GetOrderFulfillmentOptionsUseCase getOrderFulfillmentOptionsUseCase;
@@ -369,6 +373,23 @@ public class StaffOrderController {
             @Valid @RequestBody UpdateStaffOrderStatusRequest request) {
         String subject = extractAuthenticatedSubject(authentication);
         StaffOrderStatusResponse response = updateStaffOrderStatusUseCase.execute(subject, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PreAuthorize("hasAnyRole('STAFF', 'MANAGER', 'ADMIN')")
+    @PostMapping("/{id}/return-inspection")
+    @Operation(
+            summary = "Confirm return inspection of a failed delivery order",
+            description = "Inspects physical LED hardware returned from a DELIVERY_FAILED order before redelivery or refund. Damaged LED instances are marked DECOMMISSIONED and automatically unlinked from the order so replacement units can be linked; intact units remain in RETURNED status."
+    )
+    @SecurityRequirement(name = "bearerAuth")
+    public ResponseEntity<ApiResponse<InspectReturnedOrderResponse>> inspectReturnedOrder(
+            Authentication authentication,
+            @Parameter(description = "Numeric purchase order identifier", example = "104")
+            @PathVariable @Positive(message = "id must be greater than 0") Long id,
+            @Valid @RequestBody(required = false) InspectReturnedOrderRequest request) {
+        String subject = extractAuthenticatedSubject(authentication);
+        InspectReturnedOrderResponse response = inspectReturnedOrderUseCase.execute(subject, id, request);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
