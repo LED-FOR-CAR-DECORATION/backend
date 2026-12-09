@@ -160,26 +160,29 @@ public class OrderEntity {
     }
 
     public boolean canCustomerCancel() {
-        return this.status == OrderStatus.PENDING_PAYMENT || this.status == OrderStatus.PROCESSING;
+        // PARTIALLY_FULFILLED: a paid mixed order whose characters are granted but whose LED is not packed yet.
+        return this.status == OrderStatus.PENDING_PAYMENT
+                || this.status == OrderStatus.PROCESSING
+                || this.status == OrderStatus.PARTIALLY_FULFILLED;
     }
 
     public OrderStatus resolveCustomerCancelTargetStatus() {
         if (this.status == OrderStatus.PENDING_PAYMENT) {
             return OrderStatus.CANCELED;
         }
-        if (this.status == OrderStatus.PROCESSING) {
+        if (this.status == OrderStatus.PROCESSING || this.status == OrderStatus.PARTIALLY_FULFILLED) {
             return OrderStatus.REFUND;
         }
         throw new OrderStatusTransitionException(
                 "Cannot cancel order with status " + this.status
-                        + ". Only PENDING_PAYMENT or PROCESSING orders can be cancelled.");
+                        + ". Only PENDING_PAYMENT, PROCESSING or PARTIALLY_FULFILLED orders can be cancelled.");
     }
 
     public void validateCustomerCancel() {
         if (!canCustomerCancel()) {
             throw new OrderStatusTransitionException(
                     "Cannot cancel order with status " + this.status
-                            + ". Only PENDING_PAYMENT or PROCESSING orders can be cancelled.");
+                            + ". Only PENDING_PAYMENT, PROCESSING or PARTIALLY_FULFILLED orders can be cancelled.");
         }
     }
 

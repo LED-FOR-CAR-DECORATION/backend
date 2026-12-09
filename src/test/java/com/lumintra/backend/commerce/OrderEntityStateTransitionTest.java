@@ -155,6 +155,11 @@ class OrderEntityStateTransitionTest {
         assertThat(processing.canCustomerCancel()).isTrue();
         processing.validateCustomerCancel();
         assertThat(processing.resolveCustomerCancelTargetStatus()).isEqualTo(OrderStatus.REFUND);
+
+        OrderEntity mixedPaid = orderWithStatus(OrderStatus.PARTIALLY_FULFILLED);
+        assertThat(mixedPaid.canCustomerCancel()).isTrue();
+        mixedPaid.validateCustomerCancel();
+        assertThat(mixedPaid.resolveCustomerCancelTargetStatus()).isEqualTo(OrderStatus.REFUND);
         assertThat(processing.getStatus()).isEqualTo(OrderStatus.PROCESSING);
     }
 
@@ -162,7 +167,8 @@ class OrderEntityStateTransitionTest {
     @DisplayName("COM-09 UTCID02 [A]: OrderEntity rejects customer cancel for all non-cancellable statuses")
     void validateCustomerCancel_disallowedStatuses_throwsWithoutMutatingStatus() {
         for (OrderStatus status : OrderStatus.values()) {
-            if (status == OrderStatus.PENDING_PAYMENT || status == OrderStatus.PROCESSING) {
+            if (status == OrderStatus.PENDING_PAYMENT || status == OrderStatus.PROCESSING
+                    || status == OrderStatus.PARTIALLY_FULFILLED) {
                 continue;
             }
             OrderEntity entity = orderWithStatus(status);
@@ -170,11 +176,11 @@ class OrderEntityStateTransitionTest {
             assertThatThrownBy(entity::validateCustomerCancel)
                     .isInstanceOf(OrderStatusTransitionException.class)
                     .hasMessageContaining(status.name())
-                    .hasMessageContaining("Only PENDING_PAYMENT or PROCESSING orders can be cancelled.");
+                    .hasMessageContaining("Only PENDING_PAYMENT, PROCESSING or PARTIALLY_FULFILLED orders can be cancelled.");
             assertThatThrownBy(entity::resolveCustomerCancelTargetStatus)
                     .isInstanceOf(OrderStatusTransitionException.class)
                     .hasMessageContaining(status.name())
-                    .hasMessageContaining("Only PENDING_PAYMENT or PROCESSING orders can be cancelled.");
+                    .hasMessageContaining("Only PENDING_PAYMENT, PROCESSING or PARTIALLY_FULFILLED orders can be cancelled.");
             assertThat(entity.getStatus()).isEqualTo(status);
         }
     }

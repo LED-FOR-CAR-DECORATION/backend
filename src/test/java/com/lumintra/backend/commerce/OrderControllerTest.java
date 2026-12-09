@@ -797,14 +797,14 @@ class OrderControllerTest {
 
         when(cancelOrderUseCase.execute(eq(42L), eq(101L), any()))
                 .thenThrow(new OrderStatusTransitionException(
-                        "Cannot cancel order with status SHIPPING. Only PENDING_PAYMENT or PROCESSING orders can be cancelled."));
+                        "Cannot cancel order with status SHIPPING. Only PENDING_PAYMENT, PROCESSING or PARTIALLY_FULFILLED orders can be cancelled."));
 
         mockMvc.perform(post("/api/orders/101/cancel")
                         .with(SecurityMockMvcRequestPostProcessors.user("42").roles("CUSTOMER")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INVALID_ORDER_STATUS_TRANSITION"))
                 .andExpect(jsonPath("$.message").value(
-                        "Cannot cancel order with status SHIPPING. Only PENDING_PAYMENT or PROCESSING orders can be cancelled."));
+                        "Cannot cancel order with status SHIPPING. Only PENDING_PAYMENT, PROCESSING or PARTIALLY_FULFILLED orders can be cancelled."));
 
         when(cancelOrderUseCase.execute(eq(42L), eq(102L), any()))
                 .thenThrow(new IllegalStateException("Database connection pool exhausted"));
