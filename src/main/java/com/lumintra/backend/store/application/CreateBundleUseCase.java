@@ -8,6 +8,7 @@ import com.lumintra.backend.shared.exception.store.StoreProductTagNotFoundExcept
 import com.lumintra.backend.store.api.request.CreateBundleRequest;
 import com.lumintra.backend.store.api.request.CreateBundleRequest.Item;
 import com.lumintra.backend.store.api.response.CreatedBundleResponse;
+import com.lumintra.backend.store.domain.event.StoreProductUpdatedEvent;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
 import com.lumintra.backend.store.infrastructure.persistence.entity.*;
@@ -15,6 +16,7 @@ import com.lumintra.backend.store.infrastructure.persistence.repository.*;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,7 @@ public class CreateBundleUseCase {
     private final TagRepository tags;
     private final LedModelLookupService models;
     private final CharacterVersionRepository versions;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public CreatedBundleResponse execute(CreateBundleRequest request) {
@@ -64,7 +67,7 @@ public class CreateBundleUseCase {
                                 request.description(),
                                 request.thumbnailUrl(),
                                 request.galleryUrls(),
-                                ProductStatus.UNPUBLISHED,
+                                ProductStatus.PUBLISHED,
                                 new HashSet<>(selectedTags)));
         var bundle =
                 bundles.save(
@@ -74,7 +77,7 @@ public class CreateBundleUseCase {
                                 request.description(),
                                 originalPrice,
                                 request.bundlePrice(),
-                                ProductStatus.UNPUBLISHED.name(),
+                                ProductStatus.PUBLISHED.name(),
                                 null,
                                 null));
         bundleItems.saveAll(
@@ -87,6 +90,7 @@ public class CreateBundleUseCase {
                                                 : BundleItemEntity.createLedItem(
                                                         bundle, item.modelId(), item.quantity()))
                         .toList());
+        events.publishEvent(new StoreProductUpdatedEvent(product.getProductId()));
 
         return new CreatedBundleResponse(
                 bundle.getBundleId(),

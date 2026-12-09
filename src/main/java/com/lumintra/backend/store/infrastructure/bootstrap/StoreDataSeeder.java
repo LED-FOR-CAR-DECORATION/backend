@@ -53,7 +53,7 @@ public class StoreDataSeeder implements ApplicationRunner {
 
         public static final String TAG_MATRIX = "Tấm LED";
         public static final String TAG_CYBERPUNK = "Ánh sáng Neon";
-        public static final String TAG_BUNDLE = "Combo tiết kiệm";
+        public static final String TAG_BUNDLE = "Bundle tiết kiệm";
         public static final String TAG_SUBSCRIPTION = "Gói hội viên";
         public static final String TAG_PIXEL_ART = "Tranh Pixel";
         public static final String TAG_ANIMAL = "Động vật";
@@ -79,8 +79,8 @@ public class StoreDataSeeder implements ApplicationRunner {
         public static final String PRODUCT_CHAR_09 = "Maomao (Dược Sư Tự Sự)";
         public static final String PRODUCT_CHAR_10 = "Sakura Miku Hoa Anh Đào";
 
-        public static final String PRODUCT_BUNDLE_STARTER = "Combo Khởi Đầu";
-        public static final String PRODUCT_BUNDLE_ANIME_TRIO = "Combo Bộ Ba Nhân Vật Anime";
+        public static final String PRODUCT_BUNDLE_STARTER = "Bundle Khởi Đầu";
+        public static final String PRODUCT_BUNDLE_ANIME_TRIO = "Bundle Bộ Ba Nhân Vật Anime";
         public static final String PRODUCT_SUB_VIP = "Gói Nhân Vật";
         public static final String PRODUCT_SUB_STANDARD_30D = "Gói Tiêu Chuẩn";
         public static final String PRODUCT_SUB_PRO_30D = "Gói Mở Rộng";
@@ -93,7 +93,7 @@ public class StoreDataSeeder implements ApplicationRunner {
         private static final List<TagSeedSpec> TAG_SEEDS = List.of(
                         new TagSeedSpec(TAG_MATRIX, "Tấm LED hiển thị phần cứng"),
                         new TagSeedSpec(TAG_CYBERPUNK, "Phong cách hiện đại và ánh sáng neon nổi bật"),
-                        new TagSeedSpec(TAG_BUNDLE, "Combo kết hợp tấm LED và nhân vật hiển thị"),
+                        new TagSeedSpec(TAG_BUNDLE, "Bundle kết hợp tấm LED và nhân vật hiển thị"),
                         new TagSeedSpec(TAG_SUBSCRIPTION, "Gói hội viên mở khóa quyền lợi"),
                         new TagSeedSpec(TAG_PIXEL_ART, "Tranh và hoạt ảnh pixel vẽ thủ công"),
                         new TagSeedSpec(TAG_ANIMAL, "Thú cưng và động vật đáng yêu"),
@@ -524,7 +524,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_BUNDLE_STARTER,
                                 ProductType.BUNDLE,
                                 new BigDecimal("209000.00"),
-                                "Combo gồm tấm LED 64x32 Gọn Nhẹ cùng cặp nhân vật Heo Hồng Cổ Điển và Capybara Ôm Táo Đỏ.",
+                                "Bundle gồm tấm LED 64x32 Gọn Nhẹ cùng cặp nhân vật Heo Hồng Cổ Điển và Capybara Ôm Táo Đỏ.",
                                 "https://cdn.lumintra.shop/store/products/bundle/Combo1.png",
                                 List.of("https://cdn.lumintra.shop/store/products/bundle/Combo1.png"),
                                 ProductStatus.PUBLISHED,
@@ -535,7 +535,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         BundleEntity bundle = bundleRepository.save(BundleEntity.create(
                                         product.getProductId(),
                                         PRODUCT_BUNDLE_STARTER,
-                                        "Combo 1 tấm LED 64x32 Gọn Nhẹ, Heo Hồng Cổ Điển và Capybara Ôm Táo Đỏ",
+                                        "Bundle 1 tấm LED 64x32 Gọn Nhẹ, Heo Hồng Cổ Điển và Capybara Ôm Táo Đỏ",
                                         new BigDecimal("245000.00"),
                                         new BigDecimal("209000.00"),
                                         ProductStatus.PUBLISHED.name(),
@@ -560,7 +560,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_BUNDLE_ANIME_TRIO,
                                 ProductType.BUNDLE,
                                 new BigDecimal("129000.00"),
-                                "Combo 3 nhân vật Anime: Nezuko (Thanh Gươm Diệt Quỷ), Maomao (Dược Sư Tự Sự) và Sakura Miku Hoa Anh Đào.",
+                                "Bundle 3 nhân vật Anime: Nezuko (Thanh Gươm Diệt Quỷ), Maomao (Dược Sư Tự Sự) và Sakura Miku Hoa Anh Đào.",
                                 "https://cdn.lumintra.shop/store/products/bundle/Combo2.png",
                                 List.of("https://cdn.lumintra.shop/store/products/bundle/Combo2.png"),
                                 ProductStatus.PUBLISHED,
@@ -571,7 +571,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         BundleEntity bundle = bundleRepository.save(BundleEntity.create(
                                         product.getProductId(),
                                         PRODUCT_BUNDLE_ANIME_TRIO,
-                                        "Combo 3 nhân vật: Nezuko (Thanh Gươm Diệt Quỷ), Maomao (Dược Sư Tự Sự) và Sakura Miku Hoa Anh Đào",
+                                        "Bundle 3 nhân vật: Nezuko (Thanh Gươm Diệt Quỷ), Maomao (Dược Sư Tự Sự) và Sakura Miku Hoa Anh Đào",
                                         new BigDecimal("154000.00"),
                                         new BigDecimal("129000.00"),
                                         ProductStatus.PUBLISHED.name(),

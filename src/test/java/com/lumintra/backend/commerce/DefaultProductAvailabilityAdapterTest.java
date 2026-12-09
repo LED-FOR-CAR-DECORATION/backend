@@ -218,14 +218,12 @@ class DefaultProductAvailabilityAdapterTest {
     }
 
     @Test
-    @DisplayName("All-Access subscription does NOT block or deduct price from bundles (only permanent ownership counts)")
-    void allAccessSubscription_doesNotBlockOrDeductBundles() {
+    @DisplayName("Direct permanent ownership is required for characters and bundle price deduction")
+    void directOwnershipOnly_forCharactersAndBundles() {
         when(characterLookupService.findVersionIdByProductId(30L)).thenReturn(Optional.of(300L));
         when(ownedCharacterRepository.existsByCustomerIdAndVersionIdAndIsRevokedFalse(42L, 300L)).thenReturn(false);
-        when(customerSubscriptionEntitlementService.hasActiveAllAccessCharacters(42L)).thenReturn(true);
 
-        // Standalone character still shows owned via all-access
-        assertThat(adapter.isDigitalProductOwned(42L, 30L, ProductType.CHARACTER)).isTrue();
+        assertThat(adapter.isDigitalProductOwned(42L, 30L, ProductType.CHARACTER)).isFalse();
 
         Instant now = Instant.now();
         BundleSnapshot bundle = new BundleSnapshot(

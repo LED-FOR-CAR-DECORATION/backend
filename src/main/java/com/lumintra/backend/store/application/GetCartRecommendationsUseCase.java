@@ -139,8 +139,7 @@ public class GetCartRecommendationsUseCase {
         boolean customerHasAnyLed = cartHasLed || profile.hasOwnedLedDevice();
         boolean customerHasAnyCharacter = cartHasCharacter
                 || !profile.ownedCharacterProductIds().isEmpty()
-                || !profile.ownedCharacterVersionIds().isEmpty()
-                || profile.hasAllAccessCharacters();
+                || !profile.ownedCharacterVersionIds().isEmpty();
 
         List<ScoredCandidate> scored = new ArrayList<>();
         for (ProductEntity candidate : publishedProducts) {
@@ -186,7 +185,7 @@ public class GetCartRecommendationsUseCase {
                 score += delta;
                 if (delta > topReasonScore) {
                     topReasonScore = delta;
-                    topReason = "Combo nhân vật tiết kiệm cho LED";
+                    topReason = "Gói Bundle nhân vật tiết kiệm cho LED";
                 }
             }
 
@@ -277,16 +276,11 @@ public class GetCartRecommendationsUseCase {
         }
 
         if (type == ProductType.CHARACTER) {
-            return profile.hasAllAccessCharacters()
-                    || profile.ownedCharacterProductIds().contains(productId);
+            return profile.ownedCharacterProductIds().contains(productId);
         }
 
         if (type == ProductType.SUBSCRIPTION) {
-            if (profile.activeSubscriptionProductIds().contains(productId)) {
-                return true;
-            }
-            SubscriptionDetailEntity sub = subscriptionsByProductId.get(productId);
-            return sub != null && sub.isAllAccessCharacters() && profile.hasAllAccessCharacters();
+            return profile.activeSubscriptionProductIds().contains(productId);
         }
 
         if (type == ProductType.BUNDLE) {
