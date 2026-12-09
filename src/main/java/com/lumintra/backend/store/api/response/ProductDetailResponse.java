@@ -225,14 +225,17 @@ public record ProductDetailResponse(
             @Schema(description = "Plan validity duration in days when isLifetime is false (null for lifetime plans)", example = "365", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
             Integer durationDays,
 
-            @Schema(description = "Store benefit: grants unlimited access to all catalog characters", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "Deprecated: always false; all-character-access subscriptions have been retired", example = "false", requiredMode = Schema.RequiredMode.REQUIRED)
             boolean allAccessCharacters,
 
-            @Schema(description = "Commission benefit: number of commission redraw/revision requests included", example = "3", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "Commission benefit: additional free revision requests added per commission", example = "3", requiredMode = Schema.RequiredMode.REQUIRED)
             int maxCommissionRevisions,
 
-            @Schema(description = "Mobile app benefit: maximum saved profile slots allowed on mobile", example = "10", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "Mobile app benefit: maximum saved text-profile slots allowed on mobile", example = "10", requiredMode = Schema.RequiredMode.REQUIRED)
             int maxMobileProfiles,
+
+            @Schema(description = "Mobile app benefit: maximum saved DIY pixel-art designs allowed on mobile", example = "10", requiredMode = Schema.RequiredMode.REQUIRED)
+            int maxDiyDesigns,
 
             @Schema(
                     description = "Extensible key-value map of additional multi-module feature flags and perks",

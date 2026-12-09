@@ -19,9 +19,10 @@ public record CreateSubscriptionRequest(
         List<@NotBlank @Size(max = 500) @Pattern(regexp = "https?://\\S+") @URL String> galleryUrls,
         @JsonProperty("isLifetime") @NotNull Boolean lifetime,
         @Positive Integer durationDays,
-        @NotNull Boolean allAccessCharacters,
+        Boolean allAccessCharacters,
         @Min(0) @Max(100) Integer maxCommissionRevisions,
         @Min(1) @Max(100) Integer maxMobileProfiles,
+        @Min(1) @Max(100) Integer maxDiyDesigns,
         List<@NotNull @Positive Long> tagIds) {
     public CreateSubscriptionRequest(
             String planName,
@@ -42,8 +43,9 @@ public record CreateSubscriptionRequest(
                 null,
                 lifetime,
                 durationDays,
-                allAccessCharacters,
+                false,
                 0,
+                3,
                 3,
                 tagIds);
     }
@@ -68,8 +70,9 @@ public record CreateSubscriptionRequest(
                 galleryUrls,
                 lifetime,
                 durationDays,
-                allAccessCharacters,
+                false,
                 0,
+                3,
                 3,
                 tagIds);
     }
@@ -95,8 +98,38 @@ public record CreateSubscriptionRequest(
                 galleryUrls,
                 lifetime,
                 durationDays,
-                allAccessCharacters,
+                false,
                 maxCommissionRevisions,
+                3,
+                3,
+                tagIds);
+    }
+
+    public CreateSubscriptionRequest(
+            String planName,
+            String planCode,
+            BigDecimal basePrice,
+            String description,
+            String thumbnailUrl,
+            List<String> galleryUrls,
+            Boolean lifetime,
+            Integer durationDays,
+            Boolean allAccessCharacters,
+            Integer maxCommissionRevisions,
+            Integer maxMobileProfiles,
+            List<Long> tagIds) {
+        this(
+                planName,
+                planCode,
+                basePrice,
+                description,
+                thumbnailUrl,
+                galleryUrls,
+                lifetime,
+                durationDays,
+                false,
+                maxCommissionRevisions,
+                maxMobileProfiles,
                 3,
                 tagIds);
     }
@@ -104,8 +137,10 @@ public record CreateSubscriptionRequest(
     public CreateSubscriptionRequest {
         planName = planName == null ? null : planName.strip();
         planCode = planCode == null ? null : planCode.strip();
+        allAccessCharacters = Boolean.FALSE;
         maxCommissionRevisions = maxCommissionRevisions == null ? 0 : maxCommissionRevisions;
         maxMobileProfiles = maxMobileProfiles == null ? 3 : maxMobileProfiles;
+        maxDiyDesigns = maxDiyDesigns == null ? 3 : maxDiyDesigns;
     }
 
     @JsonIgnore

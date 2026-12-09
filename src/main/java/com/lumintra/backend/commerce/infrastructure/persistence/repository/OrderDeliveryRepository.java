@@ -44,6 +44,8 @@ public interface OrderDeliveryRepository extends JpaRepository<OrderDeliveryEnti
                 d.carrierFee = :carrierFee,
                 d.deliveryStatus = :targetStatus,
                 d.failureReason = null,
+                d.returnInspectedAt = null,
+                d.returnInspectionNote = null,
                 d.deliveryAttemptCount = d.deliveryAttemptCount + 1,
                 d.updatedAt = :updatedAt
             WHERE d.order.orderId = :orderId
@@ -86,7 +88,7 @@ public interface OrderDeliveryRepository extends JpaRepository<OrderDeliveryEnti
     @Query("""
             UPDATE OrderDeliveryEntity d
             SET d.deliveryStatus = com.lumintra.backend.commerce.domain.model.DeliveryStatus.RETURNED,
-                d.failureReason = COALESCE(:failureReason, d.failureReason),
+                d.failureReason = :failureReason,
                 d.updatedAt = :updatedAt
             WHERE d.order.orderId = :orderId
               AND d.deliveryStatus IN (
@@ -95,10 +97,47 @@ public interface OrderDeliveryRepository extends JpaRepository<OrderDeliveryEnti
                   com.lumintra.backend.commerce.domain.model.DeliveryStatus.PENDING
               )
             """)
-    int markReturnedOnRefund(
+    int markReturnedOnRefundWithReason(
             @Param("orderId") Long orderId,
             @Param("failureReason") String failureReason,
             @Param("updatedAt") Instant updatedAt);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE OrderDeliveryEntity d
+            SET d.deliveryStatus = com.lumintra.backend.commerce.domain.model.DeliveryStatus.RETURNED,
+                d.updatedAt = :updatedAt
+            WHERE d.order.orderId = :orderId
+              AND d.deliveryStatus IN (
+                  com.lumintra.backend.commerce.domain.model.DeliveryStatus.FAILED,
+                  com.lumintra.backend.commerce.domain.model.DeliveryStatus.RETURNED,
+                  com.lumintra.backend.commerce.domain.model.DeliveryStatus.PENDING
+              )
+            """)
+    int markReturnedOnRefundWithoutReason(
+            @Param("orderId") Long orderId,
+            @Param("updatedAt") Instant updatedAt);
+
+    default int markReturnedOnRefund(Long orderId, String failureReason, Instant updatedAt) {
+        if (failureReason != null && !failureReason.isBlank()) {
+            return markReturnedOnRefundWithReason(orderId, failureReason.trim(), updatedAt);
+        }
+        return markReturnedOnRefundWithoutReason(orderId, updatedAt);
+    }
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE OrderDeliveryEntity d
+            SET d.deliveryStatus = com.lumintra.backend.commerce.domain.model.DeliveryStatus.RETURNED,
+                d.returnInspectedAt = :inspectedAt,
+                d.returnInspectionNote = :inspectionNote,
+                d.updatedAt = :inspectedAt
+            WHERE d.order.orderId = :orderId
+            """)
+    int markReturnInspected(
+            @Param("orderId") Long orderId,
+            @Param("inspectionNote") String inspectionNote,
+            @Param("inspectedAt") Instant inspectedAt);
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
             UPDATE OrderDeliveryEntity d

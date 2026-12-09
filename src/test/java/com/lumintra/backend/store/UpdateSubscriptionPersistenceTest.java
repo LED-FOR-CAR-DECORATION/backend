@@ -94,7 +94,7 @@ class UpdateSubscriptionPersistenceTest {
                 useCase.execute(
                         detail.getSubscriptionDetailId(),
                         new UpdateSubscriptionRequest(
-                                "New", BigDecimal.TEN, "New description", null, 60, false, 5, 10));
+                                "New", BigDecimal.TEN, "New description", null, 60, false, 5, 10, 8));
         em.flush();
         em.clear();
 
@@ -108,8 +108,10 @@ class UpdateSubscriptionPersistenceTest {
         assertThat(saved.isAllAccessCharacters()).isFalse();
         assertThat(saved.getMaxCommissionRevisions()).isEqualTo(5);
         assertThat(saved.getMaxMobileProfiles()).isEqualTo(10);
+        assertThat(saved.getMaxDiyDesigns()).isEqualTo(8);
         assertThat(response.maxCommissionRevisions()).isEqualTo(5);
         assertThat(response.maxMobileProfiles()).isEqualTo(10);
+        assertThat(response.maxDiyDesigns()).isEqualTo(8);
         assertThat(productRepository.findById(product.getProductId()).orElseThrow().getBasePrice())
                 .isEqualByComparingTo("10");
         assertThat(response.status()).isEqualTo(ProductStatus.PUBLISHED);

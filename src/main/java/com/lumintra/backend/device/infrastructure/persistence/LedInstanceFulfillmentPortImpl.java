@@ -162,12 +162,65 @@ public class LedInstanceFulfillmentPortImpl implements LedInstanceFulfillmentPor
         if (instanceId == null) {
             return;
         }
-        int rows = ledInstanceRepository.updateStatusIfCurrent(
-                instanceId,
-                LedInstanceStatus.IN_TRANSIT,
+        int rows = ledInstanceRepository.updateStatusByIdsIfIn(
+                List.of(instanceId),
+                Set.of(LedInstanceStatus.IN_TRANSIT, LedInstanceStatus.RETURNED),
                 LedInstanceStatus.IN_STOCK,
                 Instant.now());
+        if (rows == 0) {
+            rows = ledInstanceRepository.updateStatusIfCurrent(
+                    instanceId,
+                    LedInstanceStatus.IN_TRANSIT,
+                    LedInstanceStatus.IN_STOCK,
+                    Instant.now());
+        }
         log.info("Released LED instance back to IN_STOCK [instanceId={}] [updatedRows={}]", instanceId, rows);
+    }
+
+    @Override
+    @Transactional
+    public int markReturned(Collection<Long> instanceIds) {
+        if (instanceIds == null || instanceIds.isEmpty()) {
+            return 0;
+        }
+        int rows = ledInstanceRepository.updateStatusByIdsIfIn(
+                instanceIds,
+                Set.of(LedInstanceStatus.IN_TRANSIT),
+                LedInstanceStatus.RETURNED,
+                Instant.now());
+        log.info("Marked LED instances as RETURNED [count={}] [updatedRows={}]", instanceIds.size(), rows);
+        return rows;
+    }
+
+    @Override
+    @Transactional
+    public int markDecommissioned(Collection<Long> instanceIds) {
+        if (instanceIds == null || instanceIds.isEmpty()) {
+            return 0;
+        }
+        int rows = ledInstanceRepository.updateStatusByIdsIfIn(
+                instanceIds,
+                Set.of(LedInstanceStatus.IN_TRANSIT, LedInstanceStatus.RETURNED),
+                LedInstanceStatus.DECOMMISSIONED,
+                Instant.now());
+        log.info("Marked LED instances as DECOMMISSIONED [count={}] [updatedRows={}]", instanceIds.size(), rows);
+        return rows;
+    }
+
+    @Override
+    @Transactional
+    public int markInTransitForRedelivery(Collection<Long> instanceIds) {
+        if (instanceIds == null || instanceIds.isEmpty()) {
+            return 0;
+        }
+        int rows = ledInstanceRepository.updateStatusByIdsIfIn(
+                instanceIds,
+                Set.of(LedInstanceStatus.RETURNED),
+                LedInstanceStatus.IN_TRANSIT,
+                Instant.now());
+        log.info("Marked returned LED instances back to IN_TRANSIT for redelivery [count={}] [updatedRows={}]",
+                instanceIds.size(), rows);
+        return rows;
     }
 
     @Override

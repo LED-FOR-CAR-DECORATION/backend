@@ -18,6 +18,7 @@ public record ManagedSubscriptionResponse(
         boolean allAccessCharacters,
         int maxCommissionRevisions,
         int maxMobileProfiles,
+        int maxDiyDesigns,
         ProductStatus status,
         Instant createdAt,
         @Schema(description = "PERF-15: thumbnail of the linked store product", nullable = true) String thumbnailUrl,
@@ -37,8 +38,27 @@ public record ManagedSubscriptionResponse(
             ProductStatus status,
             Instant createdAt) {
         this(subscriptionDetailId, productId, planCode, planName, basePrice, lifetime, durationDays,
-                allAccessCharacters, maxCommissionRevisions, maxMobileProfiles, status, createdAt, null, null);
+                allAccessCharacters, maxCommissionRevisions, maxMobileProfiles, 3, status, createdAt, null, null);
     }
+
+    public ManagedSubscriptionResponse(
+            Long subscriptionDetailId,
+            Long productId,
+            String planCode,
+            String planName,
+            BigDecimal basePrice,
+            boolean lifetime,
+            Integer durationDays,
+            boolean allAccessCharacters,
+            int maxCommissionRevisions,
+            int maxMobileProfiles,
+            int maxDiyDesigns,
+            ProductStatus status,
+            Instant createdAt) {
+        this(subscriptionDetailId, productId, planCode, planName, basePrice, lifetime, durationDays,
+                allAccessCharacters, maxCommissionRevisions, maxMobileProfiles, maxDiyDesigns, status, createdAt, null, null);
+    }
+
     public ManagedSubscriptionResponse(
             Long subscriptionDetailId,
             Long productId,
@@ -61,6 +81,7 @@ public record ManagedSubscriptionResponse(
                 durationDays,
                 allAccessCharacters,
                 maxCommissionRevisions,
+                3,
                 3,
                 status,
                 createdAt);

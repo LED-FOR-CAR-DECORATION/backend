@@ -13,6 +13,7 @@ import com.lumintra.backend.commerce.application.DispatchOrderUseCase;
 import com.lumintra.backend.commerce.application.GetOrderFulfillmentOptionsUseCase;
 import com.lumintra.backend.commerce.api.response.OrderFulfillmentOptionsResponse;
 import com.lumintra.backend.commerce.application.GetStaffOrderDetailUseCase;
+import com.lumintra.backend.commerce.application.InspectReturnedOrderUseCase;
 import com.lumintra.backend.commerce.application.ListStaffOrdersUseCase;
 import com.lumintra.backend.commerce.application.UpdateStaffOrderDeliveryAddressUseCase;
 import com.lumintra.backend.commerce.application.UpdateStaffOrderStatusUseCase;
@@ -81,6 +82,9 @@ class StaffOrderControllerTest {
 
     @MockitoBean
     private UpdateStaffOrderDeliveryAddressUseCase updateStaffOrderDeliveryAddressUseCase;
+
+    @MockitoBean
+    private InspectReturnedOrderUseCase inspectReturnedOrderUseCase;
 
     @MockitoBean
     private DispatchOrderUseCase dispatchOrderUseCase;

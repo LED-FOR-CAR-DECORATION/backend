@@ -143,6 +143,12 @@ public record StaffOrderDetailResponse(
             @Schema(description = "Reason for delivery failure or return", example = "Không liên lạc được với người nhận sau 3 cuộc gọi", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
             String failureReason,
 
+            @Schema(description = "ISO-8601 UTC timestamp when staff confirmed return inspection of a failed delivery", example = "2026-12-09T06:30:00Z", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            Instant returnInspectedAt,
+
+            @Schema(description = "Staff note recorded when inspecting returned goods after delivery failure", example = "1 đèn LED bị vỡ màn hình, đã chuyển DECOMMISSIONED", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            String returnInspectionNote,
+
             @Schema(description = "Total number of dispatch attempts made for this order", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
             int deliveryAttemptCount,
 

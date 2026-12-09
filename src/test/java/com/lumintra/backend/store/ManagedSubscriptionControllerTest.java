@@ -52,15 +52,20 @@ class ManagedSubscriptionControllerTest {
                                         BigDecimal.TEN,
                                         true,
                                         null,
-                                        true,
+                                        false,
                                         5,
+                                        10,
+                                        10,
                                         ProductStatus.PUBLISHED,
                                         Instant.parse("2026-11-14T00:00:00Z"))));
         mvc.perform(get(PATH).with(user("1").roles("MANAGER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].subscriptionDetailId").value(7))
                 .andExpect(jsonPath("$.data[0].isLifetime").value(true))
-                .andExpect(jsonPath("$.data[0].maxCommissionRevisions").value(5));
+                .andExpect(jsonPath("$.data[0].allAccessCharacters").value(false))
+                .andExpect(jsonPath("$.data[0].maxCommissionRevisions").value(5))
+                .andExpect(jsonPath("$.data[0].maxMobileProfiles").value(10))
+                .andExpect(jsonPath("$.data[0].maxDiyDesigns").value(10));
     }
 
     @Test

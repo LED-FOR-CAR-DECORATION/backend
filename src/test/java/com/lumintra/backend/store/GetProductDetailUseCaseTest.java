@@ -319,19 +319,20 @@ class GetProductDetailUseCaseTest {
         SubscriptionDetailEntity subscriptionDetail = SubscriptionDetailEntity.of(
                 7L,
                 99L,
-                "VIP_LIFETIME",
-                "Lumintra All-Access VIP Pass",
+                "VIP_ULTIMATE_LIFETIME",
+                "Gói Cao Cấp",
                 true,
                 null,
-                true,
+                false,
                 5,
                 10,
+                12,
                 Map.of(
                         "commissionPriorityQueue", true,
                         "commissionDiscountPercent", 15,
                         "mobileCloudBackup", true
                 ),
-                "Unlimited access to all characters, 5 commission revisions, and 10 mobile saved profiles"
+                "10 mobile saved profiles, 12 DIY designs, and 5 commission revisions"
         );
 
         when(productRepository.findWithTagsByProductIdAndStatusIn(99L, PUBLIC_STATUSES))
@@ -343,19 +344,20 @@ class GetProductDetailUseCaseTest {
 
         assertThat(response.subscriptionDetails()).isNotNull();
         assertThat(response.subscriptionDetails().subscriptionDetailId()).isEqualTo(7L);
-        assertThat(response.subscriptionDetails().planCode()).isEqualTo("VIP_LIFETIME");
-        assertThat(response.subscriptionDetails().planName()).isEqualTo("Lumintra All-Access VIP Pass");
+        assertThat(response.subscriptionDetails().planCode()).isEqualTo("VIP_ULTIMATE_LIFETIME");
+        assertThat(response.subscriptionDetails().planName()).isEqualTo("Gói Cao Cấp");
         assertThat(response.subscriptionDetails().isLifetime()).isTrue();
         assertThat(response.subscriptionDetails().durationDays()).isNull();
-        assertThat(response.subscriptionDetails().allAccessCharacters()).isTrue();
+        assertThat(response.subscriptionDetails().allAccessCharacters()).isFalse();
         assertThat(response.subscriptionDetails().maxCommissionRevisions()).isEqualTo(5);
         assertThat(response.subscriptionDetails().maxMobileProfiles()).isEqualTo(10);
+        assertThat(response.subscriptionDetails().maxDiyDesigns()).isEqualTo(12);
         assertThat(response.subscriptionDetails().features())
                 .containsEntry("commissionPriorityQueue", true)
                 .containsEntry("commissionDiscountPercent", 15)
                 .containsEntry("mobileCloudBackup", true);
         assertThat(response.subscriptionDetails().perksDescription())
-                .isEqualTo("Unlimited access to all characters, 5 commission revisions, and 10 mobile saved profiles");
+                .isEqualTo("10 mobile saved profiles, 12 DIY designs, and 5 commission revisions");
 
         verify(subscriptionDetailRepository).findByProductId(99L);
         verifyNoInteractions(ledModelLookupService, characterLookupService, bundleRepository, bundleItemRepository);

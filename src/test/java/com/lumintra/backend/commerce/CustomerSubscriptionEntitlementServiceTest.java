@@ -49,8 +49,8 @@ class CustomerSubscriptionEntitlementServiceTest {
     private CustomerSubscriptionEntitlementService service;
 
     @Test
-    @DisplayName("Lifetime VIP subscription grants all-access characters entitlement")
-    void lifetimeAllAccessPlan_grantsAllAccessCharacters() {
+    @DisplayName("Lifetime subscription grants mobile profiles, DIY designs, and commission revisions without all-access characters")
+    void lifetimePlan_grantsQuotasWithoutAllAccessCharacters() {
         CustomerSubscriptionEntity entity = CustomerSubscriptionEntity.createActive(42L, 16L, null);
         ReflectionTestUtils.setField(entity, "subscriptionId", 1L);
         ReflectionTestUtils.setField(entity, "activatedAt", Instant.now().minus(5, ChronoUnit.DAYS));
@@ -59,114 +59,112 @@ class CustomerSubscriptionEntitlementServiceTest {
                 .thenReturn(List.of(entity));
         when(subscriptionLookupService.findByProductIds(Set.of(16L)))
                 .thenReturn(Map.of(16L, new SubscriptionDetailSnapshot(
-                        16L, "VIP_LIFETIME", "Lumintra All-Access VIP Pass",
-                        true, null, true, 3, 10
+                        16L, "VIP_ULTIMATE_LIFETIME", "Gói Cao Cấp",
+                        true, null, false, 10, 20, 20
                 )));
 
-        assertThat(service.hasActiveAllAccessCharacters(42L)).isTrue();
+        assertThat(service.hasActiveAllAccessCharacters(42L)).isFalse();
+        assertThat(service.findActiveAllAccessSubscription(42L)).isEmpty();
         Optional<CustomerActiveSubscriptionResponse> active = service.findActiveSubscription(42L);
         assertThat(active).isPresent();
-        assertThat(active.get().allAccessCharacters()).isTrue();
-        assertThat(active.get().planCode()).isEqualTo("VIP_LIFETIME");
+        assertThat(active.get().allAccessCharacters()).isFalse();
+        assertThat(active.get().planCode()).isEqualTo("VIP_ULTIMATE_LIFETIME");
+        assertThat(active.get().maxMobileProfiles()).isEqualTo(20);
+        assertThat(active.get().maxDiyDesigns()).isEqualTo(20);
+        assertThat(service.findMaxDiyDesigns(42L)).isEqualTo(20);
     }
 
     @Test
-    @DisplayName("Commission-only plan or expired time-limited plan does not grant all-access characters")
-    void commissionOnlyOrExpiredPlan_doesNotGrantAllAccess() {
-        CustomerSubscriptionEntity commissionSub = CustomerSubscriptionEntity.createActive(42L, 17L, null, 5);
-        ReflectionTestUtils.setField(commissionSub, "subscriptionId", 2L);
-        ReflectionTestUtils.setField(commissionSub, "activatedAt", Instant.now().minus(2, ChronoUnit.DAYS));
+    @DisplayName("Expired time-limited plan falls back to default mobile profile and DIY design quotas")
+    void expiredPlan_fallsBackToDefaultQuotas() {
+        CustomerSubscriptionEntity activeStandard = CustomerSubscriptionEntity.createActive(42L, 17L, null, 3);
+        activeStandard.setLifetime(false);
+        ReflectionTestUtils.setField(activeStandard, "subscriptionId", 2L);
+        ReflectionTestUtils.setField(activeStandard, "activatedAt", Instant.now().minus(2, ChronoUnit.DAYS));
 
         when(customerSubscriptionRepository.findByCustomerIdAndStatusOrderByActivatedAtDesc(42L, "ACTIVE"))
-                .thenReturn(List.of(commissionSub));
+                .thenReturn(List.of(activeStandard));
         when(subscriptionLookupService.findByProductIds(Set.of(17L)))
                 .thenReturn(Map.of(17L, new SubscriptionDetailSnapshot(
-                        17L, "VIP_COMMISSION", "Lumintra Commission VIP Pass",
-                        false, 30, false, 5, 5
+                        17L, "VIP_STANDARD_30D", "Gói Tiêu Chuẩn",
+                        false, 30, false, 3, 5, 5
                 )));
 
         assertThat(service.hasActiveAllAccessCharacters(42L)).isFalse();
         assertThat(service.findActiveSubscription(42L)).isPresent();
-        assertThat(service.findActiveSubscription(42L).get().allAccessCharacters()).isFalse();
+        assertThat(service.findMaxMobileProfiles(42L)).isEqualTo(5);
+        assertThat(service.findMaxDiyDesigns(42L)).isEqualTo(5);
 
-        // Expired 30-day all-access plan should not be returned as active
-        CustomerSubscriptionEntity expiredAllAccess = CustomerSubscriptionEntity.createActive(43L, 18L, null);
-        ReflectionTestUtils.setField(expiredAllAccess, "subscriptionId", 3L);
-        ReflectionTestUtils.setField(expiredAllAccess, "activatedAt", Instant.now().minus(40, ChronoUnit.DAYS));
+        // Expired 30-day plan should not be returned as active and falls back to default 3
+        CustomerSubscriptionEntity expiredPlan = CustomerSubscriptionEntity.createActive(43L, 18L, null);
+        expiredPlan.setLifetime(false);
+        ReflectionTestUtils.setField(expiredPlan, "subscriptionId", 3L);
+        ReflectionTestUtils.setField(expiredPlan, "activatedAt", Instant.now().minus(40, ChronoUnit.DAYS));
 
         when(customerSubscriptionRepository.findByCustomerIdAndStatusOrderByActivatedAtDesc(43L, "ACTIVE"))
-                .thenReturn(List.of(expiredAllAccess));
+                .thenReturn(List.of(expiredPlan));
         when(subscriptionLookupService.findByProductIds(Set.of(18L)))
                 .thenReturn(Map.of(18L, new SubscriptionDetailSnapshot(
-                        18L, "VIP_30D", "30-Day All-Access",
-                        false, 30, true, 1, 5
+                        18L, "VIP_PRO_30D", "Gói Mở Rộng",
+                        false, 30, false, 5, 10, 10
                 )));
 
         assertThat(service.hasActiveAllAccessCharacters(43L)).isFalse();
         assertThat(service.findActiveSubscription(43L)).isEmpty();
+        assertThat(service.findMaxMobileProfiles(43L)).isEqualTo(3);
+        assertThat(service.findMaxDiyDesigns(43L)).isEqualTo(3);
     }
 
     @Test
-    @DisplayName("Tier-based subscriptions use highest active allowance, allow Ultimate upgrade, and deduct Full-Char price")
-    void tierBasedPlans_useHighestAllowanceAndDeductAllAccessOnlyPriceOnUltimateUpgrade() {
-        CustomerSubscriptionEntity fullCharOnly = CustomerSubscriptionEntity.createActive(42L, 16L, null, 0);
-        ReflectionTestUtils.setField(fullCharOnly, "subscriptionId", 10L);
-        ReflectionTestUtils.setField(fullCharOnly, "activatedAt", Instant.now().minus(5, ChronoUnit.DAYS));
-
+    @DisplayName("Tier-based subscriptions use highest active allowance without all-access credit deduction")
+    void tierBasedPlans_useHighestAllowanceWithoutUpgradeCreditDeduction() {
         CustomerSubscriptionEntity standard30d = CustomerSubscriptionEntity.createActive(42L, 17L, null, 3);
+        standard30d.setLifetime(false);
         ReflectionTestUtils.setField(standard30d, "subscriptionId", 11L);
         ReflectionTestUtils.setField(standard30d, "activatedAt", Instant.now().minus(2, ChronoUnit.DAYS));
 
         CustomerSubscriptionEntity pro30d = CustomerSubscriptionEntity.createActive(42L, 18L, null, 5);
+        pro30d.setLifetime(false);
         ReflectionTestUtils.setField(pro30d, "subscriptionId", 12L);
         ReflectionTestUtils.setField(pro30d, "activatedAt", Instant.now().minus(1, ChronoUnit.DAYS));
 
         when(customerSubscriptionRepository.findByCustomerIdAndStatusOrderByActivatedAtDesc(42L, "ACTIVE"))
-                .thenReturn(List.of(pro30d, standard30d, fullCharOnly));
-        when(subscriptionLookupService.findByProductIds(Set.of(16L, 17L, 18L)))
+                .thenReturn(List.of(pro30d, standard30d));
+        when(subscriptionLookupService.findByProductIds(Set.of(17L, 18L)))
                 .thenReturn(Map.of(
-                        16L, new SubscriptionDetailSnapshot(16L, "VIP_LIFETIME", "All Access", true, null, true, 0, 3),
-                        17L, new SubscriptionDetailSnapshot(17L, "VIP_STANDARD_30D", "Standard 30D", false, 30, false, 3, 5),
-                        18L, new SubscriptionDetailSnapshot(18L, "VIP_PRO_30D", "Pro 30D", false, 30, false, 5, 10)
+                        17L, new SubscriptionDetailSnapshot(17L, "VIP_STANDARD_30D", "Gói Tiêu Chuẩn", false, 30, false, 3, 5, 5),
+                        18L, new SubscriptionDetailSnapshot(18L, "VIP_PRO_30D", "Gói Mở Rộng", false, 30, false, 5, 10, 10)
                 ));
-        when(productLookupService.findSnapshotsByIds(Set.of(16L, 17L, 18L)))
+        when(productLookupService.findSnapshotsByIds(Set.of(17L, 18L)))
                 .thenReturn(Map.of(
-                        16L, new ProductSnapshot(16L, "All Access", ProductType.SUBSCRIPTION, null, new BigDecimal("999999.00"), ProductStatus.PUBLISHED),
-                        17L, new ProductSnapshot(17L, "Standard 30D", ProductType.SUBSCRIPTION, null, new BigDecimal("399999.00"), ProductStatus.PUBLISHED),
-                        18L, new ProductSnapshot(18L, "Pro 30D", ProductType.SUBSCRIPTION, null, new BigDecimal("599999.00"), ProductStatus.PUBLISHED)
-                ));
-        when(subscriptionLookupService.findByProductIds(Set.of(19L)))
-                .thenReturn(Map.of(
-                        19L, new SubscriptionDetailSnapshot(19L, "VIP_ULTIMATE_LIFETIME", "Ultimate Lifetime", true, null, true, 10, 20)
+                        17L, new ProductSnapshot(17L, "Gói Tiêu Chuẩn", ProductType.SUBSCRIPTION, null, new BigDecimal("399999.00"), ProductStatus.PUBLISHED),
+                        18L, new ProductSnapshot(18L, "Gói Mở Rộng", ProductType.SUBSCRIPTION, null, new BigDecimal("599999.00"), ProductStatus.PUBLISHED)
                 ));
 
-        assertThat(service.findActiveSubscriptions(42L)).hasSize(3);
-        assertThat(service.hasActiveAllAccessCharacters(42L)).isTrue();
-        // Tier-based max: 5 free revisions per commission, 10 mobile profiles
+        assertThat(service.findActiveSubscriptions(42L)).hasSize(2);
+        assertThat(service.hasActiveAllAccessCharacters(42L)).isFalse();
+        // Tier-based max: +5 free revisions per commission, 10 mobile profiles, 10 DIY designs
         assertThat(service.findMaxFreeCommissionRevisions(42L)).isEqualTo(5);
         assertThat(service.findMaxMobileProfiles(42L)).isEqualTo(10);
+        assertThat(service.findMaxDiyDesigns(42L)).isEqualTo(10);
 
-        // Already-owned plans are blocked; Ultimate upgrade (19L) is allowed
-        assertThat(service.isSubscriptionProductAlreadyOwned(42L, 16L)).isTrue();
+        // Already-owned plans are blocked; higher tier (19L) is allowed
         assertThat(service.isSubscriptionProductAlreadyOwned(42L, 17L)).isTrue();
+        assertThat(service.isSubscriptionProductAlreadyOwned(42L, 18L)).isTrue();
         assertThat(service.isSubscriptionProductAlreadyOwned(42L, 19L)).isFalse();
 
-        // Ultimate price 4,999,999 - Full-Char-Only price 999,999 = 4,000,000
+        // No all-access upgrade deduction; full base price applies
         ProductSnapshot ultimateProduct = new ProductSnapshot(
-                19L, "Ultimate Lifetime", ProductType.SUBSCRIPTION, null,
-                new BigDecimal("4999999.00"), ProductStatus.PUBLISHED
+                19L, "Gói Cao Cấp", ProductType.SUBSCRIPTION, null,
+                new BigDecimal("1999999.00"), ProductStatus.PUBLISHED
         );
         assertThat(service.resolveEffectiveSubscriptionPrice(42L, ultimateProduct))
-                .isEqualByComparingTo("4000000.00");
+                .isEqualByComparingTo("1999999.00");
     }
 
     @Test
-    @DisplayName("getCustomerSubscriptionBenefits aggregates effective limits, upgrade credit, active plans, and expired history")
+    @DisplayName("getCustomerSubscriptionBenefits aggregates effective mobile, DIY, and commission limits plus expired history")
     void getCustomerSubscriptionBenefits_returnsAggregatedBenefitsAndHistory() {
-        CustomerSubscriptionEntity activeFullChar = CustomerSubscriptionEntity.createActive(42L, 16L, null, 0);
-        ReflectionTestUtils.setField(activeFullChar, "subscriptionId", 20L);
-        ReflectionTestUtils.setField(activeFullChar, "activatedAt", Instant.now().minus(10, ChronoUnit.DAYS));
-
         CustomerSubscriptionEntity activePro = CustomerSubscriptionEntity.createActive(42L, 18L, null, 5);
         activePro.setLifetime(false);
         ReflectionTestUtils.setField(activePro, "subscriptionId", 21L);
@@ -178,32 +176,33 @@ class CustomerSubscriptionEntitlementServiceTest {
         ReflectionTestUtils.setField(expiredStandard, "activatedAt", Instant.now().minus(45, ChronoUnit.DAYS));
 
         when(customerSubscriptionRepository.findByCustomerIdOrderByActivatedAtDesc(42L))
-                .thenReturn(List.of(activePro, activeFullChar, expiredStandard));
-        when(subscriptionLookupService.findByProductIds(Set.of(16L, 17L, 18L)))
+                .thenReturn(List.of(activePro, expiredStandard));
+        when(subscriptionLookupService.findByProductIds(Set.of(17L, 18L)))
                 .thenReturn(Map.of(
-                        16L, new SubscriptionDetailSnapshot(16L, "VIP_LIFETIME", "All Access", true, null, true, 0, 3),
-                        17L, new SubscriptionDetailSnapshot(17L, "VIP_STANDARD_30D", "Standard 30D", false, 30, false, 3, 5),
-                        18L, new SubscriptionDetailSnapshot(18L, "VIP_PRO_30D", "Pro 30D", false, 30, false, 5, 10)
+                        17L, new SubscriptionDetailSnapshot(17L, "VIP_STANDARD_30D", "Gói Tiêu Chuẩn", false, 30, false, 3, 5, 5),
+                        18L, new SubscriptionDetailSnapshot(18L, "VIP_PRO_30D", "Gói Mở Rộng", false, 30, false, 5, 10, 10)
                 ));
-        when(productLookupService.findSnapshotsByIds(Set.of(16L, 17L, 18L)))
+        when(productLookupService.findSnapshotsByIds(Set.of(17L, 18L)))
                 .thenReturn(Map.of(
-                        16L, new ProductSnapshot(16L, "All Access", ProductType.SUBSCRIPTION, null, new BigDecimal("999999.00"), ProductStatus.PUBLISHED),
-                        17L, new ProductSnapshot(17L, "Standard 30D", ProductType.SUBSCRIPTION, null, new BigDecimal("399999.00"), ProductStatus.PUBLISHED),
-                        18L, new ProductSnapshot(18L, "Pro 30D", ProductType.SUBSCRIPTION, null, new BigDecimal("599999.00"), ProductStatus.PUBLISHED)
+                        17L, new ProductSnapshot(17L, "Gói Tiêu Chuẩn", ProductType.SUBSCRIPTION, null, new BigDecimal("399999.00"), ProductStatus.PUBLISHED),
+                        18L, new ProductSnapshot(18L, "Gói Mở Rộng", ProductType.SUBSCRIPTION, null, new BigDecimal("599999.00"), ProductStatus.PUBLISHED)
                 ));
 
         var benefits = service.getCustomerSubscriptionBenefits(42L);
 
         assertThat(benefits.hasActiveSubscription()).isTrue();
-        assertThat(benefits.allAccessCharacters()).isTrue();
+        assertThat(benefits.allAccessCharacters()).isFalse();
         assertThat(benefits.defaultMobileProfiles()).isEqualTo(3);
         assertThat(benefits.maxMobileProfiles()).isEqualTo(10);
+        assertThat(benefits.defaultDiyDesigns()).isEqualTo(3);
+        assertThat(benefits.maxDiyDesigns()).isEqualTo(10);
         assertThat(benefits.defaultCommissionRevisions()).isEqualTo(1);
         assertThat(benefits.maxCommissionRevisions()).isEqualTo(6);
-        assertThat(benefits.upgradeCreditAvailable()).isEqualByComparingTo("999999.00");
-        assertThat(benefits.activeSubscriptions()).hasSize(2);
+        assertThat(benefits.upgradeCreditAvailable()).isEqualByComparingTo("0.00");
+        assertThat(benefits.activeSubscriptions()).hasSize(1);
         assertThat(benefits.subscriptionHistory()).hasSize(1);
         assertThat(benefits.subscriptionHistory().getFirst().status()).isEqualTo("EXPIRED");
         assertThat(benefits.subscriptionHistory().getFirst().planCode()).isEqualTo("VIP_STANDARD_30D");
+        assertThat(benefits.subscriptionHistory().getFirst().maxDiyDesigns()).isEqualTo(5);
     }
 }

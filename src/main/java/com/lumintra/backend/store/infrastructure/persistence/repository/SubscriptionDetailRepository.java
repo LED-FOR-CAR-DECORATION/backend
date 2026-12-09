@@ -22,7 +22,8 @@ public interface SubscriptionDetailRepository extends JpaRepository<Subscription
             select new com.lumintra.backend.store.api.response.ManagedSubscriptionResponse(
                 detail.subscriptionDetailId, product.productId, detail.planCode, detail.planName,
                 product.basePrice, detail.isLifetime, detail.durationDays, detail.allAccessCharacters,
-                detail.maxCommissionRevisions, detail.maxMobileProfiles, product.status, detail.createdAt,
+                detail.maxCommissionRevisions, detail.maxMobileProfiles, detail.maxDiyDesigns,
+                product.status, detail.createdAt,
                 product.thumbnailUrl, coalesce(product.updatedAt, product.createdAt))
             from SubscriptionDetailEntity detail
             join ProductEntity product on product.productId = detail.productId

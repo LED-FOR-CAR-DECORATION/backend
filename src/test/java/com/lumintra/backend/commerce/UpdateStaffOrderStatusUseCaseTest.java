@@ -4,6 +4,7 @@ import com.lumintra.backend.commerce.api.request.UpdateStaffOrderStatusRequest;
 import com.lumintra.backend.commerce.api.response.StaffOrderStatusResponse;
 import com.lumintra.backend.commerce.application.UpdateStaffOrderStatusUseCase;
 import com.lumintra.backend.commerce.domain.model.DeliveryStatus;
+import com.lumintra.backend.commerce.domain.model.FulfillmentDeviceSnapshot;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
 import com.lumintra.backend.commerce.domain.model.OrderType;
 import com.lumintra.backend.commerce.domain.model.ResolvedShippingAddress;
@@ -21,6 +22,7 @@ import com.lumintra.backend.commerce.infrastructure.persistence.repository.Owned
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.PaymentTransactionRepository;
 import com.lumintra.backend.device.domain.service.LedInventoryService;
 import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
+import com.lumintra.backend.shared.exception.commerce.InsufficientStockException;
 import com.lumintra.backend.shared.exception.commerce.OrderNotFoundException;
 import com.lumintra.backend.shared.exception.commerce.OrderStatusTransitionException;
 import com.lumintra.backend.shared.exception.iam.InvalidCredentialsException;
@@ -406,5 +408,174 @@ class UpdateStaffOrderStatusUseCaseTest {
         verify(paymentTransactionRepository).markRefundedByOrderId(122L);
         verify(orderDeliveryRepository).markReturnedOnRefund(eq(122L), eq("Đã chuyển khoản VCB 250.000đ"), any(Instant.class));
         verifyNoInteractions(orderItemRepository, ledInventoryService, orderItemFulfillmentRepository, ledInstanceFulfillmentPort, ownedCharacterRepository);
+    }
+
+    @Test
+    @DisplayName("COM-12: DELIVERY_FAILED -> PROCESSING is rejected when return inspection has not been confirmed yet")
+    void execute_deliveryFailedToProcessing_withoutReturnInspection_throwsOrderStatusTransitionException() {
+        when(internalEmployeeAccessService.requireActiveEmployeeAccountId("7", ALLOWED_ROLES)).thenReturn(7L);
+
+        OrderEntity failedOrder = sampleOrder(123L, OrderStatus.DELIVERY_FAILED, OrderType.PHYSICAL);
+        OrderDeliveryEntity uninspectedDelivery = OrderDeliveryEntity.createPending(
+                failedOrder,
+                new ResolvedShippingAddress(
+                        10L, "Nguyen Van A", "0901234567", "123 Le Loi, Q1",
+                        new BigDecimal("10.77"), new BigDecimal("106.70")
+                )
+        );
+        uninspectedDelivery.setDeliveryStatus(DeliveryStatus.RETURNED);
+        uninspectedDelivery.setDeliveryAttemptCount(1);
+
+        when(orderRepository.findById(123L)).thenReturn(Optional.of(failedOrder));
+        when(orderDeliveryRepository.findByOrder_OrderId(123L)).thenReturn(Optional.of(uninspectedDelivery));
+
+        assertThatThrownBy(() -> useCase.execute("7", 123L, new UpdateStaffOrderStatusRequest("PROCESSING")))
+                .isInstanceOf(OrderStatusTransitionException.class)
+                .hasMessageContaining("Return inspection must be confirmed");
+    }
+
+    @Test
+    @DisplayName("COM-12: DELIVERY_FAILED -> PROCESSING after damaged LED unlinked deducts replacement stock and enters PARTIALLY_FULFILLED")
+    void execute_deliveryFailedToProcessing_afterDamagedDeviceUnlinked_deductsReplacementAndTransitionsPartiallyFulfilled() {
+        when(internalEmployeeAccessService.requireActiveEmployeeAccountId("7", ALLOWED_ROLES)).thenReturn(7L);
+
+        OrderEntity failedOrder = sampleOrder(124L, OrderStatus.DELIVERY_FAILED, OrderType.PHYSICAL);
+        OrderDeliveryEntity inspectedDelivery = OrderDeliveryEntity.createPending(
+                failedOrder,
+                new ResolvedShippingAddress(
+                        10L, "Nguyen Van A", "0901234567", "123 Le Loi, Q1",
+                        new BigDecimal("10.77"), new BigDecimal("106.70")
+                )
+        );
+        inspectedDelivery.setDeliveryStatus(DeliveryStatus.RETURNED);
+        inspectedDelivery.setDeliveryAttemptCount(1);
+        inspectedDelivery.setReturnInspectedAt(Instant.parse("2026-12-09T06:00:00Z"));
+
+        OrderItemEntity ledItem = OrderItemEntity.create(failedOrder, 501L, 1, new BigDecimal("250000.00"));
+        ledItem.setOrderItemId(910L);
+
+        when(orderRepository.findById(124L)).thenReturn(Optional.of(failedOrder));
+        when(orderDeliveryRepository.findByOrder_OrderId(124L)).thenReturn(Optional.of(inspectedDelivery));
+        when(orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(124L)).thenReturn(List.of(ledItem));
+        when(productLookupService.findSnapshotsByIds(new LinkedHashSet<>(List.of(501L))))
+                .thenReturn(Map.of(501L, new ProductSnapshot(501L, "Matrix 64x64", ProductType.LED, "t1", new BigDecimal("250000.00"), ProductStatus.PUBLISHED)));
+        when(ledInventoryService.findModelIdByLedProductId(501L)).thenReturn(Optional.of(1L));
+        when(orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(124L)).thenReturn(List.of());
+        when(ledInventoryService.deductStocksIfAvailable(Map.of(1L, 1L))).thenReturn(true);
+        when(orderRepository.updateStatusIfCurrent(
+                eq(124L), eq(OrderStatus.DELIVERY_FAILED), eq(OrderStatus.PARTIALLY_FULFILLED), any(Instant.class)))
+                .thenReturn(1);
+
+        StaffOrderStatusResponse response = useCase.execute("7", 124L, new UpdateStaffOrderStatusRequest("PROCESSING"));
+
+        assertThat(response.previousStatus()).isEqualTo(OrderStatus.DELIVERY_FAILED);
+        assertThat(response.status()).isEqualTo(OrderStatus.PARTIALLY_FULFILLED);
+        verify(ledInventoryService).deductStocksIfAvailable(Map.of(1L, 1L));
+    }
+
+    @Test
+    @DisplayName("COM-12: DELIVERY_FAILED -> PROCESSING after intact inspection moves RETURNED LEDs back to IN_TRANSIT without deducting stock")
+    void execute_deliveryFailedToProcessing_afterIntactInspection_marksReturnedDevicesInTransit() {
+        when(internalEmployeeAccessService.requireActiveEmployeeAccountId("7", ALLOWED_ROLES)).thenReturn(7L);
+
+        OrderEntity failedOrder = sampleOrder(125L, OrderStatus.DELIVERY_FAILED, OrderType.PHYSICAL);
+        OrderDeliveryEntity inspectedDelivery = OrderDeliveryEntity.createPending(
+                failedOrder,
+                new ResolvedShippingAddress(
+                        10L, "Nguyen Van A", "0901234567", "123 Le Loi, Q1",
+                        new BigDecimal("10.77"), new BigDecimal("106.70")
+                )
+        );
+        inspectedDelivery.setDeliveryStatus(DeliveryStatus.RETURNED);
+        inspectedDelivery.setDeliveryAttemptCount(1);
+        inspectedDelivery.setReturnInspectedAt(Instant.parse("2026-12-09T06:00:00Z"));
+
+        OrderItemEntity ledItem = OrderItemEntity.create(failedOrder, 501L, 1, new BigDecimal("250000.00"));
+        ledItem.setOrderItemId(911L);
+        OrderItemFulfillmentEntity intactFulfillment = OrderItemFulfillmentEntity.create(ledItem, 801L);
+
+        when(orderRepository.findById(125L)).thenReturn(Optional.of(failedOrder));
+        when(orderDeliveryRepository.findByOrder_OrderId(125L)).thenReturn(Optional.of(inspectedDelivery));
+        when(orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(125L)).thenReturn(List.of(ledItem));
+        when(productLookupService.findSnapshotsByIds(new LinkedHashSet<>(List.of(501L))))
+                .thenReturn(Map.of(501L, new ProductSnapshot(501L, "Matrix 64x64", ProductType.LED, "t1", new BigDecimal("250000.00"), ProductStatus.PUBLISHED)));
+        when(ledInventoryService.findModelIdByLedProductId(501L)).thenReturn(Optional.of(1L));
+        when(orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(125L)).thenReturn(List.of(intactFulfillment));
+        when(orderRepository.updateStatusIfCurrent(
+                eq(125L), eq(OrderStatus.DELIVERY_FAILED), eq(OrderStatus.PROCESSING), any(Instant.class)))
+                .thenReturn(1);
+
+        StaffOrderStatusResponse response = useCase.execute("7", 125L, new UpdateStaffOrderStatusRequest("PROCESSING"));
+
+        assertThat(response.status()).isEqualTo(OrderStatus.PROCESSING);
+        verify(ledInstanceFulfillmentPort).markInTransitForRedelivery(List.of(801L));
+    }
+
+    @Test
+    @DisplayName("COM-12: DELIVERY_FAILED -> REFUND after damaged device decommissioned does not restore stock for decommissioned units")
+    void execute_deliveryFailedToRefund_afterInspectedDamagedDeviceUnlinked_onlyRestoresIntactRemainingUnits() {
+        when(internalEmployeeAccessService.requireActiveEmployeeAccountId("7", ALLOWED_ROLES)).thenReturn(7L);
+
+        OrderEntity failedOrder = sampleOrder(126L, OrderStatus.DELIVERY_FAILED, OrderType.PHYSICAL);
+        OrderDeliveryEntity inspectedDelivery = OrderDeliveryEntity.createPending(
+                failedOrder,
+                new ResolvedShippingAddress(
+                        10L, "Nguyen Van A", "0901234567", "123 Le Loi, Q1",
+                        new BigDecimal("10.77"), new BigDecimal("106.70")
+                )
+        );
+        inspectedDelivery.setDeliveryStatus(DeliveryStatus.RETURNED);
+        inspectedDelivery.setReturnInspectedAt(Instant.parse("2026-12-09T06:00:00Z"));
+
+        OrderItemEntity ledItem = OrderItemEntity.create(failedOrder, 501L, 2, new BigDecimal("250000.00"));
+        ledItem.setOrderItemId(912L);
+        // Only 1 intact unit remains linked; the other unit was already DECOMMISSIONED & unlinked during inspection
+        OrderItemFulfillmentEntity remainingIntact = OrderItemFulfillmentEntity.create(ledItem, 802L);
+
+        when(orderRepository.findById(126L)).thenReturn(Optional.of(failedOrder));
+        when(orderDeliveryRepository.findByOrder_OrderId(126L)).thenReturn(Optional.of(inspectedDelivery));
+        when(orderRepository.updateStatusIfCurrent(
+                eq(126L), eq(OrderStatus.DELIVERY_FAILED), eq(OrderStatus.REFUND), any(Instant.class)))
+                .thenReturn(1);
+        when(orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(126L)).thenReturn(List.of(ledItem));
+        when(orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(126L)).thenReturn(List.of(remainingIntact));
+        when(ledInstanceFulfillmentPort.findDevicesByInstanceIds(List.of(802L)))
+                .thenReturn(List.of(new FulfillmentDeviceSnapshot(802L, 1L, "Matrix 64x64", "SN-802", "AA:BB", "RETURNED")));
+
+        StaffOrderStatusResponse response = useCase.execute("7", 126L, new UpdateStaffOrderStatusRequest("REFUND", "Hoàn tiền sau kiểm tra"));
+
+        assertThat(response.status()).isEqualTo(OrderStatus.REFUND);
+        verify(ledInventoryService).restoreStocks(Map.of(1L, 1L));
+        verify(ledInstanceFulfillmentPort).releaseToStock(802L);
+    }
+
+    @Test
+    @DisplayName("COM-12: DELIVERY_FAILED -> PROCESSING throws InsufficientStockException when no replacement stock exists")
+    void execute_deliveryFailedToProcessing_insufficientReplacementStock_throwsInsufficientStockException() {
+        when(internalEmployeeAccessService.requireActiveEmployeeAccountId("7", ALLOWED_ROLES)).thenReturn(7L);
+
+        OrderEntity failedOrder = sampleOrder(127L, OrderStatus.DELIVERY_FAILED, OrderType.PHYSICAL);
+        OrderDeliveryEntity inspectedDelivery = OrderDeliveryEntity.createPending(
+                failedOrder,
+                new ResolvedShippingAddress(
+                        10L, "Nguyen Van A", "0901234567", "123 Le Loi, Q1",
+                        new BigDecimal("10.77"), new BigDecimal("106.70")
+                )
+        );
+        inspectedDelivery.setReturnInspectedAt(Instant.parse("2026-12-09T06:00:00Z"));
+
+        OrderItemEntity ledItem = OrderItemEntity.create(failedOrder, 501L, 1, new BigDecimal("250000.00"));
+        when(orderRepository.findById(127L)).thenReturn(Optional.of(failedOrder));
+        when(orderDeliveryRepository.findByOrder_OrderId(127L)).thenReturn(Optional.of(inspectedDelivery));
+        when(orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(127L)).thenReturn(List.of(ledItem));
+        when(productLookupService.findSnapshotsByIds(new LinkedHashSet<>(List.of(501L))))
+                .thenReturn(Map.of(501L, new ProductSnapshot(501L, "Matrix 64x64", ProductType.LED, "t1", new BigDecimal("250000.00"), ProductStatus.PUBLISHED)));
+        when(ledInventoryService.findModelIdByLedProductId(501L)).thenReturn(Optional.of(1L));
+        when(orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(127L)).thenReturn(List.of());
+        when(ledInventoryService.deductStocksIfAvailable(Map.of(1L, 1L))).thenReturn(false);
+
+        assertThatThrownBy(() -> useCase.execute("7", 127L, new UpdateStaffOrderStatusRequest("PROCESSING")))
+                .isInstanceOf(InsufficientStockException.class)
+                .hasMessageContaining("Insufficient LED stock");
     }
 }

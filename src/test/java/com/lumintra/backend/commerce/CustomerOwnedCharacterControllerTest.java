@@ -170,8 +170,9 @@ class CustomerOwnedCharacterControllerTest {
     void getActiveSubscription_whenAuthenticatedCustomer_returnsActivePlan() throws Exception {
         Instant activatedAt = Instant.parse("2026-11-24T06:00:00Z");
         CustomerActiveSubscriptionResponse sub = new CustomerActiveSubscriptionResponse(
-                10L, 16L, 42L, "VIP_LIFETIME", "Lumintra All-Access VIP Pass",
-                true, null, true, 3, 10, activatedAt, null
+                10L, 16L, 42L, "VIP_STANDARD_30D", "Gói Tiêu Chuẩn",
+                false, 30, false, 3, 3, 5, 5, activatedAt, activatedAt.plusSeconds(30L * 86400),
+                new BigDecimal("399999.00")
         );
         when(customerSubscriptionEntitlementService.findActiveSubscription(42L))
                 .thenReturn(java.util.Optional.of(sub));
@@ -180,8 +181,10 @@ class CustomerOwnedCharacterControllerTest {
                         .with(SecurityMockMvcRequestPostProcessors.user("42").roles("CUSTOMER"))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.planCode").value("VIP_LIFETIME"))
-                .andExpect(jsonPath("$.data.allAccessCharacters").value(true));
+                .andExpect(jsonPath("$.data.planCode").value("VIP_STANDARD_30D"))
+                .andExpect(jsonPath("$.data.allAccessCharacters").value(false))
+                .andExpect(jsonPath("$.data.maxMobileProfiles").value(5))
+                .andExpect(jsonPath("$.data.maxDiyDesigns").value(5));
 
         verify(customerSubscriptionEntitlementService).findActiveSubscription(42L);
     }
@@ -191,17 +194,20 @@ class CustomerOwnedCharacterControllerTest {
     void getSubscriptionBenefits_whenAuthenticatedCustomer_returnsSummary() throws Exception {
         Instant activatedAt = Instant.parse("2026-11-24T06:00:00Z");
         CustomerActiveSubscriptionResponse activeSub = new CustomerActiveSubscriptionResponse(
-                10L, 16L, 42L, "VIP_LIFETIME", "Gói VIP Mở Khóa Toàn Bộ Lumintra",
-                true, null, true, 0, 0, 3, activatedAt, null, new BigDecimal("999999.00")
+                10L, 16L, 42L, "VIP_STANDARD_30D", "Gói Tiêu Chuẩn",
+                false, 30, false, 3, 3, 5, 5, activatedAt, activatedAt.plusSeconds(30L * 86400),
+                new BigDecimal("399999.00")
         );
         CustomerSubscriptionBenefitsResponse benefits = new CustomerSubscriptionBenefitsResponse(
                 true,
-                true,
+                false,
                 3,
+                5,
                 3,
+                5,
                 1,
-                1,
-                new BigDecimal("999999.00"),
+                4,
+                BigDecimal.ZERO,
                 List.of(activeSub),
                 List.of()
         );
@@ -213,10 +219,13 @@ class CustomerOwnedCharacterControllerTest {
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.hasActiveSubscription").value(true))
-                .andExpect(jsonPath("$.data.allAccessCharacters").value(true))
-                .andExpect(jsonPath("$.data.maxMobileProfiles").value(3))
-                .andExpect(jsonPath("$.data.maxCommissionRevisions").value(1))
-                .andExpect(jsonPath("$.data.upgradeCreditAvailable").value(999999.0))
+                .andExpect(jsonPath("$.data.allAccessCharacters").value(false))
+                .andExpect(jsonPath("$.data.defaultMobileProfiles").value(3))
+                .andExpect(jsonPath("$.data.maxMobileProfiles").value(5))
+                .andExpect(jsonPath("$.data.defaultDiyDesigns").value(3))
+                .andExpect(jsonPath("$.data.maxDiyDesigns").value(5))
+                .andExpect(jsonPath("$.data.maxCommissionRevisions").value(4))
+                .andExpect(jsonPath("$.data.upgradeCreditAvailable").value(0))
                 .andExpect(jsonPath("$.data.activeSubscriptions", hasSize(1)));
 
         verify(customerSubscriptionEntitlementService).getCustomerSubscriptionBenefits(42L);

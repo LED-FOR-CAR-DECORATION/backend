@@ -34,6 +34,7 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String STATUS_EXPIRED = "EXPIRED";
     private static final int DEFAULT_MOBILE_PROFILES = 3;
+    private static final int DEFAULT_DIY_DESIGNS = 3;
     private static final int DEFAULT_COMMISSION_REVISIONS = 1;
 
     private final CustomerSubscriptionRepository customerSubscriptionRepository;
@@ -51,19 +52,20 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
         return resolveValidActiveSubscriptions(customerId);
     }
 
+    /**
+     * All-character-access subscriptions have been retired; always returns empty.
+     */
     @Transactional(readOnly = true)
     public Optional<CustomerActiveSubscriptionResponse> findActiveAllAccessSubscription(Long customerId) {
-        return resolveValidActiveSubscriptions(customerId).stream()
-                .filter(CustomerActiveSubscriptionResponse::allAccessCharacters)
-                .findFirst();
+        return Optional.empty();
     }
 
+    /**
+     * All-character-access subscriptions have been retired; always returns false.
+     */
     @Transactional(readOnly = true)
     public boolean hasActiveAllAccessCharacters(Long customerId) {
-        if (customerId == null) {
-            return false;
-        }
-        return findActiveAllAccessSubscription(customerId).isPresent();
+        return false;
     }
 
     @Transactional(readOnly = true)
@@ -76,12 +78,7 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
     }
 
     /**
-     * Tier-based ownership check:
-     * - Prevents repurchasing a plan that is already active for the customer.
-     * - Prevents purchasing an all-access-character-only plan when the customer already owns
-     *   any active all-access plan (such as Ultimate).
-     * - Allows upgrading from an all-access-character-only plan to an expanded all-access plan
-     *   (e.g. Ultimate with 20 mobile profiles + 10 free commission revisions).
+     * Prevents repurchasing a subscription plan that is already active for the customer.
      */
     @Transactional(readOnly = true)
     public boolean isSubscriptionProductAlreadyOwned(Long customerId, Long productId) {
@@ -92,59 +89,18 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
         if (activeSubs.isEmpty()) {
             return false;
         }
-        if (activeSubs.stream().anyMatch(sub -> productId.equals(sub.productId()))) {
-            return true;
-        }
-
-        SubscriptionDetailSnapshot targetDetail =
-                subscriptionLookupService.findByProductIds(Set.of(productId)).get(productId);
-        if (isAllAccessOnlyPlan(targetDetail)) {
-            return activeSubs.stream().anyMatch(CustomerActiveSubscriptionResponse::allAccessCharacters);
-        }
-        return false;
+        return activeSubs.stream().anyMatch(sub -> productId.equals(sub.productId()));
     }
 
     /**
-     * Resolves the effective purchase price for a subscription product.
-     * When the customer already holds an active all-access-character-only plan (e.g. 999,999 VND)
-     * and purchases an expanded all-access plan (e.g. Ultimate 4,999,999 VND), the price of the
-     * owned all-access-only plan is deducted from the target plan price.
+     * Resolves the effective purchase price for a subscription product (base price).
      */
     @Transactional(readOnly = true)
     public BigDecimal resolveEffectiveSubscriptionPrice(Long customerId, ProductSnapshot targetProduct) {
         if (targetProduct == null || targetProduct.basePrice() == null) {
             return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
-        BigDecimal basePrice = targetProduct.basePrice().setScale(2, RoundingMode.HALF_UP);
-        if (customerId == null || targetProduct.productType() != ProductType.SUBSCRIPTION) {
-            return basePrice;
-        }
-
-        SubscriptionDetailSnapshot targetDetail =
-                subscriptionLookupService.findByProductIds(Set.of(targetProduct.productId()))
-                        .get(targetProduct.productId());
-        if (!isAllAccessUpgradePlan(targetDetail)) {
-            return basePrice;
-        }
-
-        List<CustomerActiveSubscriptionResponse> activeSubs = resolveValidActiveSubscriptions(customerId);
-        boolean alreadyOwnsAllAccessUpgrade = activeSubs.stream().anyMatch(this::isAllAccessUpgradePlan);
-        if (alreadyOwnsAllAccessUpgrade) {
-            return basePrice;
-        }
-
-        BigDecimal deduction = activeSubs.stream()
-                .filter(this::isAllAccessOnlyPlan)
-                .map(CustomerActiveSubscriptionResponse::paidPrice)
-                .filter(Objects::nonNull)
-                .filter(price -> price.signum() > 0)
-                .max(BigDecimal::compareTo)
-                .orElse(BigDecimal.ZERO);
-
-        if (deduction.signum() <= 0) {
-            return basePrice;
-        }
-        return basePrice.subtract(deduction).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+        return targetProduct.basePrice().setScale(2, RoundingMode.HALF_UP);
     }
 
     @Override
@@ -168,6 +124,17 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                 .mapToInt(sub -> Math.max(DEFAULT_MOBILE_PROFILES, sub.maxMobileProfiles()))
                 .max()
                 .orElse(DEFAULT_MOBILE_PROFILES);
+    }
+
+    @Transactional(readOnly = true)
+    public int findMaxDiyDesigns(Long customerId) {
+        if (customerId == null) {
+            return DEFAULT_DIY_DESIGNS;
+        }
+        return resolveValidActiveSubscriptions(customerId).stream()
+                .mapToInt(sub -> Math.max(DEFAULT_DIY_DESIGNS, sub.maxDiyDesigns()))
+                .max()
+                .orElse(DEFAULT_DIY_DESIGNS);
     }
 
     @Transactional(readOnly = true)
@@ -218,11 +185,13 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                 expired = !now.isBefore(expiresAt);
             }
 
-            boolean allAccess = detail != null && detail.allAccessCharacters();
             int maxCommissionRevisions = detail != null ? Math.max(0, detail.maxCommissionRevisions()) : 0;
             int maxMobileProfiles = detail != null
                     ? Math.max(DEFAULT_MOBILE_PROFILES, detail.maxMobileProfiles())
                     : DEFAULT_MOBILE_PROFILES;
+            int maxDiyDesigns = detail != null
+                    ? Math.max(DEFAULT_DIY_DESIGNS, detail.maxDiyDesigns())
+                    : DEFAULT_DIY_DESIGNS;
 
             Long orderId = null;
             BigDecimal paidPrice = null;
@@ -249,10 +218,11 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                         detail != null ? detail.planName() : null,
                         isLifetime,
                         durationDays,
-                        allAccess,
+                        false,
                         maxCommissionRevisions,
                         maxCommissionRevisions,
                         maxMobileProfiles,
+                        maxDiyDesigns,
                         activatedAt,
                         expiresAt,
                         paidPrice
@@ -267,9 +237,10 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                         detail != null ? detail.planName() : null,
                         isLifetime,
                         durationDays,
-                        allAccess,
+                        false,
                         maxCommissionRevisions,
                         maxMobileProfiles,
+                        maxDiyDesigns,
                         resolvedStatus,
                         activatedAt,
                         expiresAt,
@@ -278,33 +249,28 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
             }
         }
 
-        boolean hasAllAccess = activeList.stream().anyMatch(CustomerActiveSubscriptionResponse::allAccessCharacters);
         int effectiveMobileProfiles = activeList.stream()
                 .mapToInt(sub -> Math.max(DEFAULT_MOBILE_PROFILES, sub.maxMobileProfiles()))
                 .max()
                 .orElse(DEFAULT_MOBILE_PROFILES);
+        int effectiveDiyDesigns = activeList.stream()
+                .mapToInt(sub -> Math.max(DEFAULT_DIY_DESIGNS, sub.maxDiyDesigns()))
+                .max()
+                .orElse(DEFAULT_DIY_DESIGNS);
         int bonusCommissionRevisions = activeList.stream()
                 .mapToInt(sub -> Math.max(0, sub.maxCommissionRevisions()))
                 .max()
                 .orElse(0);
         int effectiveCommissionRevisions = DEFAULT_COMMISSION_REVISIONS + bonusCommissionRevisions;
-        boolean alreadyOwnsUpgrade = activeList.stream().anyMatch(this::isAllAccessUpgradePlan);
-        BigDecimal upgradeCredit = alreadyOwnsUpgrade
-                ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
-                : activeList.stream()
-                        .filter(this::isAllAccessOnlyPlan)
-                        .map(CustomerActiveSubscriptionResponse::paidPrice)
-                        .filter(Objects::nonNull)
-                        .filter(price -> price.signum() > 0)
-                        .max(BigDecimal::compareTo)
-                        .orElse(BigDecimal.ZERO)
-                        .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal upgradeCredit = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
         return new CustomerSubscriptionBenefitsResponse(
                 !activeList.isEmpty(),
-                hasAllAccess,
+                false,
                 DEFAULT_MOBILE_PROFILES,
                 effectiveMobileProfiles,
+                DEFAULT_DIY_DESIGNS,
+                effectiveDiyDesigns,
                 DEFAULT_COMMISSION_REVISIONS,
                 effectiveCommissionRevisions,
                 upgradeCredit,
@@ -319,6 +285,8 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                 false,
                 DEFAULT_MOBILE_PROFILES,
                 DEFAULT_MOBILE_PROFILES,
+                DEFAULT_DIY_DESIGNS,
+                DEFAULT_DIY_DESIGNS,
                 DEFAULT_COMMISSION_REVISIONS,
                 DEFAULT_COMMISSION_REVISIONS,
                 BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
@@ -386,9 +354,9 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
             }
         }
 
-        boolean allAccess = detail != null && detail.allAccessCharacters();
         int maxCommissionRevisions = detail != null ? Math.max(0, detail.maxCommissionRevisions()) : 0;
         int maxMobileProfiles = detail != null ? Math.max(DEFAULT_MOBILE_PROFILES, detail.maxMobileProfiles()) : DEFAULT_MOBILE_PROFILES;
+        int maxDiyDesigns = detail != null ? Math.max(DEFAULT_DIY_DESIGNS, detail.maxDiyDesigns()) : DEFAULT_DIY_DESIGNS;
 
         Long orderId = null;
         BigDecimal paidPrice = null;
@@ -413,41 +381,14 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                 detail != null ? detail.planName() : null,
                 isLifetime,
                 durationDays,
-                allAccess,
+                false,
                 maxCommissionRevisions,
                 maxCommissionRevisions,
                 maxMobileProfiles,
+                maxDiyDesigns,
                 activatedAt,
                 expiresAt,
                 paidPrice
         ));
-    }
-
-    private boolean isAllAccessOnlyPlan(SubscriptionDetailSnapshot detail) {
-        return detail != null
-                && detail.allAccessCharacters()
-                && detail.maxMobileProfiles() <= DEFAULT_MOBILE_PROFILES
-                && detail.maxCommissionRevisions() <= 0;
-    }
-
-    private boolean isAllAccessOnlyPlan(CustomerActiveSubscriptionResponse sub) {
-        return sub != null
-                && sub.allAccessCharacters()
-                && sub.maxMobileProfiles() <= DEFAULT_MOBILE_PROFILES
-                && sub.maxCommissionRevisions() <= 0;
-    }
-
-    private boolean isAllAccessUpgradePlan(SubscriptionDetailSnapshot detail) {
-        return detail != null
-                && detail.allAccessCharacters()
-                && (detail.maxMobileProfiles() > DEFAULT_MOBILE_PROFILES
-                        || detail.maxCommissionRevisions() > 0);
-    }
-
-    private boolean isAllAccessUpgradePlan(CustomerActiveSubscriptionResponse sub) {
-        return sub != null
-                && sub.allAccessCharacters()
-                && (sub.maxMobileProfiles() > DEFAULT_MOBILE_PROFILES
-                        || sub.maxCommissionRevisions() > 0);
     }
 }

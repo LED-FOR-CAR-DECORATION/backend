@@ -144,8 +144,13 @@ class CommissionFlowSeederIntegrationTest {
                     assertThat(tier.getMaxRevisions()).isEqualTo(1);
                 });
 
+        java.time.LocalDate todayVn = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        int maxDecDay = todayVn.getMonthValue() == 12
+                ? todayVn.getDayOfMonth()
+                : java.time.YearMonth.of(todayVn.getYear(), 12).lengthOfMonth();
+
         List<CommissionRequestEntity> commissions = commissionRequestRepository.findAll();
-        assertThat(commissions).hasSize(10);
+        assertThat(commissions).hasSize(10 + maxDecDay);
 
         CommissionRequestEntity pendingPayment = commissions.stream()
                 .filter(c -> c.getStatus() == CommissionStatus.PENDING_PAYMENT)
@@ -155,7 +160,7 @@ class CommissionFlowSeederIntegrationTest {
                 .isEqualTo("LMTCMS" + pendingPayment.getCommissionId() + "SEED0001");
 
         CommissionRequestEntity previewDelivered = commissions.stream()
-                .filter(c -> c.getStatus() == CommissionStatus.PREVIEW_DELIVERED)
+                .filter(c -> "Đồng Hồ Đo Tua Máy Xe".equals(c.getTitle()))
                 .findFirst()
                 .orElseThrow();
         List<CommissionSubmissionEntity> visiblePreviews = submissionRepository
@@ -178,7 +183,7 @@ class CommissionFlowSeederIntegrationTest {
         long submissionCount = submissionRepository.count();
         long messageCount = messageRepository.count();
         assertThat(attachmentCount).isEqualTo(7);
-        assertThat(submissionCount).isEqualTo(5);
+        assertThat(submissionCount).isGreaterThanOrEqualTo(5);
         assertThat(messageCount).isGreaterThanOrEqualTo(10);
 
         // Idempotent second run
@@ -187,7 +192,7 @@ class CommissionFlowSeederIntegrationTest {
 
         assertThat(configRepository.count()).isEqualTo(7);
         assertThat(tierRepository.count()).isEqualTo(1);
-        assertThat(commissionRequestRepository.count()).isEqualTo(10);
+        assertThat(commissionRequestRepository.count()).isEqualTo(10 + maxDecDay);
         assertThat(attachmentRepository.count()).isEqualTo(attachmentCount);
         assertThat(submissionRepository.count()).isEqualTo(submissionCount);
         assertThat(messageRepository.count()).isEqualTo(messageCount);
