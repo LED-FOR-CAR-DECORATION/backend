@@ -8,6 +8,8 @@ import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
 import com.lumintra.backend.shared.exception.character.CharacterNotFoundException;
 import com.lumintra.backend.shared.exception.character.CharacterVersionAlreadyLinkedToProductException;
 import com.lumintra.backend.shared.exception.character.CharacterVersionNotFoundException;
+import com.lumintra.backend.store.domain.model.ProductStatus;
+import com.lumintra.backend.store.domain.service.ProductLookupService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +29,7 @@ public class DeleteCharacterVersionUseCase {
     private final InternalEmployeeAccessService internalEmployeeAccessService;
     private final CharacterRepository characterRepository;
     private final CharacterVersionRepository characterVersionRepository;
+    private final ProductLookupService productLookupService;
 
     @Transactional
     public void execute(String subject, Long characterId, Long versionId) {
@@ -53,7 +56,7 @@ public class DeleteCharacterVersionUseCase {
                     return new CharacterVersionNotFoundException(characterId, versionId);
                 });
 
-        if (version.isListedOnStore()) {
+        if (version.isListedOnStore() && isActivelyListed(version.getProductId())) {
             log.warn("Character version deletion rejected: version already linked to store product [characterId={}] [versionId={}] [productId={}] [callerEmployeeId={}]",
                     characterId, versionId, version.getProductId(), callerEmployeeId);
             throw new CharacterVersionAlreadyLinkedToProductException(versionId, version.getProductId());
@@ -63,5 +66,14 @@ public class DeleteCharacterVersionUseCase {
 
         log.info("Character version deleted successfully [characterId={}] [versionId={}] [callerEmployeeId={}]",
                 characterId, versionId, callerEmployeeId);
+    }
+
+    private boolean isActivelyListed(Long productId) {
+        if (productId == null) {
+            return false;
+        }
+        return productLookupService.findSnapshotById(productId)
+                .map(snap -> snap.status() != ProductStatus.DELETED && snap.status() != ProductStatus.REJECTED)
+                .orElse(true);
     }
 }

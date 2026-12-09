@@ -34,7 +34,7 @@ public class CustomerSubscriptionEntity {
     @Column(name = "is_lifetime", nullable = false)
     private boolean isLifetime = true;
 
-    @Column(name = "remaining_commission_revisions", nullable = false)
+    @Column(name = "remaining_commission_revisions", nullable = false, columnDefinition = "integer default 0")
     private int remainingCommissionRevisions = 0;
 
     @Column(name = "status", nullable = false, length = 30)

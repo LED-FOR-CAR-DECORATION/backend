@@ -36,7 +36,36 @@ public record CharacterVersionResponse(
         @Schema(description = "Store product publication status if listed", example = "PUBLISHED")
         String productStatus,
 
+        @Schema(description = "Manager rejection reason if productStatus is REJECTED", nullable = true)
+        String rejectionReason,
+
         @Schema(description = "Creation timestamp of this version", example = "2026-11-15T02:30:00Z")
         Instant createdAt
 ) {
+    public CharacterVersionResponse(
+            Long versionId,
+            int versionNumber,
+            String previewGifUrl,
+            Integer frameCount,
+            Integer frameDelayMs,
+            Integer byteSize,
+            boolean isCurrent,
+            boolean isListedOnStore,
+            Long productId,
+            String productStatus,
+            Instant createdAt) {
+        this(
+                versionId,
+                versionNumber,
+                previewGifUrl,
+                frameCount,
+                frameDelayMs,
+                byteSize,
+                isCurrent,
+                isListedOnStore,
+                productId,
+                productStatus,
+                null,
+                createdAt);
+    }
 }
