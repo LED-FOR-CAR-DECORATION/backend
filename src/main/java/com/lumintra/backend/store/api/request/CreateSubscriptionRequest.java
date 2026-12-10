@@ -23,7 +23,31 @@ public record CreateSubscriptionRequest(
         @Min(0) @Max(100) Integer maxCommissionRevisions,
         @Min(1) @Max(100) Integer maxMobileProfiles,
         @Min(1) @Max(100) Integer maxDiyDesigns,
-        List<@NotNull @Positive Long> tagIds) {
+        List<@NotNull @Positive Long> tagIds,
+        @Positive @Max(MAX_DURATION_SECONDS) Long durationSeconds) {
+
+    /** Upper bound for a fixed-term plan: 10 years. */
+    public static final long MAX_DURATION_SECONDS = 10L * 365 * 86_400;
+
+    /** Day-based form used before durationSeconds existed. */
+    public CreateSubscriptionRequest(
+            String planName,
+            String planCode,
+            BigDecimal basePrice,
+            String description,
+            String thumbnailUrl,
+            List<String> galleryUrls,
+            Boolean lifetime,
+            Integer durationDays,
+            Boolean allAccessCharacters,
+            Integer maxCommissionRevisions,
+            Integer maxMobileProfiles,
+            Integer maxDiyDesigns,
+            List<Long> tagIds) {
+        this(planName, planCode, basePrice, description, thumbnailUrl, galleryUrls, lifetime, durationDays,
+                allAccessCharacters, maxCommissionRevisions, maxMobileProfiles, maxDiyDesigns, tagIds, null);
+    }
+
     public CreateSubscriptionRequest(
             String planName,
             String planCode,
@@ -47,7 +71,8 @@ public record CreateSubscriptionRequest(
                 0,
                 3,
                 3,
-                tagIds);
+                tagIds,
+                null);
     }
 
     public CreateSubscriptionRequest(
@@ -74,7 +99,8 @@ public record CreateSubscriptionRequest(
                 0,
                 3,
                 3,
-                tagIds);
+                tagIds,
+                null);
     }
 
     public CreateSubscriptionRequest(
@@ -102,7 +128,8 @@ public record CreateSubscriptionRequest(
                 maxCommissionRevisions,
                 3,
                 3,
-                tagIds);
+                tagIds,
+                null);
     }
 
     public CreateSubscriptionRequest(
@@ -131,7 +158,8 @@ public record CreateSubscriptionRequest(
                 maxCommissionRevisions,
                 maxMobileProfiles,
                 3,
-                tagIds);
+                tagIds,
+                null);
     }
 
     public CreateSubscriptionRequest {
@@ -141,14 +169,17 @@ public record CreateSubscriptionRequest(
         maxCommissionRevisions = maxCommissionRevisions == null ? 0 : maxCommissionRevisions;
         maxMobileProfiles = maxMobileProfiles == null ? 3 : maxMobileProfiles;
         maxDiyDesigns = maxDiyDesigns == null ? 3 : maxDiyDesigns;
+        // durationSeconds wins; older clients may still send whole days only.
+        if (durationSeconds == null && durationDays != null) {
+            durationSeconds = durationDays * 86_400L;
+        }
     }
 
     @JsonIgnore
     @AssertTrue(
             message =
-                    "durationDays is required for a fixed-term plan and must be omitted for a"
-                        + " lifetime plan")
+                    "Gói có thời hạn phải nhập thời lượng; gói vĩnh viễn không được nhập thời lượng.")
     public boolean isDurationValid() {
-        return lifetime == null || lifetime == (durationDays == null);
+        return lifetime == null || lifetime == (durationSeconds == null);
     }
 }
