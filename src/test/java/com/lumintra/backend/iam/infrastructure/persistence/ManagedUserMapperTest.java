@@ -20,6 +20,7 @@ class ManagedUserMapperTest {
         account.setStatus(AccountStatus.ACTIVE);
         account.setAvatarUrl("account.png");
         var employee = new EmployeeEntity();
+        employee.setEmployeeId(9L);
         employee.setAccount(account);
         employee.setFullName("Staff");
         employee.setPhone("0901234567");
@@ -36,6 +37,7 @@ class ManagedUserMapperTest {
         employee.setAvatarUrl("profile.png");
         var item = new ManagedUserMapper().toItem(employee);
         assertThat(item.accountId()).isEqualTo(42L);
+        assertThat(item.employeeId()).isEqualTo(9L);
         assertThat(item.name()).isEqualTo("Staff");
         assertThat(item.role()).isEqualTo("STAFF");
         assertThat(item.active()).isTrue();
