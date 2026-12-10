@@ -86,9 +86,6 @@ class CancelOrderUseCaseTest {
     @Mock
     private LedInstanceFulfillmentPort ledInstanceFulfillmentPort;
 
-    @Mock
-    private OwnedCharacterRepository ownedCharacterRepository;
-
     private CancelOrderUseCase useCase;
 
     @BeforeEach
@@ -104,7 +101,6 @@ class CancelOrderUseCaseTest {
                 bundleLookupService,
                 ledInventoryService,
                 ledInstanceFulfillmentPort,
-                ownedCharacterRepository,
                 new OrderMapper()
         );
     }
