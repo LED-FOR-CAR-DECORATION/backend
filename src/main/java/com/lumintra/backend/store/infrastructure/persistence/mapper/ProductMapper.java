@@ -426,6 +426,7 @@ public class ProductMapper {
                 .planName(subscriptionDetail.getPlanName())
                 .isLifetime(subscriptionDetail.isLifetime())
                 .durationDays(subscriptionDetail.getDurationDays())
+                .durationSeconds(subscriptionDetail.getEffectiveDurationSeconds())
                 .allAccessCharacters(false)
                 .maxCommissionRevisions(subscriptionDetail.getMaxCommissionRevisions())
                 .maxMobileProfiles(subscriptionDetail.getMaxMobileProfiles())

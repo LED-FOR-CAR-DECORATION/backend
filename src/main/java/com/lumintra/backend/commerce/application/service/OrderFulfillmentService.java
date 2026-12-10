@@ -216,12 +216,12 @@ public class OrderFulfillmentService {
                     if (isLifetime) {
                         return true;
                     }
-                    Integer durationDays = detail.durationDays();
+                    Long durationSeconds = detail.effectiveDurationSeconds();
                     Instant activatedAt = existing.getActivatedAt();
-                    if (durationDays == null || durationDays <= 0 || activatedAt == null) {
+                    if (durationSeconds == null || durationSeconds <= 0 || activatedAt == null) {
                         return true;
                     }
-                    return Instant.now().isBefore(activatedAt.plus(durationDays, java.time.temporal.ChronoUnit.DAYS));
+                    return Instant.now().isBefore(activatedAt.plus(durationSeconds, java.time.temporal.ChronoUnit.SECONDS));
                 });
 
         if (!hasActiveNonExpiredSameProduct) {

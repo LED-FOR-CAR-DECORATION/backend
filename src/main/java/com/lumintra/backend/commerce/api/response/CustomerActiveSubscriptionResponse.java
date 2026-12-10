@@ -50,8 +50,33 @@ public record CustomerActiveSubscriptionResponse(
         Instant expiresAt,
 
         @Schema(description = "Purchase price paid for this subscription (or base price if granted without order)", example = "599999.00")
-        BigDecimal paidPrice
+        BigDecimal paidPrice,
+
+        @Schema(description = "Plan validity in seconds for non-lifetime plans", example = "2592000")
+        Long durationSeconds
 ) {
+    /** Form without durationSeconds; derives it from whole days. */
+    public CustomerActiveSubscriptionResponse(
+            Long subscriptionId,
+            Long productId,
+            Long orderId,
+            String planCode,
+            String planName,
+            boolean isLifetime,
+            Integer durationDays,
+            boolean allAccessCharacters,
+            int maxCommissionRevisions,
+            int remainingCommissionRevisions,
+            int maxMobileProfiles,
+            int maxDiyDesigns,
+            Instant activatedAt,
+            Instant expiresAt,
+            BigDecimal paidPrice) {
+        this(subscriptionId, productId, orderId, planCode, planName, isLifetime, durationDays, allAccessCharacters,
+                maxCommissionRevisions, remainingCommissionRevisions, maxMobileProfiles, maxDiyDesigns, activatedAt,
+                expiresAt, paidPrice, durationDays != null ? durationDays * 86_400L : null);
+    }
+
     public CustomerActiveSubscriptionResponse(
             Long subscriptionId,
             Long productId,
