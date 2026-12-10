@@ -69,11 +69,25 @@ public class ListCommissionConversationsUseCase {
      * @param employeeId caller's employee id; used only when {@code assigned=true} (staff's own conversations)
      */
     public StaffConversationList listForStaff(Long employeeId, CommissionConversationFilterRequest request) {
+        return listForStaff(employeeId, request, null);
+    }
+
+    /**
+     * @param visibleToStaffId plain staff caller: conversations assigned to other staff are left out;
+     *                         {@code null} for admins.
+     */
+    public StaffConversationList listForStaff(
+            Long employeeId, CommissionConversationFilterRequest request, Long visibleToStaffId) {
         CommissionConversationFilterRequest filter = request != null ? request : new CommissionConversationFilterRequest();
         Set<CommissionStatus> statuses = CommissionStatus.chatReadableStatuses();
-        Page<CommissionRequestEntity> page = filter.assignedOnly() && employeeId != null
-                ? commissionRepository.findAllByAssignedStaffIdAndStatusIn(employeeId, statuses, filter.toPageable())
-                : commissionRepository.findAllByStatusIn(statuses, filter.toPageable());
+        Page<CommissionRequestEntity> page;
+        if (filter.assignedOnly() && employeeId != null) {
+            page = commissionRepository.findAllByAssignedStaffIdAndStatusIn(employeeId, statuses, filter.toPageable());
+        } else if (visibleToStaffId != null) {
+            page = commissionRepository.findVisibleToStaffByStatusIn(visibleToStaffId, statuses, filter.toPageable());
+        } else {
+            page = commissionRepository.findAllByStatusIn(statuses, filter.toPageable());
+        }
 
         List<CommissionRequestEntity> commissions = page.getContent();
         Map<Long, CommissionMessageResponse> lastMessages = lastMessagesOf(commissions);

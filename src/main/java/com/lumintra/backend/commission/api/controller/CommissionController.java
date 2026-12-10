@@ -474,7 +474,8 @@ public class CommissionController {
                 : requireEmployeeId(authentication);
 
         List<CommissionMessageResponse> messages =
-                listCommissionMessagesUseCase.execute(id, callerId, callerRole, after, before, limit);
+                listCommissionMessagesUseCase.execute(id, callerId, callerRole, after, before, limit,
+                        isPlainStaff(authentication));
         return ResponseEntity.ok(ApiResponse.success(messages));
     }
 
@@ -576,6 +577,13 @@ public class CommissionController {
         return internalEmployeeAccessService.requireActiveEmployeeId(
                 authentication.getName(), MANAGEMENT_CHAT_ROLES
         );
+    }
+
+    /** STAFF without MANAGER/ADMIN: may only read chats that are unclaimed or assigned to them. */
+    private boolean isPlainStaff(Authentication authentication) {
+        return hasAuthority(authentication, "ROLE_STAFF")
+                && !hasAuthority(authentication, "ROLE_ADMIN")
+                && !hasAuthority(authentication, "ROLE_MANAGER");
     }
 
     private boolean hasAuthority(Authentication authentication, String authority) {

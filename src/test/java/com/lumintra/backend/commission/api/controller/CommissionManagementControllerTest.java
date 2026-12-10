@@ -77,6 +77,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -208,7 +209,7 @@ class CommissionManagementControllerTest {
     @Test
     @DisplayName("CMS-06 Controller UTCID01 [N]: Authenticated STAFF retrieves commission queue successfully (200 OK)")
     void getStaffCommissionQueue_asStaff_returns200OkWithItemsAndPagination() throws Exception {
-        when(getStaffCommissionQueueUseCase.execute(any(StaffCommissionQueueFilterRequest.class)))
+        when(getStaffCommissionQueueUseCase.execute(any(StaffCommissionQueueFilterRequest.class), any()))
                 .thenReturn(createSampleQueueResponse());
 
         mockMvc.perform(get(QUEUE_PATH)
@@ -229,7 +230,7 @@ class CommissionManagementControllerTest {
                 .andExpect(jsonPath("$.meta.totalElements").value(1));
 
         ArgumentCaptor<StaffCommissionQueueFilterRequest> captor = ArgumentCaptor.forClass(StaffCommissionQueueFilterRequest.class);
-        verify(getStaffCommissionQueueUseCase).execute(captor.capture());
+        verify(getStaffCommissionQueueUseCase).execute(captor.capture(), any());
         assertThat(captor.getValue().page()).isEqualTo(0);
         assertThat(captor.getValue().size()).isEqualTo(20);
         assertThat(captor.getValue().sortDirection()).isEqualTo("DESC");
@@ -239,7 +240,7 @@ class CommissionManagementControllerTest {
     @Test
     @DisplayName("CMS-06 Controller UTCID02 [N]: Authenticated MANAGER retrieves commission queue successfully (200 OK)")
     void getStaffCommissionQueue_asManager_returns200Ok() throws Exception {
-        when(getStaffCommissionQueueUseCase.execute(any(StaffCommissionQueueFilterRequest.class)))
+        when(getStaffCommissionQueueUseCase.execute(any(StaffCommissionQueueFilterRequest.class), any()))
                 .thenReturn(createSampleQueueResponse());
 
         mockMvc.perform(get(QUEUE_PATH)
@@ -252,7 +253,7 @@ class CommissionManagementControllerTest {
     @Test
     @DisplayName("CMS-06 Controller UTCID03 [N]: Authenticated ADMIN retrieves commission queue successfully (200 OK)")
     void getStaffCommissionQueue_asAdmin_returns200Ok() throws Exception {
-        when(getStaffCommissionQueueUseCase.execute(any(StaffCommissionQueueFilterRequest.class)))
+        when(getStaffCommissionQueueUseCase.execute(any(StaffCommissionQueueFilterRequest.class), any()))
                 .thenReturn(createSampleQueueResponse());
 
         mockMvc.perform(get(QUEUE_PATH)
@@ -300,7 +301,7 @@ class CommissionManagementControllerTest {
     @Test
     @DisplayName("CMS-06 Controller UTCID07 [B]: Filtering by specific status passes parameter to useCase")
     void getStaffCommissionQueue_withStatusFilter_passesStatusToUseCase() throws Exception {
-        when(getStaffCommissionQueueUseCase.execute(any(StaffCommissionQueueFilterRequest.class)))
+        when(getStaffCommissionQueueUseCase.execute(any(StaffCommissionQueueFilterRequest.class), any()))
                 .thenReturn(createSampleQueueResponse());
 
         mockMvc.perform(get(QUEUE_PATH)
@@ -313,7 +314,7 @@ class CommissionManagementControllerTest {
                 .andExpect(status().isOk());
 
         ArgumentCaptor<StaffCommissionQueueFilterRequest> captor = ArgumentCaptor.forClass(StaffCommissionQueueFilterRequest.class);
-        verify(getStaffCommissionQueueUseCase).execute(captor.capture());
+        verify(getStaffCommissionQueueUseCase).execute(captor.capture(), any());
         assertThat(captor.getValue().status()).isEqualTo(CommissionStatus.IN_PROGRESS);
         assertThat(captor.getValue().page()).isEqualTo(1);
         assertThat(captor.getValue().size()).isEqualTo(10);
@@ -436,7 +437,7 @@ class CommissionManagementControllerTest {
     @Test
     @DisplayName("CMS-07 Controller UTCID01 [N]: Authenticated STAFF retrieves management commission details (200 OK)")
     void getManagementCommissionDetail_asStaff_returns200Ok() throws Exception {
-        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(3L), eq(true)))
+        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(3L), eq(true), anyBoolean()))
                 .thenReturn(createSampleDetailResponse());
 
         mockMvc.perform(get(DETAIL_PATH, 105L)
@@ -456,13 +457,13 @@ class CommissionManagementControllerTest {
                 .andExpect(jsonPath("$.data.submissions[0].submissionId").value(901))
                 .andExpect(jsonPath("$.data.submissions[0].staffReviewNote").value("Blinking too fast"));
 
-        verify(getManagementCommissionDetailUseCase).execute(eq(105L), eq(3L), eq(true));
+        verify(getManagementCommissionDetailUseCase).execute(eq(105L), eq(3L), eq(true), anyBoolean());
     }
 
     @Test
     @DisplayName("CMS-07 Controller UTCID02 [N]: Authenticated MANAGER retrieves management commission details (200 OK)")
     void getManagementCommissionDetail_asManager_returns200Ok() throws Exception {
-        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(1L), eq(true)))
+        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(1L), eq(true), anyBoolean()))
                 .thenReturn(createSampleDetailResponse());
 
         mockMvc.perform(get(DETAIL_PATH, 105L)
@@ -471,13 +472,13 @@ class CommissionManagementControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.commissionId").value(105));
 
-        verify(getManagementCommissionDetailUseCase).execute(eq(105L), eq(1L), eq(true));
+        verify(getManagementCommissionDetailUseCase).execute(eq(105L), eq(1L), eq(true), anyBoolean());
     }
 
     @Test
     @DisplayName("CMS-07 Controller UTCID03 [N]: Authenticated ADMIN retrieves management commission details (200 OK)")
     void getManagementCommissionDetail_asAdmin_returns200Ok() throws Exception {
-        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(99L), eq(true)))
+        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(99L), eq(true), anyBoolean()))
                 .thenReturn(createSampleDetailResponse());
 
         mockMvc.perform(get(DETAIL_PATH, 105L)
@@ -486,13 +487,13 @@ class CommissionManagementControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.commissionId").value(105));
 
-        verify(getManagementCommissionDetailUseCase).execute(eq(105L), eq(99L), eq(true));
+        verify(getManagementCommissionDetailUseCase).execute(eq(105L), eq(99L), eq(true), anyBoolean());
     }
 
     @Test
     @DisplayName("CMS-07 Controller UTCID04 [N]: Assigned DESIGNER retrieves details of assigned ticket (200 OK)")
     void getManagementCommissionDetail_asAssignedDesigner_returns200Ok() throws Exception {
-        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(5L), eq(false)))
+        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(5L), eq(false), anyBoolean()))
                 .thenReturn(createSampleDetailResponse());
 
         mockMvc.perform(get(DETAIL_PATH, 105L)
@@ -501,7 +502,7 @@ class CommissionManagementControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.commissionId").value(105));
 
-        verify(getManagementCommissionDetailUseCase).execute(eq(105L), eq(5L), eq(false));
+        verify(getManagementCommissionDetailUseCase).execute(eq(105L), eq(5L), eq(false), anyBoolean());
     }
 
     @Test
@@ -530,7 +531,7 @@ class CommissionManagementControllerTest {
     @Test
     @DisplayName("CMS-07 Controller UTCID07 [A]: Unassigned DESIGNER is forbidden (403 FORBIDDEN)")
     void getManagementCommissionDetail_asUnassignedDesigner_returns403Forbidden() throws Exception {
-        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(99L), eq(false)))
+        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(99L), eq(false), anyBoolean()))
                 .thenThrow(new AccessDeniedException("You are not the designer assigned to this commission ticket."));
 
         mockMvc.perform(get(DETAIL_PATH, 105L)
@@ -543,7 +544,7 @@ class CommissionManagementControllerTest {
     @Test
     @DisplayName("CMS-07 Controller UTCID08 [A]: Non-existent commission ID returns 404 NOT_FOUND")
     void getManagementCommissionDetail_notFound_returns404NotFound() throws Exception {
-        when(getManagementCommissionDetailUseCase.execute(eq(999L), eq(3L), eq(true)))
+        when(getManagementCommissionDetailUseCase.execute(eq(999L), eq(3L), eq(true), anyBoolean()))
                 .thenThrow(new CommissionNotFoundException("Commission request not found with id: 999"));
 
         mockMvc.perform(get(DETAIL_PATH, 999L)
@@ -1705,5 +1706,38 @@ class CommissionManagementControllerTest {
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INVALID_COMMISSION_STATUS_TRANSITION"));
+    }
+
+    @Test
+    @DisplayName("Staff visibility: plain STAFF queue is scoped to the caller, MANAGER queue is not")
+    void getStaffCommissionQueue_scopesPlainStaffOnly() throws Exception {
+        when(getStaffCommissionQueueUseCase.execute(any(StaffCommissionQueueFilterRequest.class), any()))
+                .thenReturn(createSampleQueueResponse());
+
+        mockMvc.perform(get(QUEUE_PATH).with(SecurityMockMvcRequestPostProcessors.user("4").roles("STAFF")))
+                .andExpect(status().isOk());
+        verify(getStaffCommissionQueueUseCase).execute(any(StaffCommissionQueueFilterRequest.class), eq(4L));
+
+        mockMvc.perform(get(QUEUE_PATH).with(SecurityMockMvcRequestPostProcessors.user("1").roles("MANAGER")))
+                .andExpect(status().isOk());
+        verify(getStaffCommissionQueueUseCase).execute(any(StaffCommissionQueueFilterRequest.class), org.mockito.ArgumentMatchers.isNull());
+    }
+
+    @Test
+    @DisplayName("Staff visibility: detail of another staff's commission returns 403 for plain STAFF")
+    void getManagementCommissionDetail_otherStaffCommission_returns403() throws Exception {
+        when(getManagementCommissionDetailUseCase.execute(eq(105L), eq(4L), eq(true), eq(true)))
+                .thenThrow(new org.springframework.security.access.AccessDeniedException(
+                        "This commission is assigned to another staff member."));
+
+        mockMvc.perform(get("/api/management/commissions/{id}", 105L)
+                        .with(SecurityMockMvcRequestPostProcessors.user("4").roles("STAFF")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        mockMvc.perform(get("/api/management/commissions/{id}", 105L)
+                        .with(SecurityMockMvcRequestPostProcessors.user("1").roles("MANAGER")))
+                .andExpect(status().isOk());
+        verify(getManagementCommissionDetailUseCase).execute(eq(105L), eq(1L), eq(true), eq(false));
     }
 }

@@ -205,9 +205,11 @@ public class CommissionManagementController {
     @GetMapping
     @PreAuthorize("hasAnyRole('STAFF', 'MANAGER', 'ADMIN')")
     public ResponseEntity<ApiResponse<List<StaffCommissionQueueItem>>> getStaffCommissionQueue(
+            Authentication authentication,
             @Valid @ModelAttribute StaffCommissionQueueFilterRequest filterRequest
     ) {
-        StaffCommissionQueueResponse response = getStaffCommissionQueueUseCase.execute(filterRequest);
+        StaffCommissionQueueResponse response =
+                getStaffCommissionQueueUseCase.execute(filterRequest, plainStaffId(authentication));
         return ResponseEntity.ok(ApiResponse.success(response.items(), response.meta()));
     }
 
@@ -227,7 +229,8 @@ public class CommissionManagementController {
         Long employeeId = filterRequest != null && filterRequest.assignedOnly()
                 ? requireEmployeeId(authentication, Set.of("STAFF", "ADMIN"))
                 : null;
-        StaffConversationList result = listCommissionConversationsUseCase.listForStaff(employeeId, filterRequest);
+        StaffConversationList result = listCommissionConversationsUseCase.listForStaff(
+                employeeId, filterRequest, plainStaffId(authentication));
         return ResponseEntity.ok(ApiResponse.success(result.items(), result.meta()));
     }
 
@@ -337,7 +340,8 @@ public class CommissionManagementController {
     ) {
         boolean isPrivileged = hasPrivilegedManagementRole(authentication);
         Long callerId = requireEmployeeId(authentication, isPrivileged ? MANAGEMENT_ROLES : DESIGNER_ROLES);
-        ManagementCommissionDetailResponse response = getManagementCommissionDetailUseCase.execute(id, callerId, isPrivileged);
+        ManagementCommissionDetailResponse response = getManagementCommissionDetailUseCase.execute(
+                id, callerId, isPrivileged, isPlainStaff(authentication));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -767,6 +771,19 @@ public class CommissionManagementController {
                 .anyMatch(a -> a.getAuthority().equals("ROLE_STAFF")
                             || a.getAuthority().equals("ROLE_MANAGER")
                             || a.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    /** STAFF without MANAGER/ADMIN: limited to unclaimed commissions and those assigned to them. */
+    private boolean isPlainStaff(Authentication authentication) {
+        return authentication != null
+                && authentication.getAuthorities() != null
+                && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_STAFF"))
+                && !isManagerOrAdmin(authentication);
+    }
+
+    /** The caller's employee id when they are plain staff, otherwise {@code null} (no visibility limit). */
+    private Long plainStaffId(Authentication authentication) {
+        return isPlainStaff(authentication) ? requireEmployeeId(authentication, Set.of("STAFF")) : null;
     }
 
     private boolean isManagerOrAdmin(Authentication authentication) {
