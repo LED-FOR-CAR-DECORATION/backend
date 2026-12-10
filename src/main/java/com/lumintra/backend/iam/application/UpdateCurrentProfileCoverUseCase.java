@@ -12,6 +12,9 @@ import com.lumintra.backend.shared.exception.iam.UserNotFoundException;
 
 import lombok.RequiredArgsConstructor;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +28,8 @@ import java.time.Instant;
 @Service
 @RequiredArgsConstructor
 public class UpdateCurrentProfileCoverUseCase {
+    private static final Logger log = LoggerFactory.getLogger(UpdateCurrentProfileCoverUseCase.class);
+
     private final UserAccountRepository accounts;
     private final CustomerRepository customers;
     private final EmployeeRepository employees;
@@ -66,6 +71,12 @@ public class UpdateCurrentProfileCoverUseCase {
         } else {
             throw new AccessDeniedException("Unsupported account type.");
         }
+        // The URL itself is not logged: it is user-supplied and not needed to trace the change.
+        log.info(
+                "Profile cover updated [accountId={}] [accountType={}] [removed={}]",
+                id,
+                account.getAccountType(),
+                request.cover() == null);
         return getCurrentProfile.execute(subject);
     }
 }

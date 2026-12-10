@@ -16,6 +16,11 @@ import com.lumintra.backend.iam.infrastructure.persistence.repository.UserAccoun
 import com.lumintra.backend.shared.exception.iam.InvalidCredentialsException;
 import com.lumintra.backend.shared.exception.iam.UserNotFoundException;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,6 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Optional;
@@ -35,9 +41,17 @@ class UpdateCurrentProfileCoverUseCaseTest {
     @Mock EmployeeRepository employees;
     UpdateCurrentProfileCoverUseCase useCase;
     UserAccountEntity account;
+    final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+
+    @AfterEach
+    void detachLogs() {
+        ((Logger) LoggerFactory.getLogger(UpdateCurrentProfileCoverUseCase.class)).detachAppender(logs);
+    }
 
     @BeforeEach
     void setup() {
+        logs.start();
+        ((Logger) LoggerFactory.getLogger(UpdateCurrentProfileCoverUseCase.class)).addAppender(logs);
         useCase =
                 new UpdateCurrentProfileCoverUseCase(
                         accounts,
@@ -72,6 +86,11 @@ class UpdateCurrentProfileCoverUseCaseTest {
         assertThat(result.avatar()).isEqualTo("https://example.com/a.png");
         assertThat(result.roles()).containsExactly("CUSTOMER");
         verifyNoInteractions(employees);
+        assertThat(logs.list)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .containsExactly(
+                        "Profile cover updated [accountId=42] [accountType=CUSTOMER] [removed=false]");
+        assertThat(logs.list.get(0).getFormattedMessage()).doesNotContain(COVER);
     }
 
     @Test
@@ -161,5 +180,6 @@ class UpdateCurrentProfileCoverUseCaseTest {
                 .thenThrow(new DataAccessResourceFailureException("disk full"));
         assertThatThrownBy(() -> useCase.execute("42", new UpdateCurrentProfileCoverRequest(COVER)))
                 .isInstanceOf(DataAccessResourceFailureException.class);
+        assertThat(logs.list).isEmpty();
     }
 }
