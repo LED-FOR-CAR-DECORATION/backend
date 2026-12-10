@@ -1,5 +1,6 @@
 package com.lumintra.backend.device.application;
 
+import com.lumintra.backend.dashboard.infrastructure.caching.DashboardCacheEvictor;
 import com.lumintra.backend.device.api.request.SubmitWarrantyClaimRequest;
 import com.lumintra.backend.device.api.response.WarrantyClaimResponse;
 import com.lumintra.backend.device.domain.model.InstanceFulfillmentSnapshot;
@@ -41,6 +42,7 @@ public class SubmitWarrantyClaimUseCase {
     private final OrderFulfillmentLookupService orderFulfillmentLookupService;
     private final PrivateMediaReferenceValidator privateMediaReferenceValidator;
     private final MediaViewUrlResolver mediaViewUrlResolver;
+    private final DashboardCacheEvictor dashboardCacheEvictor;
 
     @Transactional
     public WarrantyClaimResponse execute(Long customerId, Long deviceId, SubmitWarrantyClaimRequest request) {
@@ -114,6 +116,7 @@ public class SubmitWarrantyClaimUseCase {
                 validatedEvidenceUrls
         );
         ticket = warrantyTicketRepository.save(ticket);
+        dashboardCacheEvictor.evictManagerKpiAfterCommit();
 
         log.info("Warranty claim submitted successfully [ticketId={}] [customerId={}] [deviceId={}] [serialNumber={}] [evidenceCount={}]",
                 ticket.getTicketId(), customerId, deviceId, instance.getSerialNumber(), validatedEvidenceUrls.size());
