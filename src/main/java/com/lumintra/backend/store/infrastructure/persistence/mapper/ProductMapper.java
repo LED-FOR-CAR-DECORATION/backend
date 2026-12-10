@@ -1,5 +1,7 @@
 package com.lumintra.backend.store.infrastructure.persistence.mapper;
 
+import com.lumintra.backend.store.domain.model.MemberTier;
+
 import com.lumintra.backend.character.domain.model.CharacterVersionSnapshot;
 import com.lumintra.backend.device.domain.model.LedModelSnapshot;
 import com.lumintra.backend.shared.response.PaginationMeta;
@@ -427,6 +429,7 @@ public class ProductMapper {
                 .isLifetime(subscriptionDetail.isLifetime())
                 .durationDays(subscriptionDetail.getDurationDays())
                 .durationSeconds(subscriptionDetail.getEffectiveDurationSeconds())
+                .memberTier(subscriptionDetail.getMemberTier())
                 .allAccessCharacters(false)
                 .maxCommissionRevisions(subscriptionDetail.getMaxCommissionRevisions())
                 .maxMobileProfiles(subscriptionDetail.getMaxMobileProfiles())

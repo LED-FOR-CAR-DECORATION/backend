@@ -1,5 +1,7 @@
 package com.lumintra.backend.store.api.request;
 
+import com.lumintra.backend.store.domain.model.MemberTier;
+
 
 import jakarta.validation.constraints.*;
 
@@ -17,7 +19,8 @@ public record UpdateSubscriptionRequest(
         @Min(0) @Max(100) Integer maxCommissionRevisions,
         @Min(1) @Max(100) Integer maxMobileProfiles,
         @Min(1) @Max(100) Integer maxDiyDesigns,
-        @Positive @Max(CreateSubscriptionRequest.MAX_DURATION_SECONDS) Long durationSeconds) {
+        @Positive @Max(CreateSubscriptionRequest.MAX_DURATION_SECONDS) Long durationSeconds,
+        MemberTier memberTier) {
     public UpdateSubscriptionRequest(
             String planName,
             BigDecimal basePrice,
@@ -69,6 +72,22 @@ public record UpdateSubscriptionRequest(
                 maxMobileProfiles,
                 null,
                 null);
+    }
+
+    /** Form used before memberTier existed. */
+    public UpdateSubscriptionRequest(
+            String planName,
+            BigDecimal basePrice,
+            String description,
+            String thumbnailUrl,
+            Integer durationDays,
+            Boolean allAccessCharacters,
+            Integer maxCommissionRevisions,
+            Integer maxMobileProfiles,
+            Integer maxDiyDesigns,
+            Long durationSeconds) {
+        this(planName, basePrice, description, thumbnailUrl, durationDays, allAccessCharacters,
+                maxCommissionRevisions, maxMobileProfiles, maxDiyDesigns, durationSeconds, null);
     }
 
     /** Day-based form used before durationSeconds existed. */
