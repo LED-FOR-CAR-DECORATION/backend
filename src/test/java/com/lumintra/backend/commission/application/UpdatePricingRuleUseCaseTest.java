@@ -138,7 +138,7 @@ class UpdatePricingRuleUseCaseTest {
     class SystemRules {
 
         @Test
-        void updatesMatrixRuleAppendsAndRemovesNonCoreOptionWithoutChangingIdentifiers() {
+        void updatesMatrixRuleAppendsAndRemovesOptionWithoutChangingIdentifiers() {
             CommissionPriceConfigEntity rule = matrixRule();
             CommissionPriceOptionEntity existing = optionStore.get(9L);
             CommissionPriceOptionEntity removed = optionStore.get(10L);
@@ -203,23 +203,37 @@ class UpdatePricingRuleUseCaseTest {
         }
 
         @Test
-        void rejectsDeactivatingTheRule() {
+        void deactivatesAndDeletesAnUnusedSystemRule() {
             CommissionPriceConfigEntity rule = formatRule();
-            assertThatThrownBy(() -> useCase.execute(2L, patch().isActive(false).build()))
-                    .isInstanceOf(SystemRuleLockedException.class);
-            assertThatThrownBy(() -> useCase.delete(2L)).isInstanceOf(SystemRuleLockedException.class);
-            assertThat(rule.isActive()).isTrue();
+            useCase.execute(2L, patch().isActive(false).build());
+            assertThat(rule.isActive()).isFalse();
+
+            CommissionPriceConfigEntity matrix = matrixRule();
+            useCase.delete(1L);
+            assertThat(matrix.isActive()).isFalse();
         }
 
         @Test
-        void rejectsRemovingOrDeactivatingCoreOptions() {
+        void removesAndDeactivatesSeededOptions() {
             matrixRule();
+            useCase.execute(1L, patch().removedOptionIds(List.of(9L)).build());
+            assertThat(optionStore.get(9L).isActive()).isFalse();
+
+            formatRule();
+            useCase.execute(2L, patch().options(List.of(
+                    UpdatePricingRuleRequest.OptionUpdate.builder().optionId(22L).isActive(false).build())).build());
+            assertThat(optionStore.get(22L).isActive()).isFalse();
+        }
+
+        @Test
+        void rejectsRemovingSeededOptionUsedByPresetAndNamesThePreset() {
+            matrixRule();
+            preset(Set.of(optionStore.get(9L)), Set.of());
+
             assertThatThrownBy(() -> useCase.execute(1L, patch().removedOptionIds(List.of(9L)).build()))
-                    .isInstanceOf(SystemRuleLockedException.class)
-                    .hasMessageContaining("32x32");
-            assertThatThrownBy(() -> useCase.execute(1L, patch().options(List.of(
-                    UpdatePricingRuleRequest.OptionUpdate.builder().optionId(9L).isActive(false).build())).build()))
-                    .isInstanceOf(SystemRuleLockedException.class);
+                    .isInstanceOf(PricingRuleInUseException.class)
+                    .hasMessageContaining("BASIC");
+            assertThatThrownBy(() -> useCase.delete(1L)).isInstanceOf(PricingRuleInUseException.class);
             assertThat(optionStore.get(9L).isActive()).isTrue();
         }
 
