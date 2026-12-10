@@ -1,5 +1,7 @@
 package com.lumintra.backend.store.application;
 
+import com.lumintra.backend.store.domain.model.MemberTier;
+
 import com.lumintra.backend.shared.exception.store.InvalidSubscriptionDurationException;
 import com.lumintra.backend.shared.exception.store.SubscriptionNotFoundException;
 import com.lumintra.backend.store.api.request.UpdateSubscriptionRequest;
@@ -40,6 +42,7 @@ public class UpdateSubscriptionUseCase {
 
         detail.setPlanName(request.planName());
         detail.applyDurationSeconds(request.durationSeconds());
+        detail.setMemberTier(request.memberTier());
         detail.setAllAccessCharacters(false);
         if (request.maxCommissionRevisions() != null) {
             detail.setMaxCommissionRevisions(Math.max(0, request.maxCommissionRevisions()));
@@ -78,7 +81,8 @@ public class UpdateSubscriptionUseCase {
                 product.getStatus(),
                 detail.getCreatedAt(),
                 product.getTags().stream().map(TagEntity::getTagId).sorted().toList(),
-                detail.getEffectiveDurationSeconds());
+                detail.getEffectiveDurationSeconds(),
+                detail.getMemberTier());
     }
 
     private String buildPerksDescription(

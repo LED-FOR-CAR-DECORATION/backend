@@ -1,5 +1,7 @@
 package com.lumintra.backend.commerce.api.response;
 
+import com.lumintra.backend.store.domain.model.MemberTier;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -53,8 +55,33 @@ public record CustomerActiveSubscriptionResponse(
         BigDecimal paidPrice,
 
         @Schema(description = "Plan validity in seconds for non-lifetime plans", example = "2592000")
-        Long durationSeconds
+        Long durationSeconds,
+
+        @Schema(description = "Tier chosen by the manager; null when derived from benefits", example = "GOLD")
+        MemberTier memberTier
 ) {
+    public CustomerActiveSubscriptionResponse(
+            Long subscriptionId,
+            Long productId,
+            Long orderId,
+            String planCode,
+            String planName,
+            boolean isLifetime,
+            Integer durationDays,
+            boolean allAccessCharacters,
+            int maxCommissionRevisions,
+            int remainingCommissionRevisions,
+            int maxMobileProfiles,
+            int maxDiyDesigns,
+            Instant activatedAt,
+            Instant expiresAt,
+            BigDecimal paidPrice,
+            Long durationSeconds) {
+        this(subscriptionId, productId, orderId, planCode, planName, isLifetime, durationDays, allAccessCharacters,
+                maxCommissionRevisions, remainingCommissionRevisions, maxMobileProfiles, maxDiyDesigns, activatedAt,
+                expiresAt, paidPrice, durationSeconds, null);
+    }
+
     /** Form without durationSeconds; derives it from whole days. */
     public CustomerActiveSubscriptionResponse(
             Long subscriptionId,

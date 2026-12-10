@@ -1,5 +1,7 @@
 package com.lumintra.backend.store.infrastructure.persistence;
 
+import com.lumintra.backend.store.domain.model.MemberTier;
+
 import com.lumintra.backend.store.domain.model.SubscriptionDetailSnapshot;
 import com.lumintra.backend.store.domain.service.SubscriptionLookupService;
 import com.lumintra.backend.store.infrastructure.persistence.entity.SubscriptionDetailEntity;
@@ -56,7 +58,8 @@ public class SubscriptionLookupServiceImpl implements SubscriptionLookupService 
                 entity.getMaxCommissionRevisions(),
                 entity.getMaxMobileProfiles(),
                 entity.getMaxDiyDesigns(),
-                entity.getEffectiveDurationSeconds()
+                entity.getEffectiveDurationSeconds(),
+                entity.getMemberTier()
         );
     }
 }

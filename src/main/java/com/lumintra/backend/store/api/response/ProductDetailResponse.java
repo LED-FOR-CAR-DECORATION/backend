@@ -1,5 +1,7 @@
 package com.lumintra.backend.store.api.response;
 
+import com.lumintra.backend.store.domain.model.MemberTier;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.lumintra.backend.store.domain.model.BundleItemType;
@@ -227,6 +229,9 @@ public record ProductDetailResponse(
 
             @Schema(description = "Plan validity in seconds when isLifetime is false (null for lifetime plans)", example = "2592000", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
             Long durationSeconds,
+
+            @Schema(description = "Tier chosen by the manager; null when derived from benefits", example = "GOLD", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            MemberTier memberTier,
 
             @Schema(description = "Deprecated: always false; all-character-access subscriptions have been retired", example = "false", requiredMode = Schema.RequiredMode.REQUIRED)
             boolean allAccessCharacters,
