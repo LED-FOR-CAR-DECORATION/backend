@@ -9,10 +9,12 @@ import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEnti
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemFulfillmentEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.mapper.OrderMapper;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.CustomerSubscriptionRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderDeliveryRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemFulfillmentRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderRepository;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.OwnedCharacterRepository;
 import com.lumintra.backend.device.domain.service.LedInventoryService;
 import com.lumintra.backend.shared.exception.commerce.OrderNotFoundException;
 import com.lumintra.backend.shared.exception.commerce.OrderStatusTransitionException;
@@ -49,6 +51,8 @@ public class CancelOrderUseCase {
     private final OrderDeliveryRepository orderDeliveryRepository;
     private final OrderItemRepository orderItemRepository;
     private final OrderItemFulfillmentRepository orderItemFulfillmentRepository;
+    private final OwnedCharacterRepository ownedCharacterRepository;
+    private final CustomerSubscriptionRepository customerSubscriptionRepository;
     private final ProductLookupService productLookupService;
     private final BundleLookupService bundleLookupService;
     private final LedInventoryService ledInventoryService;
@@ -94,8 +98,14 @@ public class CancelOrderUseCase {
 
         Map<Long, Long> restoredStocks = Collections.emptyMap();
         int releasedInstances = 0;
+        int revokedCharacters = 0;
+        int revokedSubscriptions = 0;
+        List<OrderItemEntity> orderItems = Collections.emptyList();
+        if (order.getOrderType() != OrderType.DIGITAL || targetStatus == OrderStatus.REFUND) {
+            orderItems = orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(orderId);
+        }
         if (order.getOrderType() != OrderType.DIGITAL) {
-            restoredStocks = collectLedHardwareQuantities(orderId);
+            restoredStocks = collectLedHardwareQuantities(orderId, orderItems);
             if (!restoredStocks.isEmpty()) {
                 ledInventoryService.restoreStocks(restoredStocks);
             }
@@ -108,12 +118,22 @@ public class CancelOrderUseCase {
                 ? request.reason().trim()
                 : null;
         if (targetStatus == OrderStatus.REFUND) {
+            List<Long> orderItemIds = orderItems.stream()
+                    .map(OrderItemEntity::getOrderItemId)
+                    .filter(Objects::nonNull)
+                    .toList();
+            if (!orderItemIds.isEmpty()) {
+                revokedCharacters = ownedCharacterRepository.revokeByCustomerIdAndOrderItemIds(
+                        customerId, orderItemIds, updatedAt);
+                revokedSubscriptions = customerSubscriptionRepository.revokeByCustomerIdAndOrderItemIds(
+                        customerId, orderItemIds, updatedAt);
+            }
             orderDeliveryRepository.markReturnedOnRefund(orderId, normalizedReason, updatedAt);
         }
 
         String reason = normalizedReason != null ? normalizedReason : "none";
-        log.info("Order cancelled by customer [orderId={}] [customerId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}] [releasedInstances={}] [reason={}]",
-                orderId, customerId, previousStatus, targetStatus, restoredStocks.size(), releasedInstances, reason);
+        log.info("Order cancelled by customer [orderId={}] [customerId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}] [releasedInstances={}] [revokedCharacters={}] [revokedSubscriptions={}] [reason={}]",
+                orderId, customerId, previousStatus, targetStatus, restoredStocks.size(), releasedInstances, revokedCharacters, revokedSubscriptions, reason);
 
         return orderMapper.toCancelOrderResponse(orderId, previousStatus, targetStatus, updatedAt);
     }
@@ -131,9 +151,8 @@ public class CancelOrderUseCase {
         return fulfillments.size();
     }
 
-    private Map<Long, Long> collectLedHardwareQuantities(Long orderId) {
-        List<OrderItemEntity> items = orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(orderId);
-        if (items.isEmpty()) {
+    private Map<Long, Long> collectLedHardwareQuantities(Long orderId, List<OrderItemEntity> items) {
+        if (items == null || items.isEmpty()) {
             return Collections.emptyMap();
         }
 

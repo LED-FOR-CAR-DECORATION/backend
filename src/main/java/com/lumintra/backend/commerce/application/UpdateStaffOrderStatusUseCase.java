@@ -11,6 +11,7 @@ import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEnti
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemFulfillmentEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.mapper.OrderMapper;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.CustomerSubscriptionRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderDeliveryRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemFulfillmentRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
@@ -58,6 +59,7 @@ public class UpdateStaffOrderStatusUseCase {
     private final OrderItemRepository orderItemRepository;
     private final OrderItemFulfillmentRepository orderItemFulfillmentRepository;
     private final OwnedCharacterRepository ownedCharacterRepository;
+    private final CustomerSubscriptionRepository customerSubscriptionRepository;
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final ProductLookupService productLookupService;
     private final BundleLookupService bundleLookupService;
@@ -149,6 +151,7 @@ public class UpdateStaffOrderStatusUseCase {
         Map<Long, Long> restoredLedStocks = Collections.emptyMap();
         int releasedInstances = 0;
         int revokedCharacters = 0;
+        int revokedSubscriptions = 0;
         int refundedPayments = 0;
 
         if (targetStatus == OrderStatus.CANCELED || targetStatus == OrderStatus.REFUND) {
@@ -172,6 +175,7 @@ public class UpdateStaffOrderStatusUseCase {
                 }
                 releasedInstances = releaseFulfilledLedInstances(fulfillments);
                 revokedCharacters = revokeOwnedCharacters(order.getCustomerId(), orderItems, updatedAt);
+                revokedSubscriptions = revokeCustomerSubscriptions(order.getCustomerId(), orderItems, updatedAt);
                 orderDeliveryRepository.markReturnedOnRefund(orderId, request.normalizedReason(), updatedAt);
             } else {
                 restoredLedStocks = collectLedHardwareQuantities(orderId, orderItems);
@@ -186,9 +190,9 @@ public class UpdateStaffOrderStatusUseCase {
             }
         }
 
-        log.info("Order status updated by staff [orderId={}] [employeeAccountId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}] [deductedReplacementModels={}] [releasedInstances={}] [revokedCharacters={}] [refundedPayments={}]",
+        log.info("Order status updated by staff [orderId={}] [employeeAccountId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}] [deductedReplacementModels={}] [releasedInstances={}] [revokedCharacters={}] [revokedSubscriptions={}] [refundedPayments={}]",
                 orderId, employeeAccountId, previousStatus, effectiveTargetStatus,
-                restoredLedStocks.size(), replacementStockToDeduct.size(), releasedInstances, revokedCharacters, refundedPayments);
+                restoredLedStocks.size(), replacementStockToDeduct.size(), releasedInstances, revokedCharacters, revokedSubscriptions, refundedPayments);
 
         return orderMapper.toStaffOrderStatusResponse(orderId, previousStatus, effectiveTargetStatus, updatedAt);
     }
@@ -261,6 +265,20 @@ public class UpdateStaffOrderStatusUseCase {
             return 0;
         }
         return ownedCharacterRepository.revokeByCustomerIdAndOrderItemIds(customerId, orderItemIds, updatedAt);
+    }
+
+    private int revokeCustomerSubscriptions(Long customerId, List<OrderItemEntity> items, Instant updatedAt) {
+        if (customerId == null || items.isEmpty()) {
+            return 0;
+        }
+        List<Long> orderItemIds = items.stream()
+                .map(OrderItemEntity::getOrderItemId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (orderItemIds.isEmpty()) {
+            return 0;
+        }
+        return customerSubscriptionRepository.revokeByCustomerIdAndOrderItemIds(customerId, orderItemIds, updatedAt);
     }
 
     private Map<Long, Long> collectLedHardwareQuantities(Long orderId, List<OrderItemEntity> items) {

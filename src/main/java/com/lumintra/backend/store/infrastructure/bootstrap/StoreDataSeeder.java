@@ -40,7 +40,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Seeds representative store tags, LED hardware products, 10 character
+ * Seeds representative store tags, LED hardware products, 13 character
  * products,
  * bundle combos, and subscription plans before {@code CommerceDataSeeder} runs.
  */
@@ -70,17 +70,20 @@ public class StoreDataSeeder implements ApplicationRunner {
 
         public static final String PRODUCT_CHAR_01 = "Heo Hồng Cổ Điển";
         public static final String PRODUCT_CHAR_02 = "Capybara Ôm Táo Đỏ";
-        public static final String PRODUCT_CHAR_03 = "Capybara Nhâm Nhi Táo";
-        public static final String PRODUCT_CHAR_04 = "Cô Nàng Tinh Nghịch";
-        public static final String PRODUCT_CHAR_05 = "Nezuko (Thanh Gươm Diệt Quỷ)";
-        public static final String PRODUCT_CHAR_06 = "Ống Trúc Thiền Nhật Bản";
+        public static final String PRODUCT_CHAR_03 = "Mèo Tím Huyền Bí";
+        public static final String PRODUCT_CHAR_04 = "Hoạt Ảnh Pixel Năng Động";
+        public static final String PRODUCT_CHAR_05 = "Giờ Phiêu Lưu";
+        public static final String PRODUCT_CHAR_06 = "Mặt Trăng Sau Dãy Núi";
         public static final String PRODUCT_CHAR_07 = "Thiếu Nữ Kimono Viết Thơ";
         public static final String PRODUCT_CHAR_08 = "Lâu Đài Ma Ám Halloween";
-        public static final String PRODUCT_CHAR_09 = "Maomao (Dược Sư Tự Sự)";
+        public static final String PRODUCT_CHAR_09 = "Thế Giới Terraria";
         public static final String PRODUCT_CHAR_10 = "Sakura Miku Hoa Anh Đào";
+        public static final String PRODUCT_CHAR_11 = "Tim Đập Bịch Bịch";
+        public static final String PRODUCT_CHAR_12 = "Đêm Đầy Sao Tím";
+        public static final String PRODUCT_CHAR_13 = "Đêm Đầy Sao";
 
         public static final String PRODUCT_BUNDLE_STARTER = "Bundle Khởi Đầu";
-        public static final String PRODUCT_BUNDLE_ANIME_TRIO = "Bundle Bộ Ba Nhân Vật Anime";
+        public static final String PRODUCT_BUNDLE_ANIME_TRIO = "Bundle Bộ Ba Đêm Đầy Sao";
         public static final String PRODUCT_SUB_VIP = "Gói Nhân Vật";
         public static final String PRODUCT_SUB_STANDARD_30D = "Gói Tiêu Chuẩn";
         public static final String PRODUCT_SUB_PRO_30D = "Gói Mở Rộng";
@@ -108,9 +111,9 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_01,
                                         new BigDecimal("25000.00"),
-                                        "Tranh pixel chú heo hồng má phấn đáng yêu phong cách cổ điển 16x16 trên nền trời xanh cỏ non.",
-                                        "https://cdn.lumintra.shop/characters/1/Con_lon.jpg",
-                                        "https://cdn.lumintra.shop/characters/1/con-lon-v1.bin",
+                                        "Tranh pixel chú heo hồng má phấn đáng yêu phong cách cổ điển trên nền trời xanh cỏ non.",
+                                        "https://cdn.lumintra.shop/characters/seed/Con_lon.jpg",
+                                        null,
                                         1,
                                         0,
                                         98131,
@@ -120,8 +123,8 @@ public class StoreDataSeeder implements ApplicationRunner {
                                         PRODUCT_CHAR_02,
                                         new BigDecimal("30000.00"),
                                         "Chú Capybara thư giãn ôm trái táo đỏ rực rỡ, hiển thị sắc nét trên tấm LED ô tô.",
-                                        "https://cdn.lumintra.shop/characters/2/Capypara.jpg",
-                                        "https://cdn.lumintra.shop/characters/2/capypara-v1.bin",
+                                        "https://cdn.lumintra.shop/characters/seed/Capypara.jpg",
+                                        null,
                                         1,
                                         0,
                                         77093,
@@ -129,54 +132,54 @@ public class StoreDataSeeder implements ApplicationRunner {
                                         List.of(TAG_PIXEL_ART, TAG_ANIMAL, TAG_CUTE, TAG_STATIC)),
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_03,
-                                        new BigDecimal("49000.00"),
-                                        "Hoạt ảnh động 9 khung hình chú Capybara gặm táo đỏ nhịp nhàng, mang lại cảm giác thư thái khi lái xe.",
-                                        "https://cdn.lumintra.shop/characters/3/Capybara%20apple-1.gif",
-                                        "https://cdn.lumintra.shop/characters/3/capybara-apple-v1.bin",
-                                        9,
-                                        260,
-                                        43811,
+                                        new BigDecimal("35000.00"),
+                                        "Chú mèo tím huyền bí phong cách pixel nổi bật với ánh mắt sắc sảo trên nền tối.",
+                                        "https://cdn.lumintra.shop/characters/seed/CON%20M%C3%88O%20T%C3%8DM.jpg",
+                                        null,
+                                        1,
+                                        0,
+                                        32123,
                                         ProductStatus.PUBLISHED,
-                                        List.of(TAG_PIXEL_ART, TAG_ANIMAL, TAG_CUTE, TAG_ANIMATED)),
+                                        List.of(TAG_PIXEL_ART, TAG_ANIMAL, TAG_CUTE, TAG_STATIC)),
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_04,
-                                        new BigDecimal("69000.00"),
-                                        "Chân dung hoạt ảnh pixel 16 khung hình thiếu nữ tóc nâu ánh mắt tinh nghịch với biểu cảm nháy mắt sinh động.",
-                                        "https://cdn.lumintra.shop/characters/4/mischievous%20girl-2.gif",
-                                        "https://cdn.lumintra.shop/characters/4/mischievous-girl-v1.bin",
-                                        16,
-                                        500,
-                                        263429,
+                                        new BigDecimal("59000.00"),
+                                        "Hoạt ảnh pixel động nhiều khung hình với hiệu ứng chuyển động mượt mà và màu sắc nổi bật trên tấm LED.",
+                                        "https://cdn.lumintra.shop/characters/seed/GIF.gif",
+                                        null,
+                                        12,
+                                        120,
+                                        122839,
                                         ProductStatus.PUBLISHED,
-                                        List.of(TAG_PIXEL_ART, TAG_ANIME, TAG_ANIMATED)),
+                                        List.of(TAG_PIXEL_ART, TAG_CYBERPUNK, TAG_ANIMATED)),
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_05,
-                                        new BigDecimal("99000.00"),
-                                        "Hoạt ảnh pixel cao cấp 37 khung hình siêu mượt lấy cảm hứng từ Nezuko (Thanh Gươm Diệt Quỷ) cùng hiệu ứng ánh sáng huyền ảo.",
-                                        "https://cdn.lumintra.shop/characters/5/Nezuko%20Demon%20slayer.gif",
-                                        "https://cdn.lumintra.shop/characters/5/nezuko-demon-slayer-v1.bin",
-                                        37,
-                                        50,
-                                        777900,
+                                        new BigDecimal("49000.00"),
+                                        "Tranh pixel Giờ Phiêu Lưu rực rỡ sắc màu, mang phong cách hoạt hình phiêu lưu vui nhộn.",
+                                        "https://cdn.lumintra.shop/characters/seed/GI%E1%BB%9C%20PHI%C3%8AU%20L%C6%AFU.png",
+                                        null,
+                                        1,
+                                        0,
+                                        461681,
                                         ProductStatus.PUBLISHED,
-                                        List.of(TAG_PIXEL_ART, TAG_ANIME, TAG_ANIMATED, TAG_CYBERPUNK)),
+                                        List.of(TAG_PIXEL_ART, TAG_CUTE, TAG_STATIC)),
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_06,
-                                        new BigDecimal("59000.00"),
-                                        "Cảnh suối nước chảy qua ống trúc thiền và thảm rêu xanh Nhật Bản 16 khung hình tạo cảm giác tĩnh tại.",
-                                        "https://cdn.lumintra.shop/characters/6/Bamboo.gif",
-                                        "https://cdn.lumintra.shop/characters/6/bamboo-v1.bin",
-                                        16,
-                                        150,
-                                        258032,
+                                        new BigDecimal("45000.00"),
+                                        "Khung cảnh ánh trăng thanh bình tỏa sáng phía sau dãy núi yên tĩnh, phù hợp thư giãn khi lái xe ban đêm.",
+                                        "https://cdn.lumintra.shop/characters/seed/M%E1%BA%B6T%20TR%C4%82NG%20SAU%20D%C3%83Y%20N%C3%9AI.png",
+                                        null,
+                                        1,
+                                        0,
+                                        6973,
                                         ProductStatus.PUBLISHED,
-                                        List.of(TAG_PIXEL_ART, TAG_ZEN, TAG_ANIMATED)),
+                                        List.of(TAG_PIXEL_ART, TAG_ZEN, TAG_STATIC)),
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_07,
                                         new BigDecimal("55000.00"),
                                         "Hoạt ảnh cô gái mặc kimono đỏ ngồi viết thơ bên khung cửa sổ nhìn ra đỉnh núi Phú Sĩ thanh bình.",
-                                        "https://cdn.lumintra.shop/characters/7/Haiku%20Day.gif",
-                                        "https://cdn.lumintra.shop/characters/7/haiku-day-v1.bin",
+                                        "https://cdn.lumintra.shop/characters/seed/Haiku%20Day.gif",
+                                        null,
                                         4,
                                         300,
                                         48715,
@@ -186,8 +189,8 @@ public class StoreDataSeeder implements ApplicationRunner {
                                         PRODUCT_CHAR_08,
                                         new BigDecimal("55000.00"),
                                         "Khung cảnh đêm Halloween cổ điển với tòa lâu đài ánh cam ma mị, đèn bí ngô rực sáng và dơi bay lượn.",
-                                        "https://cdn.lumintra.shop/characters/8/Haunted2026%20Halloween-Mansion.gif",
-                                        "https://cdn.lumintra.shop/characters/8/haunted-halloween-mansion-v1.bin",
+                                        "https://cdn.lumintra.shop/characters/seed/Haunted2026%20Halloween-Mansion.gif",
+                                        null,
                                         4,
                                         200,
                                         76109,
@@ -195,26 +198,59 @@ public class StoreDataSeeder implements ApplicationRunner {
                                         List.of(TAG_PIXEL_ART, TAG_HALLOWEEN, TAG_ANIMATED)),
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_09,
-                                        new BigDecimal("65000.00"),
-                                        "Chân dung chibi Maomao (Dược Sư Tự Sự) với mái tóc xanh lục bảo đặc trưng và hoạt ảnh chớp mắt long lanh.",
-                                        "https://cdn.lumintra.shop/characters/9/Maomao.gif",
-                                        "https://cdn.lumintra.shop/characters/9/maomao-v1.bin",
-                                        6,
-                                        230,
-                                        58806,
+                                        new BigDecimal("45000.00"),
+                                        "Khung cảnh pixel thế giới Terraria sinh động với tán cây xanh và bầu trời cổ điển.",
+                                        "https://cdn.lumintra.shop/characters/seed/TERRARIA.png",
+                                        null,
+                                        1,
+                                        0,
+                                        7424,
                                         ProductStatus.PUBLISHED,
-                                        List.of(TAG_PIXEL_ART, TAG_ANIME, TAG_CUTE, TAG_ANIMATED)),
+                                        List.of(TAG_PIXEL_ART, TAG_STATIC)),
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_10,
                                         new BigDecimal("59000.00"),
                                         "Hoạt ảnh pixel Sakura Miku tông hồng anh đào rạng rỡ kết hợp phụ kiện trái anh đào nổi bật trên nền trời xanh.",
-                                        "https://cdn.lumintra.shop/characters/10/Sakura%20Miku.gif",
-                                        "https://cdn.lumintra.shop/characters/10/sakura-miku-v1.bin",
+                                        "https://cdn.lumintra.shop/characters/seed/Sakura%20Miku.gif",
+                                        null,
                                         2,
                                         210,
                                         27548,
                                         ProductStatus.PUBLISHED,
-                                        List.of(TAG_PIXEL_ART, TAG_ANIME, TAG_CUTE, TAG_ANIMATED)));
+                                        List.of(TAG_PIXEL_ART, TAG_ANIME, TAG_CUTE, TAG_ANIMATED)),
+                        new CharacterSeedSpec(
+                                        PRODUCT_CHAR_11,
+                                        new BigDecimal("39000.00"),
+                                        "Biểu tượng trái tim pixel đỏ rực rỡ nổi bật, mang thông điệp năng lượng tích cực trên kính sau ô tô.",
+                                        "https://cdn.lumintra.shop/characters/seed/TIM%20%C4%90%E1%BA%ACP%20B%E1%BB%8ACH%20B%E1%BB%8ACH.png",
+                                        null,
+                                        1,
+                                        0,
+                                        10240,
+                                        ProductStatus.PUBLISHED,
+                                        List.of(TAG_PIXEL_ART, TAG_CUTE, TAG_STATIC)),
+                        new CharacterSeedSpec(
+                                        PRODUCT_CHAR_12,
+                                        new BigDecimal("49000.00"),
+                                        "Bầu trời đêm đầy sao tông tím neon huyền ảo, độ tương phản cao trên màn hình LED.",
+                                        "https://cdn.lumintra.shop/characters/seed/%C4%90%C3%8AM%20%C4%90%E1%BA%A6Y%20SAO%20T%C3%8DM.jpg",
+                                        null,
+                                        1,
+                                        0,
+                                        71137,
+                                        ProductStatus.PUBLISHED,
+                                        List.of(TAG_PIXEL_ART, TAG_CYBERPUNK, TAG_STATIC)),
+                        new CharacterSeedSpec(
+                                        PRODUCT_CHAR_13,
+                                        new BigDecimal("49000.00"),
+                                        "Bức tranh bầu trời đêm đầy sao lấp lánh mang lại cảm giác sâu lắng và thư giãn.",
+                                        "https://cdn.lumintra.shop/characters/seed/%C4%90%C3%8AM%20%C4%90%E1%BA%A6Y%20SAO.jpg",
+                                        null,
+                                        1,
+                                        0,
+                                        68321,
+                                        ProductStatus.PUBLISHED,
+                                        List.of(TAG_PIXEL_ART, TAG_ZEN, TAG_STATIC)));
 
         private final TagRepository tagRepository;
         private final ProductRepository productRepository;
@@ -284,9 +320,9 @@ public class StoreDataSeeder implements ApplicationRunner {
                 Map<String, Long> seededCharacterVersions = seedCharacterProducts(tagsByName, seededAny);
                 Long heoHongVersionId = seededCharacterVersions.get(PRODUCT_CHAR_01);
                 Long capybaraVersionId = seededCharacterVersions.get(PRODUCT_CHAR_02);
-                Long nezukoVersionId = seededCharacterVersions.get(PRODUCT_CHAR_05);
-                Long maomaoVersionId = seededCharacterVersions.get(PRODUCT_CHAR_09);
-                Long sakuraMikuVersionId = seededCharacterVersions.get(PRODUCT_CHAR_10);
+                Long meoTimVersionId = seededCharacterVersions.get(PRODUCT_CHAR_03);
+                Long demDaySaoTimVersionId = seededCharacterVersions.get(PRODUCT_CHAR_12);
+                Long demDaySaoVersionId = seededCharacterVersions.get(PRODUCT_CHAR_13);
 
                 seedStarterBundleProduct(
                                 ledCompactModelId,
@@ -296,10 +332,10 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 seededAny);
 
                 seedAnimeTrioBundleProduct(
-                                nezukoVersionId,
-                                maomaoVersionId,
-                                sakuraMikuVersionId,
-                                Set.of(animeTag, cuteTag, bundleTag),
+                                meoTimVersionId,
+                                demDaySaoTimVersionId,
+                                demDaySaoVersionId,
+                                Set.of(cyberpunkTag, cuteTag, bundleTag),
                                 seededAny);
 
                 retireLegacySubscriptionPlan(SUBSCRIPTION_PLAN_CODE_VIP, seededAny);
@@ -551,18 +587,18 @@ public class StoreDataSeeder implements ApplicationRunner {
         }
 
         private void seedAnimeTrioBundleProduct(
-                        Long nezukoVersionId,
-                        Long maomaoVersionId,
-                        Long sakuraMikuVersionId,
+                        Long meoTimVersionId,
+                        Long demDaySaoTimVersionId,
+                        Long demDaySaoVersionId,
                         Set<TagEntity> tags,
                         AtomicBoolean seededAny) {
                 ProductEntity product = findOrCreateProduct(
                                 PRODUCT_BUNDLE_ANIME_TRIO,
                                 ProductType.BUNDLE,
-                                new BigDecimal("129000.00"),
-                                "Bundle 3 nhân vật Anime: Nezuko (Thanh Gươm Diệt Quỷ), Maomao (Dược Sư Tự Sự) và Sakura Miku Hoa Anh Đào.",
-                                "https://cdn.lumintra.shop/store/products/bundle/Combo2.png",
-                                List.of("https://cdn.lumintra.shop/store/products/bundle/Combo2.png"),
+                                new BigDecimal("109000.00"),
+                                "Bundle 3 nhân vật: Mèo Tím Huyền Bí, Đêm Đầy Sao Tím và Đêm Đầy Sao.",
+                                "https://cdn.lumintra.shop/store/products/bundle/Bundle2.webp",
+                                List.of("https://cdn.lumintra.shop/store/products/bundle/Bundle2.webp"),
                                 ProductStatus.PUBLISHED,
                                 tags,
                                 seededAny);
@@ -571,15 +607,15 @@ public class StoreDataSeeder implements ApplicationRunner {
                         BundleEntity bundle = bundleRepository.save(BundleEntity.create(
                                         product.getProductId(),
                                         PRODUCT_BUNDLE_ANIME_TRIO,
-                                        "Bundle 3 nhân vật: Nezuko (Thanh Gươm Diệt Quỷ), Maomao (Dược Sư Tự Sự) và Sakura Miku Hoa Anh Đào",
-                                        new BigDecimal("154000.00"),
-                                        new BigDecimal("129000.00"),
+                                        "Bundle 3 nhân vật: Mèo Tím Huyền Bí, Đêm Đầy Sao Tím và Đêm Đầy Sao",
+                                        new BigDecimal("133000.00"),
+                                        new BigDecimal("109000.00"),
                                         ProductStatus.PUBLISHED.name(),
                                         Instant.now().minus(5, ChronoUnit.DAYS),
                                         null));
-                        bundleItemRepository.save(BundleItemEntity.createCharacterItem(bundle, nezukoVersionId, 1));
-                        bundleItemRepository.save(BundleItemEntity.createCharacterItem(bundle, maomaoVersionId, 1));
-                        bundleItemRepository.save(BundleItemEntity.createCharacterItem(bundle, sakuraMikuVersionId, 1));
+                        bundleItemRepository.save(BundleItemEntity.createCharacterItem(bundle, meoTimVersionId, 1));
+                        bundleItemRepository.save(BundleItemEntity.createCharacterItem(bundle, demDaySaoTimVersionId, 1));
+                        bundleItemRepository.save(BundleItemEntity.createCharacterItem(bundle, demDaySaoVersionId, 1));
                         seededAny.set(true);
                         log.info("Seeded bundle product [productId={}] [bundleId={}]",
                                         product.getProductId(), bundle.getBundleId());

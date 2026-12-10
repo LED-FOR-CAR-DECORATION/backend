@@ -13,10 +13,12 @@ import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEnti
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemFulfillmentEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.mapper.OrderMapper;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.CustomerSubscriptionRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderDeliveryRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemFulfillmentRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderRepository;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.OwnedCharacterRepository;
 import com.lumintra.backend.device.domain.service.LedInventoryService;
 import com.lumintra.backend.shared.exception.commerce.OrderNotFoundException;
 import com.lumintra.backend.shared.exception.commerce.OrderStatusTransitionException;
@@ -66,6 +68,12 @@ class CancelOrderUseCaseTest {
     private OrderItemFulfillmentRepository orderItemFulfillmentRepository;
 
     @Mock
+    private OwnedCharacterRepository ownedCharacterRepository;
+
+    @Mock
+    private CustomerSubscriptionRepository customerSubscriptionRepository;
+
+    @Mock
     private ProductLookupService productLookupService;
 
     @Mock
@@ -86,6 +94,8 @@ class CancelOrderUseCaseTest {
                 orderDeliveryRepository,
                 orderItemRepository,
                 orderItemFulfillmentRepository,
+                ownedCharacterRepository,
+                customerSubscriptionRepository,
                 productLookupService,
                 bundleLookupService,
                 ledInventoryService,
@@ -160,6 +170,7 @@ class CancelOrderUseCaseTest {
 
         OrderDeliveryEntity pendingDelivery = OrderDeliveryEntity.createPending(order, sampleShipping());
         OrderItemEntity bundleItem = OrderItemEntity.create(order, 20L, 3, new BigDecimal("350000.00"));
+        bundleItem.setOrderItemId(701L);
         OrderItemFulfillmentEntity linkedDevice = OrderItemFulfillmentEntity.create(bundleItem, 555L);
 
         when(orderRepository.findByOrderIdAndCustomerId(orderId, customerId)).thenReturn(Optional.of(order));
@@ -202,6 +213,8 @@ class CancelOrderUseCaseTest {
         verify(ledInventoryService).restoreStocks(Map.of(7L, 6L));
         verify(orderItemFulfillmentRepository).deleteAll(List.of(linkedDevice));
         verify(ledInstanceFulfillmentPort).releaseToStock(555L);
+        verify(ownedCharacterRepository).revokeByCustomerIdAndOrderItemIds(eq(customerId), eq(List.of(701L)), any(Instant.class));
+        verify(customerSubscriptionRepository).revokeByCustomerIdAndOrderItemIds(eq(customerId), eq(List.of(701L)), any(Instant.class));
         verify(orderDeliveryRepository).markReturnedOnRefund(eq(orderId), eq(null), any(Instant.class));
     }
 

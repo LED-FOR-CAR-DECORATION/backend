@@ -42,7 +42,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
 
     public static final String SEED_SERIAL_IN_STOCK_1 = "LMT-64X64-SEED-0001";
     public static final String SEED_SERIAL_IN_STOCK_2 = "LMT-64X64-SEED-0002";
-    public static final String SEED_SERIAL_IN_TRANSIT = "LMT-64X32-SEED-0003";
+    public static final String SEED_SERIAL_DEMO_IN_STOCK = "LMT-64X32-SEED-0003";
+    public static final String SEED_SERIAL_IN_TRANSIT = "LMT-64X32-SEED-0014";
     public static final String SEED_SERIAL_BOUND = "LMT-64X64-SEED-0004";
     public static final String SEED_SERIAL_RETURNED = "LMT-64X64-SEED-0005";
     public static final String SEED_SERIAL_DECOMMISSIONED = "LMT-64X64-SEED-0006";
@@ -123,10 +124,16 @@ public class DeviceDataSeeder implements ApplicationRunner {
                 "AA:BB:CC:11:22:02",
                 manufacturedAt.plus(2, ChronoUnit.DAYS)
         ), null);
+        seededCount += seedIfAbsent(LedInstanceEntity.createInStock(
+                secondaryModel.getModelId(),
+                SEED_SERIAL_DEMO_IN_STOCK,
+                "24:D7:EB:18:24:0E",
+                manufacturedAt
+        ), null);
         seededCount += seedIfAbsent(LedInstanceEntity.createWithState(
                 secondaryModel.getModelId(),
                 SEED_SERIAL_IN_TRANSIT,
-                "24:D7:EB:18:24:0E",
+                "AA:BB:CC:11:22:14",
                 null,
                 null,
                 LedInstanceStatus.IN_TRANSIT,
@@ -193,8 +200,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
                 continue;
             }
             String dimTag = resolveDimensionTag(model, modelIdx);
-            // Primary model already seeds SEED_SERIAL_IN_STOCK_1 and SEED_SERIAL_IN_STOCK_2 (units 1 and 2)
-            int startSeq = modelIdx == 0 ? 3 : 1;
+            // Primary model already seeds 2 IN_STOCK (SEED-0001, SEED-0002); secondary model seeds 1 IN_STOCK (SEED-0003).
+            int startSeq = modelIdx == 0 ? 3 : (modelIdx == 1 ? 2 : 1);
             int macGroup = 0x21 + modelIdx;
             for (int seq = startSeq; seq <= DEFAULT_IN_STOCK_PER_MODEL; seq++) {
                 String serial = String.format(Locale.ROOT, "LMT-%s-M%d-%04d", dimTag, model.getModelId(), seq);

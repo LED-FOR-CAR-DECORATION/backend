@@ -82,9 +82,22 @@ class DeviceDataSeederTest {
 
         seeder.run(applicationArguments);
 
-        // 8 base + warranty instances for primary customer + 8 more IN_STOCK for pro + 10 IN_STOCK for compact = 26
+        // 9 base + warranty instances for primary customer + 8 more IN_STOCK for pro + 9 more IN_STOCK for compact = 26
         verify(ledInstanceRepository, times(26)).save(instanceCaptor.capture());
         List<LedInstanceEntity> saved = instanceCaptor.getAllValues();
+
+        LedInstanceEntity demoUnit = saved.stream()
+                .filter(i -> DeviceDataSeeder.SEED_SERIAL_DEMO_IN_STOCK.equals(i.getSerialNumber()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(demoUnit.getStatus()).isEqualTo(LedInstanceStatus.IN_STOCK);
+        assertThat(demoUnit.getMacAddress()).isEqualTo("24:D7:EB:18:24:0E");
+
+        LedInstanceEntity inTransitUnit = saved.stream()
+                .filter(i -> DeviceDataSeeder.SEED_SERIAL_IN_TRANSIT.equals(i.getSerialNumber()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(inTransitUnit.getStatus()).isEqualTo(LedInstanceStatus.IN_TRANSIT);
 
         long proInStock = saved.stream()
                 .filter(i -> Long.valueOf(101L).equals(i.getModelId()) && i.getStatus() == LedInstanceStatus.IN_STOCK)
@@ -99,17 +112,17 @@ class DeviceDataSeederTest {
         assertThat(compact.getStockQuantity()).isEqualTo(10L);
         verify(ledModelRepository, times(2)).save(any(LedModelEntity.class));
 
-        LedInstanceEntity bound = saved.get(3);
+        LedInstanceEntity bound = saved.get(4);
         assertThat(bound.getOwnerCustomerId()).isEqualTo(42L);
         assertThat(bound.getBoundAt()).isNotNull();
         assertThat(bound.getWarrantyExpiresAt()).isAfter(bound.getBoundAt());
 
-        LedInstanceEntity cleanWarranty = saved.get(6);
+        LedInstanceEntity cleanWarranty = saved.get(7);
         assertThat(cleanWarranty.getSerialNumber()).isEqualTo(DeviceDataSeeder.SEED_SERIAL_WARRANTY_CLEAN);
         assertThat(cleanWarranty.getOwnerCustomerId()).isEqualTo(42L);
         assertThat(cleanWarranty.getWarrantyExpiresAt()).isAfter(java.time.Instant.now());
 
-        LedInstanceEntity expiredWarranty = saved.get(7);
+        LedInstanceEntity expiredWarranty = saved.get(8);
         assertThat(expiredWarranty.getSerialNumber()).isEqualTo(DeviceDataSeeder.SEED_SERIAL_WARRANTY_EXPIRED);
         assertThat(expiredWarranty.getOwnerCustomerId()).isEqualTo(42L);
         assertThat(expiredWarranty.getWarrantyExpiresAt()).isBefore(java.time.Instant.now());
@@ -145,7 +158,7 @@ class DeviceDataSeederTest {
 
         seeder.run(applicationArguments);
 
-        // 13 base + multi-customer warranty instances + 8 more IN_STOCK for pro + 10 IN_STOCK for compact = 31
+        // 14 base + multi-customer warranty instances + 8 more IN_STOCK for pro + 9 more IN_STOCK for compact = 31
         verify(ledInstanceRepository, times(31)).save(instanceCaptor.capture());
         List<LedInstanceEntity> allSaved = instanceCaptor.getAllValues();
         assertThat(allSaved.stream()

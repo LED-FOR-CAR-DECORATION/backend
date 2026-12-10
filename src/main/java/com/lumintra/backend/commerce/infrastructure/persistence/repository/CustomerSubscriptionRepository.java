@@ -4,10 +4,13 @@ import com.lumintra.backend.commerce.infrastructure.persistence.entity.CustomerS
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -35,4 +38,19 @@ public interface CustomerSubscriptionRepository extends JpaRepository<CustomerSu
             @Param("customerId") Long customerId,
             @Param("status") String status
     );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE CustomerSubscriptionEntity cs
+            SET cs.status = 'REVOKED',
+                cs.remainingCommissionRevisions = 0,
+                cs.updatedAt = :updatedAt
+            WHERE cs.customerId = :customerId
+              AND cs.orderItemId IN :orderItemIds
+              AND cs.status = 'ACTIVE'
+            """)
+    int revokeByCustomerIdAndOrderItemIds(
+            @Param("customerId") Long customerId,
+            @Param("orderItemIds") Collection<Long> orderItemIds,
+            @Param("updatedAt") Instant updatedAt);
 }
