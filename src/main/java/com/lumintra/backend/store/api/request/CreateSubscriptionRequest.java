@@ -1,5 +1,7 @@
 package com.lumintra.backend.store.api.request;
 
+import com.lumintra.backend.store.domain.model.MemberTier;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -24,10 +26,32 @@ public record CreateSubscriptionRequest(
         @Min(1) @Max(100) Integer maxMobileProfiles,
         @Min(1) @Max(100) Integer maxDiyDesigns,
         List<@NotNull @Positive Long> tagIds,
-        @Positive @Max(MAX_DURATION_SECONDS) Long durationSeconds) {
+        @Positive @Max(MAX_DURATION_SECONDS) Long durationSeconds,
+        MemberTier memberTier) {
 
     /** Upper bound for a fixed-term plan: 10 years. */
     public static final long MAX_DURATION_SECONDS = 10L * 365 * 86_400;
+
+    /** Form used before memberTier existed. */
+    public CreateSubscriptionRequest(
+            String planName,
+            String planCode,
+            BigDecimal basePrice,
+            String description,
+            String thumbnailUrl,
+            List<String> galleryUrls,
+            Boolean lifetime,
+            Integer durationDays,
+            Boolean allAccessCharacters,
+            Integer maxCommissionRevisions,
+            Integer maxMobileProfiles,
+            Integer maxDiyDesigns,
+            List<Long> tagIds,
+            Long durationSeconds) {
+        this(planName, planCode, basePrice, description, thumbnailUrl, galleryUrls, lifetime, durationDays,
+                allAccessCharacters, maxCommissionRevisions, maxMobileProfiles, maxDiyDesigns, tagIds,
+                durationSeconds, null);
+    }
 
     /** Day-based form used before durationSeconds existed. */
     public CreateSubscriptionRequest(

@@ -1,5 +1,7 @@
 package com.lumintra.backend.store.infrastructure.persistence.entity;
 
+import com.lumintra.backend.store.domain.model.MemberTier;
+
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -47,6 +49,11 @@ public class SubscriptionDetailEntity {
     /** Plan validity in seconds (null for lifetime plans). Rows created before this column fall back to days. */
     @Column(name = "duration_seconds")
     private Long durationSeconds;
+
+    /** Tier chosen by the manager; null means the storefront derives it from the plan's benefits. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "member_tier", length = 20)
+    private MemberTier memberTier;
 
     @Column(name = "all_access_characters", nullable = false)
     private boolean allAccessCharacters = false;

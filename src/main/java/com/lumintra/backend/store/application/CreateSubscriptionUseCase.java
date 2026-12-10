@@ -1,5 +1,7 @@
 package com.lumintra.backend.store.application;
 
+import com.lumintra.backend.store.domain.model.MemberTier;
+
 import com.lumintra.backend.shared.exception.store.PlanCodeAlreadyExistsException;
 import com.lumintra.backend.shared.exception.store.StoreProductTagNotFoundException;
 import com.lumintra.backend.store.api.request.CreateSubscriptionRequest;
@@ -84,6 +86,7 @@ public class CreateSubscriptionUseCase {
                         Map.of(),
                         perksDescription);
         detail.applyDurationSeconds(request.lifetime() ? null : request.durationSeconds());
+        detail.setMemberTier(request.memberTier());
         try {
             subscriptions.saveAndFlush(detail);
         } catch (DataIntegrityViolationException ex) {
@@ -114,7 +117,8 @@ public class CreateSubscriptionUseCase {
                 product.getStatus(),
                 detail.getCreatedAt(),
                 ids,
-                detail.getEffectiveDurationSeconds());
+                detail.getEffectiveDurationSeconds(),
+                detail.getMemberTier());
     }
 
     private String buildPerksDescription(

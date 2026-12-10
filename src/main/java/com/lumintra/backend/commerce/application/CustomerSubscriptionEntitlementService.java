@@ -211,7 +211,8 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                         activatedAt,
                         expiresAt,
                         paidPrice,
-                        isLifetime ? null : durationSeconds
+                        isLifetime ? null : durationSeconds,
+                        detail != null ? detail.memberTier() : null
                 ));
             } else {
                 String resolvedStatus = (isActiveStatus && expired) ? STATUS_EXPIRED : sub.getStatus();
@@ -231,7 +232,8 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                         activatedAt,
                         expiresAt,
                         paidPrice,
-                        isLifetime ? null : durationSeconds
+                        isLifetime ? null : durationSeconds,
+                        detail != null ? detail.memberTier() : null
                 ));
             }
         }
@@ -377,7 +379,8 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                 activatedAt,
                 expiresAt,
                 paidPrice,
-                isLifetime ? null : durationSeconds
+                isLifetime ? null : durationSeconds,
+                        detail != null ? detail.memberTier() : null
         ));
     }
 }

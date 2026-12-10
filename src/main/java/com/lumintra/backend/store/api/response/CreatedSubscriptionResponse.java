@@ -1,5 +1,7 @@
 package com.lumintra.backend.store.api.response;
 
+import com.lumintra.backend.store.domain.model.MemberTier;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 
@@ -26,4 +28,6 @@ public record CreatedSubscriptionResponse(
         Instant createdAt,
         List<Long> tagIds,
         @Schema(description = "Plan validity in seconds (null for lifetime plans)", nullable = true)
-        Long durationSeconds) {}
+        Long durationSeconds,
+        @Schema(description = "Tier chosen by the manager; null when derived from benefits", nullable = true)
+        MemberTier memberTier) {}
