@@ -110,6 +110,18 @@ class UpdateCurrentProfileUseCaseTest {
     }
 
     @Test
+    @DisplayName("N: Profile update keeps the cover image and returns it")
+    void keepsCover() {
+        account();
+        var profile = CustomerEntity.createCustomerFor(account);
+        profile.setCoverUrl("https://example.com/cover.png");
+        when(customers.findById(42L)).thenReturn(Optional.of(profile));
+        var result = useCase.execute("42", request);
+        assertThat(profile.getCoverUrl()).isEqualTo("https://example.com/cover.png");
+        assertThat(result.cover()).isEqualTo("https://example.com/cover.png");
+    }
+
+    @Test
     @DisplayName("N: GET observes the same profile after PUT")
     void roundTrip() {
         account();

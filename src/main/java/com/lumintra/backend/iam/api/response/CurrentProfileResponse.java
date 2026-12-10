@@ -32,6 +32,11 @@ public record CurrentProfileResponse(
                         requiredMode = Schema.RequiredMode.NOT_REQUIRED)
                 String avatar,
         @Schema(
+                        description = "Profile cover image URL; null when not set",
+                        example = "https://example.com/cover.png",
+                        requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+                String cover,
+        @Schema(
                         description = "Current database role names without ROLE_ prefix",
                         example = "[\"CUSTOMER\"]",
                         requiredMode = Schema.RequiredMode.REQUIRED)

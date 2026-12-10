@@ -28,7 +28,7 @@ class UserProfileSwaggerTest {
     void safeFields() {
         assertThat(CurrentProfileResponse.class.getRecordComponents())
                 .extracting(v -> v.getName())
-                .containsExactly("accountId", "name", "email", "phone", "avatar", "roles");
+                .containsExactly("accountId", "name", "email", "phone", "avatar", "cover", "roles");
         for (var field : CurrentProfileResponse.class.getDeclaredFields())
             assertThat(field.getAnnotation(Schema.class)).isNotNull();
     }

@@ -220,4 +220,32 @@ class MediaAccessControlServiceTest {
                     .hasMessageContaining("Only managers and admins are authorized to upload store product media.");
         }
     }
+
+    @Test
+    @DisplayName("MED-01 [N]: PROFILE_AVATAR and PROFILE_COVER allow every authenticated role")
+    void verifyAccess_profileImages_allowAnyAuthenticatedRole() {
+        for (MediaPurpose purpose : java.util.List.of(MediaPurpose.PROFILE_AVATAR, MediaPurpose.PROFILE_COVER)) {
+            for (String role : java.util.List.of("CUSTOMER", "STAFF", "DESIGNER", "MANAGER", "ADMIN")) {
+                assertThatCode(() -> mediaAccessControlService.verifyAccess("10", Set.of(role), purpose, null))
+                        .doesNotThrowAnyException();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("MED-01 [A]: PROFILE_AVATAR and PROFILE_COVER reject a targetId so uploads stay in the caller's folder")
+    void verifyAccess_profileImages_rejectTargetId() {
+        for (MediaPurpose purpose : java.util.List.of(MediaPurpose.PROFILE_AVATAR, MediaPurpose.PROFILE_COVER)) {
+            assertThatThrownBy(() -> mediaAccessControlService.verifyAccess("10", Set.of("CUSTOMER"), purpose, 99L))
+                    .isInstanceOf(AccessDeniedException.class)
+                    .hasMessageContaining("targetId is not allowed");
+        }
+    }
+
+    @Test
+    @DisplayName("MED-01 [A]: PROFILE_AVATAR rejects a caller without roles")
+    void verifyAccess_profileAvatar_whenNoRoles_shouldThrow() {
+        assertThatThrownBy(() -> mediaAccessControlService.verifyAccess("10", Set.of(), MediaPurpose.PROFILE_AVATAR, null))
+                .isInstanceOf(AccessDeniedException.class);
+    }
 }

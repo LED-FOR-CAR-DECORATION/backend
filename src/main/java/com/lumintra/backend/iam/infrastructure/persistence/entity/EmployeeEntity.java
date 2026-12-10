@@ -33,6 +33,9 @@ public class EmployeeEntity {
     @Column(name = "avatar_url")
     private String avatarUrl;
 
+    @Column(name = "cover_url")
+    private String coverUrl;
+
     @Column(name = "created_at", updatable = false)
     private Instant createdAt = Instant.now();
 

@@ -90,6 +90,12 @@ public class MediaAccessControlService {
                 }
                 internalEmployeeAccessService.requireActiveEmployeeAccountId(subject, Set.of("MANAGER", "ADMIN"));
             }
+            case PROFILE_AVATAR, PROFILE_COVER -> {
+                // Any authenticated account may upload its own profile images; the key is scoped to the caller.
+                if (targetId != null) {
+                    throw new AccessDeniedException("targetId is not allowed for profile image uploads.");
+                }
+            }
         }
     }
 

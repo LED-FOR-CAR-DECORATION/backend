@@ -48,7 +48,17 @@ public enum MediaPurpose {
     /**
      * Allowed only for MANAGER, ADMIN (subscription plan images under store/products/subscription/).
      */
-    PRODUCT_SUBSCRIPTION;
+    PRODUCT_SUBSCRIPTION,
+
+    /**
+     * Allowed for any authenticated account (its own profile avatar under users/{accountId}/avatar/).
+     */
+    PROFILE_AVATAR,
+
+    /**
+     * Allowed for any authenticated account (its own profile cover image under users/{accountId}/cover/).
+     */
+    PROFILE_COVER;
 
     /**
      * Private purposes are stored in the private bucket and are only ever served through short-lived
@@ -58,7 +68,7 @@ public enum MediaPurpose {
     public boolean isPrivate() {
         return switch (this) {
             case COMMISSION_REFERENCE, COMMISSION_CHAT, COMMISSION_DRAFT, WARRANTY_EVIDENCE -> true;
-            case CHARACTER_ASSET, STORE_PRODUCT, PRODUCT_LED, PRODUCT_BUNDLE, PRODUCT_SUBSCRIPTION -> false;
+            case CHARACTER_ASSET, STORE_PRODUCT, PRODUCT_LED, PRODUCT_BUNDLE, PRODUCT_SUBSCRIPTION, PROFILE_AVATAR, PROFILE_COVER -> false;
         };
     }
 }

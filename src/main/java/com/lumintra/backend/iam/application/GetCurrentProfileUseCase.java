@@ -40,6 +40,7 @@ public class GetCurrentProfileUseCase {
         String name;
         String phone;
         String avatar;
+        String cover;
         List<String> roles;
         if (account.getAccountType() == AccountType.CUSTOMER) {
             var profile =
@@ -50,6 +51,7 @@ public class GetCurrentProfileUseCase {
             name = profile.getFullName();
             phone = profile.getPhone();
             avatar = profile.getAvatarUrl();
+            cover = profile.getCoverUrl();
             roles = List.of("CUSTOMER");
         } else if (account.getAccountType() == AccountType.EMPLOYEE) {
             var profile =
@@ -65,11 +67,12 @@ public class GetCurrentProfileUseCase {
             name = profile.getFullName();
             phone = profile.getPhone();
             avatar = profile.getAvatarUrl();
+            cover = profile.getCoverUrl();
             roles = List.of(profile.getRole().getRoleName().toUpperCase(Locale.ROOT));
         } else {
             throw new AccessDeniedException("Unsupported account type.");
         }
         if (avatar == null || avatar.isBlank()) avatar = account.getAvatarUrl();
-        return new CurrentProfileResponse(id, name, account.getEmail(), phone, avatar, roles);
+        return new CurrentProfileResponse(id, name, account.getEmail(), phone, avatar, cover, roles);
     }
 }

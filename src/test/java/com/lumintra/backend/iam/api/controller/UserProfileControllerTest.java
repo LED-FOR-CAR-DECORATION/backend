@@ -44,7 +44,7 @@ class UserProfileControllerTest {
                                 "user@example.com",
                                 "0901234567",
                                 "avatar.png",
-                                List.of("CUSTOMER")));
+                                null, List.of("CUSTOMER")));
         mvc.perform(get("/api/users/me").with(user("42").roles("CUSTOMER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.name").value("An"))
@@ -74,7 +74,7 @@ class UserProfileControllerTest {
         when(useCase.execute("7"))
                 .thenReturn(
                         new CurrentProfileResponse(
-                                7L, "Staff", "staff@example.com", null, null, List.of("ADMIN")));
+                                7L, "Staff", "staff@example.com", null, null, null, List.of("ADMIN")));
         mvc.perform(get("/api/users/me").with(user("7").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.roles[0]").value("ADMIN"));
@@ -86,7 +86,7 @@ class UserProfileControllerTest {
         when(useCase.execute("42"))
                 .thenReturn(
                         new CurrentProfileResponse(
-                                42L, null, "a@b.co", null, null, List.of("CUSTOMER")));
+                                42L, null, "a@b.co", null, null, null, List.of("CUSTOMER")));
         mvc.perform(get("/api/users/me?accountId=99").with(user("42")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.accountId").value(42));
