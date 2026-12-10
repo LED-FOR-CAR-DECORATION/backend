@@ -154,6 +154,14 @@ public class CommissionRequestEntity {
                 .build();
     }
 
+    /**
+     * A plain staff member may see an unclaimed commission (so they can pick it up) or one assigned to them,
+     * but not one another staff member owns. Managers and admins are not restricted by this rule.
+     */
+    public boolean isVisibleToStaff(Long staffId) {
+        return assignedStaffId == null || Objects.equals(assignedStaffId, staffId);
+    }
+
     public boolean isOwnedBy(Long candidateCustomerId) {
         return candidateCustomerId != null && Objects.equals(this.customerId, candidateCustomerId);
     }

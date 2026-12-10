@@ -122,4 +122,38 @@ class CommissionConversationRepositoryQueryTest {
                 .isEmpty();
         assertThat(m1.getMessageId()).isLessThan(m2.getMessageId());
     }
+
+    @Test
+    @DisplayName("Staff visibility: findVisibleToStaff returns unclaimed and own commissions only, with optional status")
+    void visibleToStaffQueue() {
+        CommissionRequestEntity unclaimed = commission(7L, CommissionStatus.PENDING_REVIEW, null);
+        CommissionRequestEntity own = commission(7L, CommissionStatus.IN_PROGRESS, 4L);
+        commission(7L, CommissionStatus.IN_PROGRESS, 3L);
+        entityManager.flush();
+
+        var all = commissionRepository.findVisibleToStaff(4L, null, org.springframework.data.domain.PageRequest.of(0, 10));
+        org.assertj.core.api.Assertions.assertThat(all.getContent())
+                .extracting(CommissionRequestEntity::getCommissionId)
+                .containsExactlyInAnyOrder(unclaimed.getCommissionId(), own.getCommissionId());
+
+        var inProgress = commissionRepository.findVisibleToStaff(
+                4L, CommissionStatus.IN_PROGRESS, org.springframework.data.domain.PageRequest.of(0, 10));
+        org.assertj.core.api.Assertions.assertThat(inProgress.getContent())
+                .extracting(CommissionRequestEntity::getCommissionId)
+                .containsExactly(own.getCommissionId());
+    }
+
+    @Test
+    @DisplayName("Staff visibility: findVisibleToStaffByStatusIn leaves out conversations of other staff")
+    void visibleToStaffConversations() {
+        CommissionRequestEntity own = commission(7L, CommissionStatus.IN_PROGRESS, 4L);
+        commission(7L, CommissionStatus.IN_PROGRESS, 3L);
+        entityManager.flush();
+
+        var page = commissionRepository.findVisibleToStaffByStatusIn(
+                4L, CommissionStatus.chatReadableStatuses(), org.springframework.data.domain.PageRequest.of(0, 10));
+        org.assertj.core.api.Assertions.assertThat(page.getContent())
+                .extracting(CommissionRequestEntity::getCommissionId)
+                .containsExactly(own.getCommissionId());
+    }
 }

@@ -35,18 +35,31 @@ public class GetStaffCommissionQueueUseCase {
     private final EmployeeLookupService employeeLookupService;
 
     public StaffCommissionQueueResponse execute(StaffCommissionQueueFilterRequest request) {
+        return execute(request, null);
+    }
+
+    /**
+     * @param visibleToStaffId plain staff caller: only unclaimed commissions and those assigned to them are listed;
+     *                         {@code null} for managers/admins, who see every commission.
+     */
+    public StaffCommissionQueueResponse execute(StaffCommissionQueueFilterRequest request, Long visibleToStaffId) {
         StaffCommissionQueueFilterRequest effectiveFilter = request != null
                 ? request
                 : new StaffCommissionQueueFilterRequest();
 
         Pageable pageable = effectiveFilter.toPageable();
 
-        Page<CommissionRequestEntity> page = effectiveFilter.status() != null
-                ? commissionRepository.findAllByStatus(effectiveFilter.status(), pageable)
-                : commissionRepository.findAll(pageable);
+        Page<CommissionRequestEntity> page;
+        if (visibleToStaffId != null) {
+            page = commissionRepository.findVisibleToStaff(visibleToStaffId, effectiveFilter.status(), pageable);
+        } else if (effectiveFilter.status() != null) {
+            page = commissionRepository.findAllByStatus(effectiveFilter.status(), pageable);
+        } else {
+            page = commissionRepository.findAll(pageable);
+        }
 
-        log.info("Staff commission queue retrieved [status={}] [totalElements={}] [page={}] [size={}]",
-                effectiveFilter.status(), page.getTotalElements(), page.getNumber(), page.getSize());
+        log.info("Staff commission queue retrieved [status={}] [visibleToStaffId={}] [totalElements={}] [page={}] [size={}]",
+                effectiveFilter.status(), visibleToStaffId, page.getTotalElements(), page.getNumber(), page.getSize());
 
         if (page.isEmpty()) {
             return commissionMapper.toStaffQueueResponse(page, Collections.emptyMap(), Collections.emptyMap());

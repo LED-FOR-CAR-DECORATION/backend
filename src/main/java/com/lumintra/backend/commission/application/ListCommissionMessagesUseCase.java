@@ -61,8 +61,24 @@ public class ListCommissionMessagesUseCase {
             Long afterMessageId,
             Long beforeMessageId,
             Integer limit) {
+        return execute(commissionId, callerId, callerRole, afterMessageId, beforeMessageId, limit, false);
+    }
 
-        requireReadableChat(commissionId, callerId, callerRole);
+    /**
+     * @param staffScoped true for a plain staff caller: the chat of a commission assigned to another staff member
+     *                    is denied.
+     */
+    @Transactional(readOnly = true)
+    public List<CommissionMessageResponse> execute(
+            Long commissionId,
+            Long callerId,
+            CommissionMessageSenderRole callerRole,
+            Long afterMessageId,
+            Long beforeMessageId,
+            Integer limit,
+            boolean staffScoped) {
+
+        requireReadableChat(commissionId, callerId, callerRole, staffScoped);
 
         if (afterMessageId == null && beforeMessageId == null) {
             return commissionMessageRepository.findAllByCommissionIdOrderByCreatedAtAsc(commissionId)
@@ -93,7 +109,8 @@ public class ListCommissionMessagesUseCase {
         return Math.min(limit, MAX_PAGE_LIMIT);
     }
 
-    private void requireReadableChat(Long commissionId, Long callerId, CommissionMessageSenderRole callerRole) {
+    private void requireReadableChat(
+            Long commissionId, Long callerId, CommissionMessageSenderRole callerRole, boolean staffScoped) {
         CommissionRequestEntity commission = commissionRequestRepository.findById(commissionId)
                 .orElseThrow(() -> new CommissionNotFoundException("Commission request not found with id: " + commissionId));
 
@@ -102,6 +119,12 @@ public class ListCommissionMessagesUseCase {
             log.warn("Commission chat history ownership mismatch [commissionId={}] [callerId={}] [ownerCustomerId={}]",
                     commissionId, callerId, commission.getCustomerId());
             throw new CommissionOwnershipMismatchException("You do not have permission to view this commission chat.");
+        }
+
+        if (staffScoped && callerRole == CommissionMessageSenderRole.STAFF && !commission.isVisibleToStaff(callerId)) {
+            log.warn("Commission chat history denied: assigned to another staff [commissionId={}] [callerId={}] [assignedStaffId={}]",
+                    commissionId, callerId, commission.getAssignedStaffId());
+            throw new CommissionOwnershipMismatchException("This commission is assigned to another staff member.");
         }
 
         // AC02: Return chronological messages once status is at least PAID (active chat states + COMPLETED)

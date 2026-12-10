@@ -47,6 +47,25 @@ public interface CommissionRequestRepository extends JpaRepository<CommissionReq
 
     Page<CommissionRequestEntity> findAllByStatus(CommissionStatus status, Pageable pageable);
 
+    /** Commissions a plain staff member may see: unclaimed or assigned to them. {@code status} null = any. */
+    @Query("""
+            select c from CommissionRequestEntity c
+            where (c.assignedStaffId is null or c.assignedStaffId = :staffId)
+              and (:status is null or c.status = :status)
+            """)
+    Page<CommissionRequestEntity> findVisibleToStaff(
+            @Param("staffId") Long staffId, @Param("status") CommissionStatus status, Pageable pageable);
+
+    @Query("""
+            select c from CommissionRequestEntity c
+            where (c.assignedStaffId is null or c.assignedStaffId = :staffId)
+              and c.status in :statuses
+            """)
+    Page<CommissionRequestEntity> findVisibleToStaffByStatusIn(
+            @Param("staffId") Long staffId,
+            @Param("statuses") Collection<CommissionStatus> statuses,
+            Pageable pageable);
+
     /** PERF-03: chat conversations of a customer (statuses = chat-readable). */
     Page<CommissionRequestEntity> findAllByCustomerIdAndStatusIn(
             Long customerId,

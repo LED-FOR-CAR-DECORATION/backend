@@ -114,7 +114,15 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
         if (isManagement) {
             // Verifies against DB that employee is still ACTIVE with STAFF/ADMIN role (anti-stale-JWT)
-            internalEmployeeAccessService.requireActiveEmployeeId(auth.getName(), MANAGEMENT_ROLES);
+            Long employeeId = internalEmployeeAccessService.requireActiveEmployeeId(auth.getName(), MANAGEMENT_ROLES);
+            boolean plainStaff = hasAuthority(auth, "ROLE_STAFF")
+                    && !hasAuthority(auth, "ROLE_ADMIN")
+                    && !hasAuthority(auth, "ROLE_MANAGER");
+            if (plainStaff && !commission.isVisibleToStaff(employeeId)) {
+                log.warn("Blocked STOMP subscription to commission assigned to another staff [commissionId={}] [employeeId={}] [assignedStaffId={}]",
+                        commissionId, employeeId, commission.getAssignedStaffId());
+                throw new AccessDeniedException("This commission is assigned to another staff member.");
+            }
             return;
         }
 

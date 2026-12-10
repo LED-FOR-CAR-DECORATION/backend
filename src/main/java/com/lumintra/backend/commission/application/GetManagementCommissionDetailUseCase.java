@@ -45,6 +45,14 @@ public class GetManagementCommissionDetailUseCase {
     private final EmployeeLookupService employeeLookupService;
 
     public ManagementCommissionDetailResponse execute(Long commissionId, Long callerId, boolean isPrivileged) {
+        return execute(commissionId, callerId, isPrivileged, false);
+    }
+
+    /**
+     * @param staffScoped true for a plain staff caller: a commission assigned to another staff member is denied.
+     */
+    public ManagementCommissionDetailResponse execute(
+            Long commissionId, Long callerId, boolean isPrivileged, boolean staffScoped) {
         if (commissionId == null || commissionId <= 0) {
             throw new CommissionNotFoundException("Commission request not found.");
         }
@@ -61,6 +69,12 @@ public class GetManagementCommissionDetailUseCase {
                         commissionId, callerId, commission.getAssignedDesignerId());
                 throw new AccessDeniedException("You are not the designer assigned to this commission ticket.");
             }
+        }
+
+        if (staffScoped && !commission.isVisibleToStaff(callerId)) {
+            log.warn("Access denied: commission assigned to another staff [commissionId={}] [callerId={}] [assignedStaffId={}]",
+                    commissionId, callerId, commission.getAssignedStaffId());
+            throw new AccessDeniedException("This commission is assigned to another staff member.");
         }
 
         List<CommissionAttachmentEntity> attachments = commissionAttachmentRepository

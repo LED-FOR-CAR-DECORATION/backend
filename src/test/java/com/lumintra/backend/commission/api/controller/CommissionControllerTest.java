@@ -807,7 +807,7 @@ class CommissionControllerTest {
     @DisplayName("PERF-04 Controller UTCID01 [N]: after/limit are forwarded to the incremental history use case")
     void listMessages_afterAndLimit_forwarded() throws Exception {
         when(listCommissionMessagesUseCase.execute(eq(501L), eq(10L), eq(CommissionMessageSenderRole.CUSTOMER),
-                eq(9000L), isNull(), eq(20)))
+                eq(9000L), isNull(), eq(20), eq(false)))
                 .thenReturn(List.of(CommissionMessageResponse.builder().messageId(9001L).commissionId(501L).build()));
 
         mockMvc.perform(get("/api/commissions/{id}/messages", 501L)
