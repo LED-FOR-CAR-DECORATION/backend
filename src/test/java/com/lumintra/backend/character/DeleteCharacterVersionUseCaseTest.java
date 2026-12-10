@@ -9,6 +9,7 @@ import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
 import com.lumintra.backend.shared.exception.character.CharacterNotFoundException;
 import com.lumintra.backend.shared.exception.character.CharacterVersionAlreadyLinkedToProductException;
 import com.lumintra.backend.shared.exception.character.CharacterVersionNotFoundException;
+import com.lumintra.backend.store.domain.service.ProductLookupService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +40,9 @@ class DeleteCharacterVersionUseCaseTest {
 
     @Mock
     private CharacterVersionRepository characterVersionRepository;
+
+    @Mock
+    private ProductLookupService productLookupService;
 
     @InjectMocks
     private DeleteCharacterVersionUseCase deleteCharacterVersionUseCase;
