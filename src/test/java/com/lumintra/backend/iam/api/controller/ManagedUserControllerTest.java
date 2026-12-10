@@ -50,7 +50,8 @@ class ManagedUserControllerTest {
                         null,
                         "STAFF",
                         AccountStatus.ACTIVE,
-                        true);
+                        true,
+                        29L);
         var page = new PageImpl<>(List.of(item), PageRequest.of(0, 10), 1);
         return new ManagedUserListResponse(page.getContent(), PaginationMeta.from(page));
     }
@@ -62,6 +63,7 @@ class ManagedUserControllerTest {
         mvc.perform(get(PATH).with(user("42").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].accountId").value(7))
+                .andExpect(jsonPath("$.data.items[0].employeeId").value(29))
                 .andExpect(jsonPath("$.data.meta.totalElements").value(1))
                 .andExpect(jsonPath("$.data.items[0].role").value("STAFF"))
                 .andExpect(jsonPath("$.data.items[0].roles").doesNotExist())

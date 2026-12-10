@@ -22,6 +22,7 @@ public class ManagedUserMapper {
                 avatar,
                 employee.getRole().getRoleName().toUpperCase(Locale.ROOT),
                 account.getStatus(),
-                account.getStatus() == AccountStatus.ACTIVE);
+                account.getStatus() == AccountStatus.ACTIVE,
+                employee.getEmployeeId());
     }
 }

@@ -56,6 +56,7 @@ class ManagedUserSwaggerTest {
                         "avatar",
                         "role",
                         "status",
-                        "active");
+                        "active",
+                        "employeeId");
     }
 }
