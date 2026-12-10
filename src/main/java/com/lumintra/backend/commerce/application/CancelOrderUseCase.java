@@ -57,7 +57,6 @@ public class CancelOrderUseCase {
     private final BundleLookupService bundleLookupService;
     private final LedInventoryService ledInventoryService;
     private final LedInstanceFulfillmentPort ledInstanceFulfillmentPort;
-    private final OwnedCharacterRepository ownedCharacterRepository;
     private final OrderMapper orderMapper;
 
     @Transactional
@@ -112,8 +111,6 @@ public class CancelOrderUseCase {
             }
             if (targetStatus == OrderStatus.REFUND) {
                 releasedInstances = releaseFulfilledLedInstances(orderId);
-                // A paid mixed order already granted its characters; refunding it takes them back.
-                revokedCharacters = revokeOwnedCharacters(customerId, items, updatedAt);
             }
         }
 
@@ -152,17 +149,6 @@ public class CancelOrderUseCase {
             ledInstanceFulfillmentPort.releaseToStock(fulfillment.getInstanceId());
         }
         return fulfillments.size();
-    }
-
-    private int revokeOwnedCharacters(Long customerId, List<OrderItemEntity> items, Instant updatedAt) {
-        List<Long> orderItemIds = items.stream()
-                .map(OrderItemEntity::getOrderItemId)
-                .filter(Objects::nonNull)
-                .toList();
-        if (orderItemIds.isEmpty()) {
-            return 0;
-        }
-        return ownedCharacterRepository.revokeByCustomerIdAndOrderItemIds(customerId, orderItemIds, updatedAt);
     }
 
     private Map<Long, Long> collectLedHardwareQuantities(Long orderId, List<OrderItemEntity> items) {
