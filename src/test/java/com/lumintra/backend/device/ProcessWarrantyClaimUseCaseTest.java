@@ -1,5 +1,6 @@
 package com.lumintra.backend.device;
 
+import com.lumintra.backend.dashboard.infrastructure.caching.DashboardCacheEvictor;
 import com.lumintra.backend.device.api.request.ProcessWarrantyClaimRequest;
 import com.lumintra.backend.device.api.response.WarrantyClaimResponse;
 import com.lumintra.backend.device.application.ProcessWarrantyClaimUseCase;
@@ -43,6 +44,9 @@ class ProcessWarrantyClaimUseCaseTest {
 
     @Spy
     private MediaViewUrlResolver mediaViewUrlResolver = MediaViewUrlResolver.passThrough();
+
+    @Mock
+    private DashboardCacheEvictor dashboardCacheEvictor;
 
     @InjectMocks
     private ProcessWarrantyClaimUseCase useCase;
@@ -126,6 +130,7 @@ class ProcessWarrantyClaimUseCaseTest {
         assertThat(response.status()).isEqualTo(WarrantyTicketStatus.APPROVED);
         assertThat(response.resolutionNotes()).isEqualTo("Yêu cầu hợp lệ, mời khách mang thiết bị đến cửa hàng.");
         verify(warrantyTicketRepository).save(ticket);
+        verify(dashboardCacheEvictor).evictManagerKpiAfterCommit();
     }
 
     @Test
@@ -222,6 +227,7 @@ class ProcessWarrantyClaimUseCaseTest {
                 .hasMessageContaining("Cannot transition warranty claim from PENDING to COMPLETED");
 
         verify(warrantyTicketRepository, never()).save(any());
+        verify(dashboardCacheEvictor, never()).evictManagerKpiAfterCommit();
     }
 
     @Test
@@ -241,6 +247,7 @@ class ProcessWarrantyClaimUseCaseTest {
                 .hasMessageContaining("Cannot transition warranty claim from COMPLETED to APPROVED");
 
         verify(warrantyTicketRepository, never()).save(any());
+        verify(dashboardCacheEvictor, never()).evictManagerKpiAfterCommit();
     }
 
     @Test
@@ -260,6 +267,7 @@ class ProcessWarrantyClaimUseCaseTest {
                 .hasMessageContaining("Cannot transition warranty claim from REJECTED to APPROVED");
 
         verify(warrantyTicketRepository, never()).save(any());
+        verify(dashboardCacheEvictor, never()).evictManagerKpiAfterCommit();
     }
 
     @Test

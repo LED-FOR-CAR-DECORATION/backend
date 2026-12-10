@@ -1,5 +1,6 @@
 package com.lumintra.backend.device;
 
+import com.lumintra.backend.dashboard.infrastructure.caching.DashboardCacheEvictor;
 import com.lumintra.backend.device.api.request.SubmitWarrantyClaimRequest;
 import com.lumintra.backend.device.api.response.WarrantyClaimResponse;
 import com.lumintra.backend.device.application.SubmitWarrantyClaimUseCase;
@@ -58,6 +59,9 @@ class SubmitWarrantyClaimUseCaseTest {
 
     @Spy
     private MediaViewUrlResolver mediaViewUrlResolver = MediaViewUrlResolver.passThrough();
+
+    @Mock
+    private DashboardCacheEvictor dashboardCacheEvictor;
 
     @InjectMocks
     private SubmitWarrantyClaimUseCase useCase;
@@ -150,6 +154,7 @@ class SubmitWarrantyClaimUseCaseTest {
         verify(mediaReferenceValidator).requireOwnedObjectKey(evidenceUrls.get(0), MediaPurpose.WARRANTY_EVIDENCE, DEVICE_ID);
         verify(mediaReferenceValidator).requireOwnedObjectKey(evidenceUrls.get(1), MediaPurpose.WARRANTY_EVIDENCE, DEVICE_ID);
         verify(warrantyTicketRepository).save(any(WarrantyTicketEntity.class));
+        verify(dashboardCacheEvictor).evictManagerKpiAfterCommit();
     }
 
     @Test
@@ -198,6 +203,7 @@ class SubmitWarrantyClaimUseCaseTest {
 
         verify(mediaReferenceValidator, never()).requireOwnedObjectKey(any(), any(), any());
         verify(warrantyTicketRepository).save(any(WarrantyTicketEntity.class));
+        verify(dashboardCacheEvictor).evictManagerKpiAfterCommit();
     }
 
     @Test
@@ -315,6 +321,7 @@ class SubmitWarrantyClaimUseCaseTest {
                 .hasMessageContaining("An active warranty claim already exists for this device.");
 
         verify(warrantyTicketRepository, never()).save(any());
+        verify(dashboardCacheEvictor, never()).evictManagerKpiAfterCommit();
     }
 
     @Test

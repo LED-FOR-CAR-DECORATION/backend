@@ -1,5 +1,6 @@
 package com.lumintra.backend.device.application;
 
+import com.lumintra.backend.dashboard.infrastructure.caching.DashboardCacheEvictor;
 import com.lumintra.backend.device.api.request.ProcessWarrantyClaimRequest;
 import com.lumintra.backend.device.api.response.WarrantyClaimResponse;
 import com.lumintra.backend.device.domain.model.WarrantyTicketStatus;
@@ -24,6 +25,7 @@ public class ProcessWarrantyClaimUseCase {
     private final WarrantyTicketRepository warrantyTicketRepository;
     private final LedInstanceRepository ledInstanceRepository;
     private final MediaViewUrlResolver mediaViewUrlResolver;
+    private final DashboardCacheEvictor dashboardCacheEvictor;
 
     @Transactional
     public WarrantyClaimResponse execute(Long ticketId, ProcessWarrantyClaimRequest request) {
@@ -37,6 +39,7 @@ public class ProcessWarrantyClaimUseCase {
         WarrantyTicketStatus previousStatus = ticket.getStatus();
         ticket.process(request.status(), request.resolutionNotes());
         WarrantyTicketEntity savedTicket = warrantyTicketRepository.save(ticket);
+        dashboardCacheEvictor.evictManagerKpiAfterCommit();
 
         LedInstanceEntity device = ledInstanceRepository.findBySerialNumber(savedTicket.getDeviceSerialNumber())
                 .orElse(null);
