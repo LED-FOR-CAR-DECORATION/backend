@@ -148,12 +148,12 @@ class StoreAndCommerceSeederIntegrationTest {
 
         // Verify store catalog counts
         assertThat(tagRepository.count()).isEqualTo(12);
-        assertThat(productRepository.count()).isEqualTo(18);
+        assertThat(productRepository.count()).isEqualTo(21);
         assertThat(ledModelRepository.count()).isEqualTo(3);
-        assertThat(characterRepository.count()).isEqualTo(10);
+        assertThat(characterRepository.count()).isEqualTo(13);
         assertThat(characterRepository.findAll())
                 .allSatisfy(character -> assertThat(character.getCreatorEmployeeId()).isEqualTo(77L));
-        assertThat(characterVersionRepository.count()).isEqualTo(10);
+        assertThat(characterVersionRepository.count()).isEqualTo(13);
         assertThat(bundleRepository.count()).isEqualTo(2);
         assertThat(bundleItemRepository.count()).isEqualTo(6);
         assertThat(subscriptionDetailRepository.count()).isEqualTo(3);
@@ -161,7 +161,7 @@ class StoreAndCommerceSeederIntegrationTest {
         ProductEntity ledPro = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_LED_PRO).orElseThrow();
         ProductEntity ledCompact = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_LED_COMPACT).orElseThrow();
         ProductEntity charFirst = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_CHAR_01).orElseThrow();
-        ProductEntity charLast = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_CHAR_10).orElseThrow();
+        ProductEntity charLast = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_CHAR_13).orElseThrow();
         ProductEntity subStandard = productRepository.findFirstByProductName(StoreDataSeeder.PRODUCT_SUB_STANDARD_30D).orElseThrow();
         assertThat(subStandard.getBasePrice()).isEqualByComparingTo("399999.00");
 
@@ -229,9 +229,9 @@ class StoreAndCommerceSeederIntegrationTest {
         commerceDataSeeder.run(args);
 
         assertThat(tagRepository.count()).isEqualTo(12);
-        assertThat(productRepository.count()).isEqualTo(18);
+        assertThat(productRepository.count()).isEqualTo(21);
         assertThat(ledModelRepository.count()).isEqualTo(3);
-        assertThat(characterVersionRepository.count()).isEqualTo(10);
+        assertThat(characterVersionRepository.count()).isEqualTo(13);
         assertThat(bundleRepository.count()).isEqualTo(2);
         assertThat(bundleItemRepository.count()).isEqualTo(6);
         assertThat(subscriptionDetailRepository.count()).isEqualTo(3);

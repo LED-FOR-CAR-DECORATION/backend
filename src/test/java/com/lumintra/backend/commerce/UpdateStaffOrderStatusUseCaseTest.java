@@ -14,6 +14,7 @@ import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEnti
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemFulfillmentEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.mapper.OrderMapper;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.CustomerSubscriptionRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderDeliveryRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemFulfillmentRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
@@ -82,6 +83,9 @@ class UpdateStaffOrderStatusUseCaseTest {
     private OwnedCharacterRepository ownedCharacterRepository;
 
     @Mock
+    private CustomerSubscriptionRepository customerSubscriptionRepository;
+
+    @Mock
     private PaymentTransactionRepository paymentTransactionRepository;
 
     @Mock
@@ -107,6 +111,7 @@ class UpdateStaffOrderStatusUseCaseTest {
                 orderItemRepository,
                 orderItemFulfillmentRepository,
                 ownedCharacterRepository,
+                customerSubscriptionRepository,
                 paymentTransactionRepository,
                 productLookupService,
                 bundleLookupService,
@@ -547,6 +552,8 @@ class UpdateStaffOrderStatusUseCaseTest {
         assertThat(response.status()).isEqualTo(OrderStatus.REFUND);
         verify(ledInventoryService).restoreStocks(Map.of(1L, 1L));
         verify(ledInstanceFulfillmentPort).releaseToStock(802L);
+        verify(ownedCharacterRepository).revokeByCustomerIdAndOrderItemIds(eq(15L), eq(List.of(912L)), any(Instant.class));
+        verify(customerSubscriptionRepository).revokeByCustomerIdAndOrderItemIds(eq(15L), eq(List.of(912L)), any(Instant.class));
     }
 
     @Test
