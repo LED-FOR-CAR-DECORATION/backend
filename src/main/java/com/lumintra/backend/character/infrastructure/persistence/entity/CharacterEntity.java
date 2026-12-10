@@ -38,7 +38,7 @@ public class CharacterEntity {
     private String description;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "character_type", nullable = false, length = 20)
+    @Column(name = "character_type", nullable = false, length = 20, columnDefinition = "varchar(20) default 'STORE'")
     private CharacterType characterType = CharacterType.STORE;
 
     @Column(name = "commission_id")

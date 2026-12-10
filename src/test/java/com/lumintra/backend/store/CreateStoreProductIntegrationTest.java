@@ -16,6 +16,7 @@ import com.lumintra.backend.store.api.request.CreateStoreProductRequest;
 import com.lumintra.backend.store.application.CreateStoreProductUseCase;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
+import com.lumintra.backend.store.infrastructure.persistence.ProductLookupServiceImpl;
 import com.lumintra.backend.store.infrastructure.persistence.entity.ProductEntity;
 import com.lumintra.backend.store.infrastructure.persistence.entity.TagEntity;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductRepository;
@@ -66,6 +67,7 @@ class CreateStoreProductIntegrationTest {
     @Import({
         CreateStoreProductUseCase.class,
         CharacterProductLinkServiceImpl.class,
+        ProductLookupServiceImpl.class,
         LedModelCreationServiceImpl.class
     })
     static class Config {}

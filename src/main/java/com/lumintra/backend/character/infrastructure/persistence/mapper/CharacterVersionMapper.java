@@ -4,6 +4,7 @@ import com.lumintra.backend.character.api.response.CharacterVersionResponse;
 import com.lumintra.backend.character.api.response.CreateCharacterVersionResponse;
 import com.lumintra.backend.character.infrastructure.persistence.entity.CharacterVersionEntity;
 import com.lumintra.backend.store.domain.model.ProductSnapshot;
+import com.lumintra.backend.store.domain.model.ProductStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -13,14 +14,11 @@ public class CharacterVersionMapper {
 
     public CharacterVersionResponse toResponse(CharacterVersionEntity entity, Map<Long, ProductSnapshot> productSnapshots) {
         Long productId = entity.getProductId();
-        boolean isListed = productId != null;
-        String productStatus = null;
-        if (isListed && productSnapshots != null) {
-            ProductSnapshot snapshot = productSnapshots.get(productId);
-            if (snapshot != null && snapshot.status() != null) {
-                productStatus = snapshot.status().name();
-            }
-        }
+        ProductSnapshot snapshot = (productId != null && productSnapshots != null) ? productSnapshots.get(productId) : null;
+        ProductStatus status = snapshot != null ? snapshot.status() : null;
+        boolean isListed = productId != null && status != ProductStatus.DELETED && status != ProductStatus.REJECTED;
+        String productStatus = status != null ? status.name() : null;
+        String rejectionReason = status == ProductStatus.REJECTED ? snapshot.rejectionReason() : null;
 
         return new CharacterVersionResponse(
                 entity.getVersionId(),
@@ -33,6 +31,7 @@ public class CharacterVersionMapper {
                 isListed,
                 productId,
                 productStatus,
+                rejectionReason,
                 entity.getCreatedAt()
         );
     }

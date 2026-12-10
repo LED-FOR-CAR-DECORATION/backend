@@ -76,7 +76,8 @@ public class ProductLookupServiceImpl implements ProductLookupService {
                 entity.getProductType(),
                 entity.getThumbnailUrl(),
                 entity.getBasePrice(),
-                entity.getStatus()
+                entity.getStatus(),
+                entity.getRejectionReason()
         );
     }
 }

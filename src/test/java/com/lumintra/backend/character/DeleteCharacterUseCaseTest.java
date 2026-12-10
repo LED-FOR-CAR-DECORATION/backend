@@ -8,6 +8,7 @@ import com.lumintra.backend.character.infrastructure.persistence.repository.Char
 import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
 import com.lumintra.backend.shared.exception.character.CannotDeleteListedCharacterException;
 import com.lumintra.backend.shared.exception.character.CharacterNotFoundException;
+import com.lumintra.backend.store.domain.service.ProductLookupService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,6 +41,9 @@ class DeleteCharacterUseCaseTest {
 
     @Mock
     private CharacterVersionRepository characterVersionRepository;
+
+    @Mock
+    private ProductLookupService productLookupService;
 
     @InjectMocks
     private DeleteCharacterUseCase deleteCharacterUseCase;

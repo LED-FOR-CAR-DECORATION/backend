@@ -21,8 +21,8 @@ import java.util.List;
 /**
  * Partial update of a pricing rule. Every field is optional: {@code null} keeps the current value.
  * {@code configCode} and {@code selectionType} are immutable and only accepted when they match the stored value.
- * System rules additionally lock {@code uiType}, {@code isBasePrice}, quantity bounds, {@code isRequired},
- * the dependency and their own active flag.
+ * System rules additionally lock {@code uiType}, {@code isBasePrice}, quantity bounds, {@code isRequired}
+ * and the dependency; they can still be deactivated like custom rules.
  */
 @Schema(description = "Partial update of a commission pricing rule; null fields keep their current value")
 @Builder

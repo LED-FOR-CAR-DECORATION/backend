@@ -13,6 +13,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Objects;
+
 @Service
 @RequiredArgsConstructor
 public class UpdateStoreProductStatusUseCase {
@@ -27,10 +29,28 @@ public class UpdateStoreProductStatusUseCase {
                         .filter(candidate -> candidate.getStatus() != ProductStatus.DELETED)
                         .orElseThrow(ProductNotFoundException::new);
         var status = request.status().toProductStatus();
-        if (product.getStatus() != status) {
+        String nextReason =
+                status == ProductStatus.REJECTED
+                        ? normalizeReason(request.rejectionReason())
+                        : (status == ProductStatus.PUBLISHED || status == ProductStatus.UNPUBLISHED)
+                                ? null
+                                : product.getRejectionReason();
+        boolean changed =
+                product.getStatus() != status
+                        || !Objects.equals(product.getRejectionReason(), nextReason);
+        if (changed) {
             product.setStatus(status);
+            product.setRejectionReason(nextReason);
             events.publishEvent(new StoreProductUpdatedEvent(id));
         }
         return new UpdatedStoreProductStatusResponse(id, status);
+    }
+
+    private static String normalizeReason(String reason) {
+        if (reason == null) {
+            return null;
+        }
+        String trimmed = reason.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

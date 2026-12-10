@@ -16,7 +16,8 @@ public record UpdateSubscriptionRequest(
         Boolean allAccessCharacters,
         @Min(0) @Max(100) Integer maxCommissionRevisions,
         @Min(1) @Max(100) Integer maxMobileProfiles,
-        @Min(1) @Max(100) Integer maxDiyDesigns) {
+        @Min(1) @Max(100) Integer maxDiyDesigns,
+        @Positive @Max(CreateSubscriptionRequest.MAX_DURATION_SECONDS) Long durationSeconds) {
     public UpdateSubscriptionRequest(
             String planName,
             BigDecimal basePrice,
@@ -24,7 +25,7 @@ public record UpdateSubscriptionRequest(
             String thumbnailUrl,
             Integer durationDays,
             Boolean allAccessCharacters) {
-        this(planName, basePrice, description, thumbnailUrl, durationDays, false, null, null, null);
+        this(planName, basePrice, description, thumbnailUrl, durationDays, false, null, null, null, null);
     }
 
     public UpdateSubscriptionRequest(
@@ -43,6 +44,7 @@ public record UpdateSubscriptionRequest(
                 durationDays,
                 false,
                 maxCommissionRevisions,
+                null,
                 null,
                 null);
     }
@@ -65,11 +67,30 @@ public record UpdateSubscriptionRequest(
                 false,
                 maxCommissionRevisions,
                 maxMobileProfiles,
+                null,
                 null);
+    }
+
+    /** Day-based form used before durationSeconds existed. */
+    public UpdateSubscriptionRequest(
+            String planName,
+            BigDecimal basePrice,
+            String description,
+            String thumbnailUrl,
+            Integer durationDays,
+            Boolean allAccessCharacters,
+            Integer maxCommissionRevisions,
+            Integer maxMobileProfiles,
+            Integer maxDiyDesigns) {
+        this(planName, basePrice, description, thumbnailUrl, durationDays, allAccessCharacters,
+                maxCommissionRevisions, maxMobileProfiles, maxDiyDesigns, null);
     }
 
     public UpdateSubscriptionRequest {
         planName = planName == null ? null : planName.strip();
         allAccessCharacters = Boolean.FALSE;
+        if (durationSeconds == null && durationDays != null) {
+            durationSeconds = durationDays * 86_400L;
+        }
     }
 }

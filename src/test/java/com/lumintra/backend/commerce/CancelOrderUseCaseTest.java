@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -85,6 +86,9 @@ class CancelOrderUseCaseTest {
     @Mock
     private LedInstanceFulfillmentPort ledInstanceFulfillmentPort;
 
+    @Mock
+    private OwnedCharacterRepository ownedCharacterRepository;
+
     private CancelOrderUseCase useCase;
 
     @BeforeEach
@@ -100,6 +104,7 @@ class CancelOrderUseCaseTest {
                 bundleLookupService,
                 ledInventoryService,
                 ledInstanceFulfillmentPort,
+                ownedCharacterRepository,
                 new OrderMapper()
         );
     }
@@ -275,7 +280,7 @@ class CancelOrderUseCaseTest {
             assertThatThrownBy(() -> useCase.execute(customerId, 201L, null))
                     .isInstanceOf(OrderStatusTransitionException.class)
                     .hasMessageContaining(status.name())
-                    .hasMessageContaining("Only PENDING_PAYMENT or PROCESSING orders can be cancelled.");
+                    .hasMessageContaining("Only PENDING_PAYMENT, PROCESSING or PARTIALLY_FULFILLED orders can be cancelled.");
         }
 
         verifyNoInteractions(orderDeliveryRepository, orderItemRepository, ledInventoryService);
@@ -359,5 +364,48 @@ class CancelOrderUseCaseTest {
 
         assertThat(response.status()).isEqualTo(OrderStatus.CANCELED);
         verify(ledInventoryService).restoreStocks(Map.of(5L, 2L));
+    }
+
+    @Test
+    @DisplayName("COM-09 UTCID09 [N]: Customer cancels a paid mixed order (PARTIALLY_FULFILLED) -> REFUND, restores LED stock and revokes the granted characters")
+    void execute_partiallyFulfilledMixedOrder_refundsAndRevokesCharacters() {
+        Long customerId = 42L;
+        Long orderId = 106L;
+        OrderEntity order = sampleOrder(orderId, customerId, OrderStatus.PARTIALLY_FULFILLED, OrderType.MIXED);
+
+        OrderItemEntity ledItem = OrderItemEntity.create(order, 5L, 1, new BigDecimal("1490000.00"));
+        OrderItemEntity characterItem = OrderItemEntity.create(order, 9L, 1, new BigDecimal("15000.00"));
+        ReflectionTestUtils.setField(ledItem, "orderItemId", 1001L);
+        ReflectionTestUtils.setField(characterItem, "orderItemId", 1002L);
+
+        when(orderRepository.findByOrderIdAndCustomerId(orderId, customerId)).thenReturn(Optional.of(order));
+        when(orderDeliveryRepository.findByOrder_OrderId(orderId))
+                .thenReturn(Optional.of(OrderDeliveryEntity.createPending(order, sampleShipping())));
+        when(orderRepository.updateStatusIfCurrent(
+                eq(orderId), eq(OrderStatus.PARTIALLY_FULFILLED), eq(OrderStatus.REFUND), any(Instant.class)))
+                .thenReturn(1);
+        when(orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(orderId))
+                .thenReturn(List.of(ledItem, characterItem));
+        when(orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(orderId)).thenReturn(List.of());
+        when(productLookupService.findSnapshotsByIds(new LinkedHashSet<>(List.of(5L, 9L))))
+                .thenReturn(Map.of(
+                        5L, new ProductSnapshot(5L, "LED 32x32", ProductType.LED, null,
+                                new BigDecimal("1490000.00"), ProductStatus.PUBLISHED),
+                        9L, new ProductSnapshot(9L, "Starlight", ProductType.CHARACTER, null,
+                                new BigDecimal("15000.00"), ProductStatus.PUBLISHED)
+                ));
+        when(ledInventoryService.findModelIdByLedProductId(5L)).thenReturn(Optional.of(5L));
+        when(ownedCharacterRepository.revokeByCustomerIdAndOrderItemIds(
+                eq(customerId), eq(List.of(1001L, 1002L)), any(Instant.class)))
+                .thenReturn(1);
+
+        CancelOrderResponse response = useCase.execute(customerId, orderId, new CancelOrderRequest("Đổi ý"));
+
+        assertThat(response.previousStatus()).isEqualTo(OrderStatus.PARTIALLY_FULFILLED);
+        assertThat(response.status()).isEqualTo(OrderStatus.REFUND);
+        verify(ledInventoryService).restoreStocks(Map.of(5L, 1L));
+        verify(ownedCharacterRepository).revokeByCustomerIdAndOrderItemIds(
+                eq(customerId), eq(List.of(1001L, 1002L)), any(Instant.class));
+        verify(orderDeliveryRepository).markReturnedOnRefund(eq(orderId), eq("Đổi ý"), any(Instant.class));
     }
 }

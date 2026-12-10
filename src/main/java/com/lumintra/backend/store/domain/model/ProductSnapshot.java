@@ -8,5 +8,16 @@ public record ProductSnapshot(
         ProductType productType,
         String thumbnailUrl,
         BigDecimal basePrice,
-        ProductStatus status
-) {}
+        ProductStatus status,
+        String rejectionReason
+) {
+    public ProductSnapshot(
+            Long productId,
+            String productName,
+            ProductType productType,
+            String thumbnailUrl,
+            BigDecimal basePrice,
+            ProductStatus status) {
+        this(productId, productName, productType, thumbnailUrl, basePrice, status, null);
+    }
+}

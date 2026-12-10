@@ -31,7 +31,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
     private static final Logger log = LoggerFactory.getLogger(StompAuthChannelInterceptor.class);
     private static final Pattern COMMISSION_TOPIC_PATTERN = Pattern.compile("^/topic/commissions/(\\d+)$");
-    private static final Set<String> MANAGEMENT_ROLES = Set.of("STAFF", "MANAGER", "ADMIN");
+    private static final Set<String> MANAGEMENT_ROLES = Set.of("STAFF", "ADMIN");
 
     private final JwtTokenProvider tokenProvider;
     private final TokenBlacklistService blacklistService;
@@ -100,7 +100,6 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
         boolean isCustomer = hasAuthority(auth, "ROLE_CUSTOMER");
         boolean isManagement = hasAuthority(auth, "ROLE_STAFF")
-                || hasAuthority(auth, "ROLE_MANAGER")
                 || hasAuthority(auth, "ROLE_ADMIN");
 
         if (isCustomer) {
@@ -114,7 +113,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
         }
 
         if (isManagement) {
-            // Verifies against DB that employee is still ACTIVE with STAFF/MANAGER/ADMIN role (anti-stale-JWT)
+            // Verifies against DB that employee is still ACTIVE with STAFF/ADMIN role (anti-stale-JWT)
             internalEmployeeAccessService.requireActiveEmployeeId(auth.getName(), MANAGEMENT_ROLES);
             return;
         }

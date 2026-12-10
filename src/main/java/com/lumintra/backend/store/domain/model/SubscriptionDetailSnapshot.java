@@ -9,8 +9,31 @@ public record SubscriptionDetailSnapshot(
         boolean allAccessCharacters,
         int maxCommissionRevisions,
         int maxMobileProfiles,
-        int maxDiyDesigns
+        int maxDiyDesigns,
+        Long durationSeconds
 ) {
+    public SubscriptionDetailSnapshot(
+            Long productId,
+            String planCode,
+            String planName,
+            boolean isLifetime,
+            Integer durationDays,
+            boolean allAccessCharacters,
+            int maxCommissionRevisions,
+            int maxMobileProfiles,
+            int maxDiyDesigns) {
+        this(productId, planCode, planName, isLifetime, durationDays, allAccessCharacters,
+                maxCommissionRevisions, maxMobileProfiles, maxDiyDesigns, null);
+    }
+
+    /** Validity in seconds; derived from {@code durationDays} when {@code durationSeconds} is absent. */
+    public Long effectiveDurationSeconds() {
+        if (durationSeconds != null) {
+            return durationSeconds;
+        }
+        return durationDays != null ? durationDays * 86_400L : null;
+    }
+
     public SubscriptionDetailSnapshot(
             Long productId,
             String planCode,

@@ -63,5 +63,10 @@ public record ManagedUserListResponse(
                             description = "Whether account status is ACTIVE",
                             example = "true",
                             requiredMode = Schema.RequiredMode.REQUIRED)
-                    boolean active) {}
+                    boolean active,
+            @Schema(
+                            description = "Employee profile ID used for commission assignment; distinct from accountId",
+                            example = "9",
+                            requiredMode = Schema.RequiredMode.REQUIRED)
+                    Long employeeId) {}
 }

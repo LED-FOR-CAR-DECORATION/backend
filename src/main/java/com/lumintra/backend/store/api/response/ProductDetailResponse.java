@@ -225,6 +225,9 @@ public record ProductDetailResponse(
             @Schema(description = "Plan validity duration in days when isLifetime is false (null for lifetime plans)", example = "365", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
             Integer durationDays,
 
+            @Schema(description = "Plan validity in seconds when isLifetime is false (null for lifetime plans)", example = "2592000", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+            Long durationSeconds,
+
             @Schema(description = "Deprecated: always false; all-character-access subscriptions have been retired", example = "false", requiredMode = Schema.RequiredMode.REQUIRED)
             boolean allAccessCharacters,
 

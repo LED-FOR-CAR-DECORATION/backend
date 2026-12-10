@@ -34,12 +34,12 @@ public class UpdateSubscriptionUseCase {
                                         candidate.getProductType() == ProductType.SUBSCRIPTION
                                                 && candidate.getStatus() != ProductStatus.DELETED)
                         .orElseThrow(SubscriptionNotFoundException::new);
-        if (detail.isLifetime() != (request.durationDays() == null)) {
+        if (detail.isLifetime() != (request.durationSeconds() == null)) {
             throw new InvalidSubscriptionDurationException();
         }
 
         detail.setPlanName(request.planName());
-        detail.setDurationDays(request.durationDays());
+        detail.applyDurationSeconds(request.durationSeconds());
         detail.setAllAccessCharacters(false);
         if (request.maxCommissionRevisions() != null) {
             detail.setMaxCommissionRevisions(Math.max(0, request.maxCommissionRevisions()));
@@ -77,7 +77,8 @@ public class UpdateSubscriptionUseCase {
                 detail.getMaxDiyDesigns(),
                 product.getStatus(),
                 detail.getCreatedAt(),
-                product.getTags().stream().map(TagEntity::getTagId).sorted().toList());
+                product.getTags().stream().map(TagEntity::getTagId).sorted().toList(),
+                detail.getEffectiveDurationSeconds());
     }
 
     private String buildPerksDescription(

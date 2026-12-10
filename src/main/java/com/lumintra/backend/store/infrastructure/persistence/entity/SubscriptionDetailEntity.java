@@ -21,6 +21,8 @@ import java.util.Map;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SubscriptionDetailEntity {
 
+    public static final long SECONDS_PER_DAY = 86_400L;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "subscription_detail_id")
@@ -38,8 +40,13 @@ public class SubscriptionDetailEntity {
     @Column(name = "is_lifetime", nullable = false)
     private boolean isLifetime = true;
 
+    /** Whole days, kept for older readers; null when the duration isn't a whole number of days. */
     @Column(name = "duration_days")
     private Integer durationDays;
+
+    /** Plan validity in seconds (null for lifetime plans). Rows created before this column fall back to days. */
+    @Column(name = "duration_seconds")
+    private Long durationSeconds;
 
     @Column(name = "all_access_characters", nullable = false)
     private boolean allAccessCharacters = false;
@@ -110,7 +117,7 @@ public class SubscriptionDetailEntity {
         entity.setPlanCode(planCode);
         entity.setPlanName(planName);
         entity.setLifetime(isLifetime);
-        entity.setDurationDays(isLifetime ? null : durationDays);
+        entity.applyDurationSeconds(isLifetime || durationDays == null ? null : durationDays * SECONDS_PER_DAY);
         entity.setAllAccessCharacters(false);
         entity.setMaxCommissionRevisions(Math.max(0, maxCommissionRevisions));
         entity.setMaxMobileProfiles(Math.max(0, maxMobileProfiles));
@@ -175,5 +182,21 @@ public class SubscriptionDetailEntity {
         );
         entity.setSubscriptionDetailId(subscriptionDetailId);
         return entity;
+    }
+
+    /** Sets the validity in seconds and keeps {@code durationDays} in step when it is a whole number of days. */
+    public void applyDurationSeconds(Long seconds) {
+        this.durationSeconds = seconds;
+        this.durationDays = seconds != null && seconds % SECONDS_PER_DAY == 0
+                ? Math.toIntExact(seconds / SECONDS_PER_DAY)
+                : null;
+    }
+
+    /** Validity in seconds, falling back to {@code durationDays} for rows saved before {@code duration_seconds}. */
+    public Long getEffectiveDurationSeconds() {
+        if (durationSeconds != null) {
+            return durationSeconds;
+        }
+        return durationDays != null ? durationDays * SECONDS_PER_DAY : null;
     }
 }

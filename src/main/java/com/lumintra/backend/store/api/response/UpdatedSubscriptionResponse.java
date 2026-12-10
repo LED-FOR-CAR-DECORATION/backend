@@ -5,6 +5,7 @@ import com.lumintra.backend.store.domain.model.ProductStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 public record UpdatedSubscriptionResponse(
@@ -23,4 +24,6 @@ public record UpdatedSubscriptionResponse(
         int maxDiyDesigns,
         ProductStatus status,
         Instant createdAt,
-        List<Long> tagIds) {}
+        List<Long> tagIds,
+        @Schema(description = "Plan validity in seconds (null for lifetime plans)", nullable = true)
+        Long durationSeconds) {}

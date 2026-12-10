@@ -83,6 +83,7 @@ public class CreateSubscriptionUseCase {
                         maxDiyDesigns,
                         Map.of(),
                         perksDescription);
+        detail.applyDurationSeconds(request.lifetime() ? null : request.durationSeconds());
         try {
             subscriptions.saveAndFlush(detail);
         } catch (DataIntegrityViolationException ex) {
@@ -112,7 +113,8 @@ public class CreateSubscriptionUseCase {
                 detail.getMaxDiyDesigns(),
                 product.getStatus(),
                 detail.getCreatedAt(),
-                ids);
+                ids,
+                detail.getEffectiveDurationSeconds());
     }
 
     private String buildPerksDescription(

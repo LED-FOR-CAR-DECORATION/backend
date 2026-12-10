@@ -4,5 +4,6 @@ public enum ProductStatus {
     UNPUBLISHED,
     PUBLISHED,
     ARCHIVED,
+    REJECTED,
     DELETED
 }

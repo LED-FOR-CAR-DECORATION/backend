@@ -55,7 +55,8 @@ public class SubscriptionLookupServiceImpl implements SubscriptionLookupService 
                 false,
                 entity.getMaxCommissionRevisions(),
                 entity.getMaxMobileProfiles(),
-                entity.getMaxDiyDesigns()
+                entity.getMaxDiyDesigns(),
+                entity.getEffectiveDurationSeconds()
         );
     }
 }

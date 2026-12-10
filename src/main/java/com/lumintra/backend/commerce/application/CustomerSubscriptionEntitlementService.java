@@ -161,11 +161,12 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
             ProductSnapshot product = productsById.get(sub.getProductId());
             boolean isLifetime = detail != null ? detail.isLifetime() : sub.isLifetime();
             Integer durationDays = detail != null ? detail.durationDays() : null;
+            Long durationSeconds = detail != null ? detail.effectiveDurationSeconds() : null;
             Instant activatedAt = sub.getActivatedAt();
             Instant expiresAt = null;
             boolean expired = false;
-            if (!isLifetime && durationDays != null && durationDays > 0 && activatedAt != null) {
-                expiresAt = activatedAt.plus(durationDays, ChronoUnit.DAYS);
+            if (!isLifetime && durationSeconds != null && durationSeconds > 0 && activatedAt != null) {
+                expiresAt = activatedAt.plus(durationSeconds, ChronoUnit.SECONDS);
                 expired = !now.isBefore(expiresAt);
             }
 
@@ -209,7 +210,8 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                         maxDiyDesigns,
                         activatedAt,
                         expiresAt,
-                        paidPrice
+                        paidPrice,
+                        isLifetime ? null : durationSeconds
                 ));
             } else {
                 String resolvedStatus = (isActiveStatus && expired) ? STATUS_EXPIRED : sub.getStatus();
@@ -228,7 +230,8 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                         resolvedStatus,
                         activatedAt,
                         expiresAt,
-                        paidPrice
+                        paidPrice,
+                        isLifetime ? null : durationSeconds
                 ));
             }
         }
@@ -329,10 +332,11 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
             Instant now) {
         boolean isLifetime = detail != null ? detail.isLifetime() : sub.isLifetime();
         Integer durationDays = detail != null ? detail.durationDays() : null;
+        Long durationSeconds = detail != null ? detail.effectiveDurationSeconds() : null;
         Instant activatedAt = sub.getActivatedAt();
         Instant expiresAt = null;
-        if (!isLifetime && durationDays != null && durationDays > 0 && activatedAt != null) {
-            expiresAt = activatedAt.plus(durationDays, ChronoUnit.DAYS);
+        if (!isLifetime && durationSeconds != null && durationSeconds > 0 && activatedAt != null) {
+            expiresAt = activatedAt.plus(durationSeconds, ChronoUnit.SECONDS);
             if (!now.isBefore(expiresAt)) {
                 return Optional.empty();
             }
@@ -372,7 +376,8 @@ public class CustomerSubscriptionEntitlementService implements CustomerSubscript
                 maxDiyDesigns,
                 activatedAt,
                 expiresAt,
-                paidPrice
+                paidPrice,
+                isLifetime ? null : durationSeconds
         ));
     }
 }

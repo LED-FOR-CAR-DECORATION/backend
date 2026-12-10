@@ -78,6 +78,29 @@ class CharacterVersionMapperTest {
         assertThat(response.isListedOnStore()).isTrue();
         assertThat(response.productId()).isEqualTo(108L);
         assertThat(response.productStatus()).isEqualTo("PUBLISHED");
+        assertThat(response.rejectionReason()).isNull();
+    }
+
+    @Test
+    @DisplayName("Rejected and deleted store products unlock isListedOnStore and expose rejectionReason when rejected")
+    void toResponse_whenRejectedOrDeleted_shouldUnlockListedFlag() {
+        CharacterEntity character = CharacterEntity.create(10L, "Samurai", "Desc");
+        CharacterVersionEntity rejectedEntity = CharacterVersionEntity.create(character, 201L, 1, "p1.gif", null, false);
+        CharacterVersionEntity deletedEntity = CharacterVersionEntity.create(character, 202L, 2, "p2.gif", null, true);
+
+        ProductSnapshot rejectedSnap = new ProductSnapshot(201L, "P1", ProductType.CHARACTER, null, BigDecimal.ZERO, ProductStatus.REJECTED, "Needs smoother loop");
+        ProductSnapshot deletedSnap = new ProductSnapshot(202L, "P2", ProductType.CHARACTER, null, BigDecimal.TEN, ProductStatus.DELETED, null);
+
+        CharacterVersionResponse rejectedRes = mapper.toResponse(rejectedEntity, Map.of(201L, rejectedSnap));
+        CharacterVersionResponse deletedRes = mapper.toResponse(deletedEntity, Map.of(202L, deletedSnap));
+
+        assertThat(rejectedRes.isListedOnStore()).isFalse();
+        assertThat(rejectedRes.productStatus()).isEqualTo("REJECTED");
+        assertThat(rejectedRes.rejectionReason()).isEqualTo("Needs smoother loop");
+
+        assertThat(deletedRes.isListedOnStore()).isFalse();
+        assertThat(deletedRes.productStatus()).isEqualTo("DELETED");
+        assertThat(deletedRes.rejectionReason()).isNull();
     }
 
     @Test

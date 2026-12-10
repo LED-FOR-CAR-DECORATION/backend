@@ -262,7 +262,7 @@ public class OrderController {
                 return ResponseEntity.ok(ApiResponse.success(response));
         }
 
-        @Operation(summary = "Cancel an order", description = "Allows the owning authenticated CUSTOMER to cancel an undispatched order. PENDING_PAYMENT orders transition to CANCELED, and paid PROCESSING orders transition to REFUNDED. Automatically restores reserved LED physical inventory to stock.")
+        @Operation(summary = "Cancel an order", description = "Allows the owning authenticated CUSTOMER to cancel an undispatched order. PENDING_PAYMENT orders transition to CANCELED, paid PROCESSING orders and paid mixed PARTIALLY_FULFILLED orders transition to REFUND. Restores reserved LED physical inventory to stock and revokes the characters the order granted.")
         @ApiResponses(value = {
                         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Order cancelled successfully"),
                         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Bad Request: invalid or non-positive order id path parameter or invalid payload", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(name = "Validation Failed", value = """
@@ -295,7 +295,7 @@ public class OrderController {
                         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Conflict: order is already dispatched or in a non-cancellable state, or concurrent modification occurred", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(name = "Invalid Order Status Transition", value = """
                                         {
                                           "code": "INVALID_ORDER_STATUS_TRANSITION",
-                                          "message": "Cannot cancel order with status SHIPPING. Only PENDING_PAYMENT or PROCESSING orders can be cancelled.",
+                                          "message": "Cannot cancel order with status SHIPPING. Only PENDING_PAYMENT, PROCESSING or PARTIALLY_FULFILLED orders can be cancelled.",
                                           "status": 409,
                                           "timestamp": "2026-11-13T13:20:00Z",
                                           "traceId": "trace-12345",

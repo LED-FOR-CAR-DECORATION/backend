@@ -34,8 +34,9 @@ import java.util.stream.Collectors;
  * Partial update (PATCH) and soft deletion of commission pricing rules.
  *
  * <p>System rules: name, description, display order and option label / price / modifier / active flag /
- * display order are editable; the rule code, selection type, UI type, base flag, quantity bounds, required
- * flag, dependency and the rule's own active flag are locked (409), and seeded core options can't be removed.
+ * display order are editable, and the rule itself and any of its options (seeded ones included) can be
+ * soft-deleted; the rule code, selection type, UI type, base flag, quantity bounds, required flag and
+ * dependency are locked (409).
  *
  * <p>Custom rules: everything except the rule code and selection type is editable, including a multi-level
  * acyclic dependency (max depth {@value PricingInvariantValidator#MAX_DEPENDENCY_DEPTH}).
@@ -98,9 +99,6 @@ public class UpdatePricingRuleUseCase {
     public void delete(Long ruleId) {
         CommissionPriceConfigEntity rule = findRule(ruleId);
         if (!rule.isActive()) return;
-        if (rule.isSystem()) {
-            throw new SystemRuleLockedException("Không thể xóa tiêu chí hệ thống.");
-        }
         deactivateRule(rule);
     }
 
@@ -117,7 +115,7 @@ public class UpdatePricingRuleUseCase {
         if (!codeChanged && !typeChanged) {
             return;
         }
-        String message = "configCode and selectionType cannot be changed.";
+        String message = "Không thể đổi mã hoặc kiểu chọn của tiêu chí.";
         if (rule.isSystem()) {
             throw new SystemRuleLockedException(message);
         }
@@ -125,9 +123,6 @@ public class UpdatePricingRuleUseCase {
     }
 
     private void rejectSystemLockedChanges(CommissionPriceConfigEntity rule, UpdatePricingRuleRequest request) {
-        if (Boolean.FALSE.equals(request.isActive())) {
-            throw new SystemRuleLockedException("System pricing rules cannot be deactivated.");
-        }
         boolean locked = (request.uiType() != null && request.uiType() != rule.getUiType())
                 || (request.isBasePrice() != null && request.isBasePrice() != rule.isBasePrice())
                 || (request.minQuantity() != null && !request.minQuantity().equals(rule.getMinQuantity()))
@@ -138,7 +133,7 @@ public class UpdatePricingRuleUseCase {
                 || (Boolean.TRUE.equals(request.clearDependsOnOption()) && rule.getDependsOnOptionId() != null);
         if (locked) {
             throw new SystemRuleLockedException(
-                    "System pricing rules only allow editing the name, description, display order and options.");
+                    "Tiêu chí hệ thống chỉ cho sửa tên, mô tả, thứ tự hiển thị và phương án.");
         }
     }
 
@@ -230,15 +225,6 @@ public class UpdatePricingRuleUseCase {
         if (rule.getSelectionType() == SelectionType.QUANTITY) {
             throw new InvalidRuleConfigurationException("Không thể xóa phương án của tiêu chí này.");
         }
-        if (rule.isSystem()) {
-            List<String> core = options.stream()
-                    .map(CommissionPriceOptionEntity::getOptionCode)
-                    .filter(code -> SystemPricingRules.isCoreOption(rule.getRuleKey(), code))
-                    .toList();
-            if (!core.isEmpty()) {
-                throw new SystemRuleLockedException("Core system options cannot be removed: " + String.join(", ", core));
-            }
-        }
         ensureOptionsUnused(options.stream().map(CommissionPriceOptionEntity::getOptionId).collect(Collectors.toSet()));
         options.forEach(option -> option.setActive(false));
     }
@@ -256,11 +242,19 @@ public class UpdatePricingRuleUseCase {
         if (configRepository.existsByIsActiveTrueAndDependsOnOptionIdIn(optionIds)) {
             throw new PricingRuleInUseException("Phương án đang được tiêu chí khác sử dụng.");
         }
-        for (CommissionPricingTierEntity tier : tierRepository.findActiveWithIncludedOptions()) {
-            if (references(tier, optionIds)) {
-                throw new PricingRuleInUseException("Phương án đang được gói thiết kế sử dụng.");
-            }
+        List<String> tierNames = tierRepository.findActiveWithIncludedOptions().stream()
+                .filter(tier -> references(tier, optionIds))
+                .map(UpdatePricingRuleUseCase::tierLabel)
+                .toList();
+        if (!tierNames.isEmpty()) {
+            throw new PricingRuleInUseException("Phương án đang được gói thiết kế sử dụng: "
+                    + String.join(", ", tierNames) + ". Hãy gỡ phương án khỏi gói trước khi xóa.");
         }
+    }
+
+    private static String tierLabel(CommissionPricingTierEntity tier) {
+        String name = tier.getName() == null ? "" : tier.getName().trim();
+        return name.isEmpty() ? tier.getTierCode() : name;
     }
 
     private static boolean references(CommissionPricingTierEntity tier, Set<Long> optionIds) {

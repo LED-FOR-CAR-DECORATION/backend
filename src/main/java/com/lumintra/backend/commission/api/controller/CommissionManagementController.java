@@ -219,13 +219,13 @@ public class CommissionManagementController {
             security = @SecurityRequirement(name = "bearerAuth")
     )
     @GetMapping("/conversations")
-    @PreAuthorize("hasAnyRole('STAFF', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
     public ResponseEntity<ApiResponse<List<StaffConversationItem>>> listConversations(
             Authentication authentication,
             @Valid @ModelAttribute CommissionConversationFilterRequest filterRequest
     ) {
         Long employeeId = filterRequest != null && filterRequest.assignedOnly()
-                ? requireEmployeeId(authentication, MANAGEMENT_ROLES)
+                ? requireEmployeeId(authentication, Set.of("STAFF", "ADMIN"))
                 : null;
         StaffConversationList result = listCommissionConversationsUseCase.listForStaff(employeeId, filterRequest);
         return ResponseEntity.ok(ApiResponse.success(result.items(), result.meta()));

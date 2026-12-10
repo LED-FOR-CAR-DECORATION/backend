@@ -57,6 +57,29 @@ public record CustomerSubscriptionBenefitsResponse(
             String status,
             Instant activatedAt,
             Instant expiresAt,
-            BigDecimal paidPrice
-    ) {}
+            BigDecimal paidPrice,
+            Long durationSeconds
+    ) {
+        /** Form without durationSeconds; derives it from whole days. */
+        public SubscriptionHistoryItem(
+                Long subscriptionId,
+                Long productId,
+                Long orderId,
+                String planCode,
+                String planName,
+                boolean isLifetime,
+                Integer durationDays,
+                boolean allAccessCharacters,
+                int maxCommissionRevisions,
+                int maxMobileProfiles,
+                int maxDiyDesigns,
+                String status,
+                Instant activatedAt,
+                Instant expiresAt,
+                BigDecimal paidPrice) {
+            this(subscriptionId, productId, orderId, planCode, planName, isLifetime, durationDays,
+                    allAccessCharacters, maxCommissionRevisions, maxMobileProfiles, maxDiyDesigns, status,
+                    activatedAt, expiresAt, paidPrice, durationDays != null ? durationDays * 86_400L : null);
+        }
+    }
 }

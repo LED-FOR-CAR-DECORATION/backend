@@ -40,7 +40,7 @@ public class MediaAccessControlService {
                 if (targetId == null || targetId <= 0) {
                     throw new AccessDeniedException("targetId (commissionId) is required for COMMISSION_CHAT uploads.");
                 }
-                boolean allowedRole = hasAnyRole(roles, "CUSTOMER", "STAFF", "MANAGER", "ADMIN");
+                boolean allowedRole = hasAnyRole(roles, "CUSTOMER", "STAFF", "ADMIN");
                 if (!allowedRole) {
                     throw new AccessDeniedException("Caller role is not authorized to upload commission chat attachments.");
                 }

@@ -54,7 +54,8 @@ public class CommissionManagementPricingController {
 
     @DeleteMapping("/rules/{ruleId}")
     @Operation(summary = "Remove a custom commission pricing rule",
-            description = "Deactivates an unused custom rule while preserving historical commission pricing.")
+            description = "Deactivates an unused rule (custom or system) while preserving historical commission pricing. "
+                    + "Returns 409 PRICING_RULE_IN_USE when an active preset or rule still uses one of its options.")
     public ResponseEntity<Void> deletePricingRule(@PathVariable @Positive Long ruleId) {
         updatePricingRuleUseCase.delete(ruleId);
         return ResponseEntity.noContent().build();
@@ -64,7 +65,8 @@ public class CommissionManagementPricingController {
     @Operation(summary = "Update a commission pricing rule",
             description = "Partial update; null fields keep their value. System rules: name, description, display order and "
                     + "option label/price/modifierType/isActive/displayOrder; rule code, selection type, UI type, base flag, "
-                    + "quantity bounds, required flag, dependency, rule deactivation and removal of core options are locked (409). "
+                    + "quantity bounds, required flag and dependency are locked (409); the rule and any option, seeded ones included, "
+                    + "can be deactivated. "
                     + "Custom rules: also UI type, base flag, quantity bounds, required/active flags and an acyclic dependency "
                     + "(max depth 5). Options are soft-deactivated; deactivating anything an active preset or rule still uses "
                     + "returns 409 PRICING_RULE_IN_USE. Validation failures return 400, unknown rule 404.")
