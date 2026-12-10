@@ -62,7 +62,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class CommissionController {
 
-    private static final Set<String> MANAGEMENT_CHAT_ROLES = Set.of("STAFF", "MANAGER", "ADMIN");
+    private static final Set<String> MANAGEMENT_CHAT_ROLES = Set.of("STAFF", "ADMIN");
 
     private final ListCustomerCommissionsUseCase listCustomerCommissionsUseCase;
     private final GetCustomerCommissionDetailUseCase getCustomerCommissionDetailUseCase;
@@ -443,7 +443,7 @@ public class CommissionController {
     @Operation(
             summary = "List commission chat messages",
             description = """
-                    Retrieves chronological messages (`TEXT`, `IMAGE`, `DELIVERABLE_CARD`, `EXTRA_FEE_CARD`, `SYSTEM`) in the commission chat room once status is at least `PAID`. Restricted to the owning `CUSTOMER` or `STAFF`/`MANAGER`/`ADMIN`.
+                    Retrieves chronological messages (`TEXT`, `IMAGE`, `DELIVERABLE_CARD`, `EXTRA_FEE_CARD`, `SYSTEM`) in the commission chat room once status is at least `PAID`. Restricted to the owning `CUSTOMER` or `STAFF`/`ADMIN`.
                     
                     **WebSocket Pairing:** Connect to `ws://<host>/ws` with STOMP header `Authorization: Bearer <token>`
                     and subscribe to `/topic/commissions/{id}`. Note that WebSocket frames deliver `CommissionMessageResponse`
@@ -451,7 +451,7 @@ public class CommissionController {
                     """,
             security = @SecurityRequirement(name = "bearerAuth")
     )
-    @PreAuthorize("hasAnyRole('CUSTOMER', 'STAFF', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'STAFF', 'ADMIN')")
     @GetMapping("/{id}/messages")
     public ResponseEntity<ApiResponse<List<CommissionMessageResponse>>> listCommissionMessages(
             Authentication authentication,
@@ -490,7 +490,7 @@ public class CommissionController {
                     """,
             security = @SecurityRequirement(name = "bearerAuth")
     )
-    @PreAuthorize("hasAnyRole('CUSTOMER', 'STAFF', 'MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'STAFF', 'ADMIN')")
     @PostMapping("/{id}/messages")
     public ResponseEntity<ApiResponse<CommissionMessageResponse>> sendCommissionMessage(
             Authentication authentication,
@@ -505,8 +505,7 @@ public class CommissionController {
         Long callerId = isCustomer
                 ? extractCustomerId(authentication)
                 : requireEmployeeId(authentication);
-        boolean isPrivilegedManagement = hasAuthority(authentication, "ROLE_MANAGER")
-                || hasAuthority(authentication, "ROLE_ADMIN");
+        boolean isPrivilegedManagement = hasAuthority(authentication, "ROLE_ADMIN");
 
         CommissionMessageResponse response = sendCommissionMessageUseCase.execute(
                 id, callerId, senderRole, isPrivilegedManagement, request

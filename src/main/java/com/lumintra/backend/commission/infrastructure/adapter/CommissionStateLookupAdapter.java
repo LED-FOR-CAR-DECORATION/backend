@@ -40,7 +40,7 @@ public class CommissionStateLookupAdapter implements CommissionStateLookupServic
             return commission.isOwnedBy(callerAccountId);
         }
 
-        if (callerRoles.contains("MANAGER") || callerRoles.contains("ADMIN")) {
+        if (callerRoles.contains("ADMIN")) {
             return true;
         }
 
