@@ -31,6 +31,7 @@ import java.util.List;
 public class WarrantyDataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(WarrantyDataSeeder.class);
+    private static final String PRIVATE_SEED_PREFIX = "warranty/seed/";
 
     private final WarrantyTicketRepository warrantyTicketRepository;
     private final LedInstanceRepository ledInstanceRepository;
@@ -55,7 +56,7 @@ public class WarrantyDataSeeder implements ApplicationRunner {
                 DeviceDataSeeder.SEED_SERIAL_BOUND,
                 WarrantyTicketStatus.COMPLETED,
                 "Tấm LED {modelName} bị chớp nháy nhẹ ở góc trên bên phải sau khi cập nhật phần mềm điều khiển.",
-                List.of("https://placehold.co/800x600/0f172a/34d399/png?text=Tam+LED+Chop+Nhay"),
+                List.of(PRIVATE_SEED_PREFIX + "LED 128x128.jpg"),
                 "Đã kiểm tra và nạp lại phần mềm hiệu chuẩn độ sáng cho thiết bị {modelName}, kiểm tra chạy ổn định 24 giờ và bàn giao lại cho khách."
         );
 
@@ -65,8 +66,8 @@ public class WarrantyDataSeeder implements ApplicationRunner {
                 WarrantyTicketStatus.COMPLETED,
                 "Có 3 điểm ảnh chết màu xanh dương ở vùng trung tâm tấm LED {modelName}.",
                 List.of(
-                        "https://placehold.co/800x600/111827/60a5fa/png?text=Diem+Anh+Chet",
-                        "https://placehold.co/800x600/1e293b/93c5fd/png?text=Vung+Trung+Tam+LED"
+                        PRIVATE_SEED_PREFIX + "LED_chet_diem_anh.jpg",
+                        PRIVATE_SEED_PREFIX + "Loi_Diem_Anh.jpg"
                 ),
                 "Đã thay thế tấm LED chính hãng cho thiết bị {modelName} và kiểm tra cân bằng màu đạt chuẩn trước khi gửi trả khách."
         );
@@ -76,7 +77,7 @@ public class WarrantyDataSeeder implements ApplicationRunner {
                 DeviceDataSeeder.SEED_SERIAL_CUST4_REJECTED,
                 WarrantyTicketStatus.REJECTED,
                 "Tấm LED {modelName} không lên nguồn sau khi vô tình đổ nước lên bộ điều khiển.",
-                List.of("https://placehold.co/800x600/1f2937/f87171/png?text=Thiet+Bi+Vao+Nuoc"),
+                List.of(PRIVATE_SEED_PREFIX + "LED_bi_loi_nghiem_trong.jpg"),
                 "Từ chối bảo hành: Sau khi kiểm tra hình ảnh bằng chứng của thiết bị {modelName}, phát hiện dấu hiệu nước xâm nhập bo mạch điều khiển và rách tem niêm phong bảo hành (không thuộc phạm vi bảo hành phần cứng tiêu chuẩn)."
         );
 
@@ -85,7 +86,7 @@ public class WarrantyDataSeeder implements ApplicationRunner {
                 DeviceDataSeeder.SEED_SERIAL_CUST2_APPROVED,
                 WarrantyTicketStatus.APPROVED,
                 "Cổng nguồn 5V USB-C trên mạch điều khiển thiết bị {modelName} bị lỏng, phải giữ dây mới sáng tấm LED.",
-                List.of("https://placehold.co/800x600/0f172a/38bdf8/png?text=Cong+Nguon+Bi+Long"),
+                List.of(PRIVATE_SEED_PREFIX + "brokenLED.jpg"),
                 "Đã duyệt tiếp nhận bảo hành cho thiết bị {modelName}. Vui lòng mang hoặc gửi thiết bị về Trung tâm Bảo hành Lumintra (123 Lê Lợi, Q.1, TP.HCM) kèm mã phiếu."
         );
 
@@ -95,8 +96,8 @@ public class WarrantyDataSeeder implements ApplicationRunner {
                 WarrantyTicketStatus.PENDING,
                 "Tấm LED {modelName} bị sọc ngang ở hàng điểm ảnh số 4 và tự ngắt nguồn sau 10 phút hoạt động.",
                 List.of(
-                        "https://placehold.co/800x600/111827/fbbf24/png?text=Soc+Ngang+Tam+LED",
-                        "https://placehold.co/800x600/1f2937/fcd34d/png?text=Loi+Tu+Ngat+Nguon"
+                        PRIVATE_SEED_PREFIX + "LED_bi_soc.jpg",
+                        PRIVATE_SEED_PREFIX + "loi-man-hinh-led-chet-diem-anh-.jpg"
                 ),
                 null
         );
@@ -106,7 +107,10 @@ public class WarrantyDataSeeder implements ApplicationRunner {
                 DeviceDataSeeder.SEED_SERIAL_CUST4_PENDING,
                 WarrantyTicketStatus.PENDING,
                 "Thiết bị {modelName} không kết nối được Bluetooth/Wi-Fi với ứng dụng Lumintra dù đèn báo nguồn mạch điều khiển vẫn sáng.",
-                List.of("https://placehold.co/800x600/0f172a/a78bfa/png?text=Loi+Ket+Noi+Khong+Day"),
+                List.of(
+                        PRIVATE_SEED_PREFIX + "brokenLED.jpg",
+                        PRIVATE_SEED_PREFIX + "LED 128x128.jpg"
+                ),
                 null
         );
 

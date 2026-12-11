@@ -711,6 +711,18 @@ public class StoreDataSeeder implements ApplicationRunner {
                                                 tags,
                                                 seededAny);
 
+                if (existingByName != null) {
+                        List<String> expectedGallery = List.of(thumbnailUrl);
+                        boolean mediaChanged = !thumbnailUrl.equals(existingByName.getThumbnailUrl())
+                                        || !expectedGallery.equals(existingByName.getGalleryUrls());
+                        if (mediaChanged) {
+                                existingByName.setThumbnailUrl(thumbnailUrl);
+                                existingByName.setGalleryUrls(expectedGallery);
+                                productRepository.save(existingByName);
+                                seededAny.set(true);
+                        }
+                }
+
                 var existingDetailOpt = subscriptionDetailRepository.findByProductId(product.getProductId());
                 if (existingDetailOpt.isPresent()) {
                         SubscriptionDetailEntity existingDetail = existingDetailOpt.get();

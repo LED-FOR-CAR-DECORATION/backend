@@ -132,24 +132,23 @@ class CommissionFlowDataSeederTest {
         matrixSizeConfig.addOption(CommissionPriceOptionEntity.builder()
                 .optionId(3L).optionCode("32x32").optionLabel("32x32").modifierType(ModifierType.FLAT_ADD).basePrice(BigDecimal.ZERO).isDefault(true).isActive(true).build());
         matrixSizeConfig.addOption(CommissionPriceOptionEntity.builder()
-                .optionId(4L).optionCode("32x64").optionLabel("32x64").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("30000.00")).isActive(true).build());
+                .optionId(4L).optionCode("32x64").optionLabel("32x64").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("10000.00")).isActive(true).build());
         matrixSizeConfig.addOption(CommissionPriceOptionEntity.builder()
-                .optionId(5L).optionCode("64x64").optionLabel("64x64").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("60000.00")).isActive(true).build());
+                .optionId(5L).optionCode("64x64").optionLabel("64x64").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("20000.00")).isActive(true).build());
 
         frameRangeConfig = CommissionPriceConfigEntity.builder()
                 .configId(3L).ruleKey("FRAME_RANGE").name("Frames")
-                .selectionType(SelectionType.SINGLE_SELECT).uiType(UiType.RADIO)
+                .selectionType(SelectionType.QUANTITY).uiType(UiType.NUMBER).minQuantity(2).maxQuantity(6)
                 .isSystem(true).isRequired(true).isActive(true).dependsOnOptionId(2L).options(new ArrayList<>()).build();
+        // A migrated database keeps the retired range options inactive in front of the per-frame unit option.
         frameRangeConfig.addOption(CommissionPriceOptionEntity.builder()
-                .optionId(6L).optionCode("1-5").optionLabel("1-5").modifierType(ModifierType.FLAT_ADD).basePrice(BigDecimal.ZERO).isDefault(true).isActive(true).build());
+                .optionId(6L).optionCode("1-5").optionLabel("1-5").modifierType(ModifierType.FLAT_ADD).basePrice(BigDecimal.ZERO).isActive(false).build());
         frameRangeConfig.addOption(CommissionPriceOptionEntity.builder()
-                .optionId(7L).optionCode("6-15").optionLabel("6-15").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("30000.00")).isActive(true).build());
-        frameRangeConfig.addOption(CommissionPriceOptionEntity.builder()
-                .optionId(8L).optionCode("16-30").optionLabel("16-30").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("60000.00")).isActive(true).build());
+                .optionId(7L).optionCode("FRAME_UNIT").optionLabel("Mỗi khung hình").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("5000.00")).isDefault(true).isActive(true).build());
 
         customTier = CommissionPricingTierEntity.builder()
                 .tierId(1L).tierCode("CUSTOM").name("Thiết Kế Tùy Chỉnh")
-                .basePrice(new BigDecimal("100000.00")).discountPercent(BigDecimal.ZERO)
+                .basePrice(new BigDecimal("10000.00")).discountPercent(BigDecimal.ZERO)
                 .maxRevisions(5).isCustom(true).isActive(true)
                 .includedOptions(new HashSet<>()).triggerOptions(new HashSet<>()).build();
     }
@@ -232,19 +231,18 @@ class CommissionFlowDataSeederTest {
 
         seeder.run(new DefaultApplicationArguments());
 
-        // 4 custom pricing rules seeded
+        // 3 custom pricing rules seeded (EXTRA_VARIANTS removed)
         ArgumentCaptor<CommissionPriceConfigEntity> ruleCaptor = ArgumentCaptor.forClass(CommissionPriceConfigEntity.class);
-        verify(configRepository, times(4)).save(ruleCaptor.capture());
+        verify(configRepository, times(3)).save(ruleCaptor.capture());
         assertThat(ruleCaptor.getAllValues())
                 .extracting(CommissionPriceConfigEntity::getRuleKey)
                 .containsExactly(
                         CommissionFlowDataSeeder.RULE_ADDON_EXTRAS,
-                        CommissionFlowDataSeeder.RULE_EXTRA_VARIANTS,
                         CommissionFlowDataSeeder.RULE_PALETTE_NOTES,
                         CommissionFlowDataSeeder.RULE_GIF_EXPORT_PROFILE
                 );
         assertThat(ruleCaptor.getAllValues()).allSatisfy(rule -> assertThat(rule.isSystem()).isFalse());
-        assertThat(ruleCaptor.getAllValues().get(3).getDependsOnOptionId()).isEqualTo(2L);
+        assertThat(ruleCaptor.getAllValues().get(2).getDependsOnOptionId()).isEqualTo(2L);
 
         // 10 Flow 3 commission requests seeded across statuses
         assertThat(createdCommissions).hasSize(10);
@@ -264,15 +262,28 @@ class CommissionFlowDataSeederTest {
                 );
 
         // Verify computed 4-stage pipeline price & snapshot JSON for PENDING_REVIEW (#1):
-        // Base = 100k + 30k (32x64) = 130k; +50% BASE (65k) + 25% BASE (32.5k) + 30k (6-15) + 35k (1 variant) = 292.5k;
-        // +20% SUBTOTAL (58.5k) = 351,000.00
+        // Base = 10k + 10k (32x64) = 20k; +50% BASE (10k) + 15% BASE (3k) + 4 frames x 5k (20k) = 53,000.00
         CommissionRequestEntity shiba = createdCommissions.get(0);
-        assertThat(shiba.getInitialPrice()).isEqualByComparingTo("351000.00");
+        assertThat(shiba.getInitialPrice()).isEqualByComparingTo("53000.00");
         assertThat(shiba.getAssignedStaffId()).isEqualTo(12L);
         JsonNode shibaJson = objectMapper.readTree(shiba.getPriceBreakdownJson());
-        assertThat(shibaJson.get("computedBaseBucket").decimalValue()).isEqualByComparingTo("130000.00");
-        assertThat(shibaJson.get("computedInitialPrice").decimalValue()).isEqualByComparingTo("351000.00");
-        assertThat(shibaJson.get("selections")).hasSize(6);
+        assertThat(shibaJson.get("computedBaseBucket").decimalValue()).isEqualByComparingTo("20000.00");
+        assertThat(shibaJson.get("computedInitialPrice").decimalValue()).isEqualByComparingTo("53000.00");
+        assertThat(shibaJson.get("selections")).hasSize(5);
+        JsonNode frameSelection = null;
+        for (JsonNode selection : shibaJson.get("selections")) {
+            if ("FRAME_RANGE".equals(selection.get("ruleKey").asText())) {
+                frameSelection = selection;
+            }
+        }
+        assertThat(frameSelection).isNotNull();
+        assertThat(frameSelection.get("quantity").asInt()).isEqualTo(4);
+        assertThat(frameSelection.get("computedLineAmount").decimalValue()).isEqualByComparingTo("20000.00");
+
+        // Only the multi-layer depth effect is seeded as an add-on
+        assertThat(ruleCaptor.getAllValues().get(0).getOptions())
+                .extracting(CommissionPriceOptionEntity::getOptionCode)
+                .containsExactly(CommissionFlowDataSeeder.ADDON_PARALLAX_EFFECT);
 
         // Verify PENDING_PAYMENT has active SePay session wired
         CommissionRequestEntity pendingPayment = createdCommissions.get(2);
@@ -317,8 +328,6 @@ class CommissionFlowDataSeederTest {
     void run_skipsWhenAlreadyPopulated() {
         CommissionPriceConfigEntity existingAddon = CommissionPriceConfigEntity.builder()
                 .configId(10L).ruleKey(CommissionFlowDataSeeder.RULE_ADDON_EXTRAS).options(List.of()).build();
-        CommissionPriceConfigEntity existingVariants = CommissionPriceConfigEntity.builder()
-                .configId(11L).ruleKey(CommissionFlowDataSeeder.RULE_EXTRA_VARIANTS).options(List.of()).build();
         CommissionPriceConfigEntity existingNotes = CommissionPriceConfigEntity.builder()
                 .configId(12L).ruleKey(CommissionFlowDataSeeder.RULE_PALETTE_NOTES).options(List.of()).build();
         CommissionPriceConfigEntity existingGif = CommissionPriceConfigEntity.builder()
@@ -326,7 +335,7 @@ class CommissionFlowDataSeederTest {
 
         when(configRepository.findActiveWithActiveOptions())
                 .thenReturn(List.of(formatTypeConfig, matrixSizeConfig, frameRangeConfig,
-                        existingAddon, existingVariants, existingNotes, existingGif));
+                        existingAddon, existingNotes, existingGif));
         when(tierRepository.findByIsCustomTrueAndIsActiveTrue()).thenReturn(Optional.of(customTier));
         when(commissionRequestRepository.count()).thenReturn(10L);
         when(commissionRequestRepository.existsByTitle(CommissionFlowDataSeeder.DEC_DAILY_SENTINEL_TITLE)).thenReturn(true);
@@ -336,6 +345,47 @@ class CommissionFlowDataSeederTest {
         verify(configRepository, never()).save(any());
         verify(commissionRequestRepository, never()).saveAndFlush(any());
         verifyNoInteractions(paymentSessionPort, submissionRepository, attachmentRepository, messageRepository);
+    }
+
+    @Test
+    @DisplayName("Flow 3 Seeder [N]: Retires the legacy source-file and commercial-licence add-ons, keeping the depth effect")
+    void run_retiresLegacyAddonOptions() {
+        CommissionPriceConfigEntity existingAddon = CommissionPriceConfigEntity.builder()
+                .configId(10L).ruleKey(CommissionFlowDataSeeder.RULE_ADDON_EXTRAS)
+                .description("Các tùy chọn nâng cao: hiệu ứng chiều sâu, tệp nguồn thiết kế hoặc bản quyền thương mại.")
+                .selectionType(SelectionType.MULTI_SELECT).uiType(UiType.CHECKBOX).isActive(true)
+                .options(new ArrayList<>()).build();
+        existingAddon.addOption(CommissionPriceOptionEntity.builder().optionId(20L).optionCode("PARALLAX_EFFECT")
+                .optionLabel("Hiệu ứng chiều sâu nhiều lớp").modifierType(ModifierType.BASE_PERCENT)
+                .basePrice(new BigDecimal("25.00")).isActive(true).build());
+        existingAddon.addOption(CommissionPriceOptionEntity.builder().optionId(21L).optionCode("SOURCE_FILE_ASEPRITE")
+                .optionLabel("Tệp nguồn thiết kế gốc").modifierType(ModifierType.FLAT_ADD)
+                .basePrice(new BigDecimal("30000.00")).isActive(true).build());
+        existingAddon.addOption(CommissionPriceOptionEntity.builder().optionId(22L).optionCode("COMMERCIAL_LICENSE")
+                .optionLabel("Bản quyền thương mại").modifierType(ModifierType.SUBTOTAL_PERCENT)
+                .basePrice(new BigDecimal("20.00")).isActive(true).build());
+
+        when(configRepository.findActiveWithActiveOptions())
+                .thenReturn(List.of(formatTypeConfig, matrixSizeConfig, frameRangeConfig, existingAddon));
+        when(configRepository.existsByRuleKeyIgnoreCase(anyString())).thenReturn(true);
+        when(configRepository.save(any(CommissionPriceConfigEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(tierRepository.findByIsCustomTrueAndIsActiveTrue()).thenReturn(Optional.of(customTier));
+        when(commissionRequestRepository.count()).thenReturn(10L);
+        when(commissionRequestRepository.existsByTitle(CommissionFlowDataSeeder.DEC_DAILY_SENTINEL_TITLE)).thenReturn(true);
+
+        seeder.run(new DefaultApplicationArguments());
+
+        verify(configRepository, atLeastOnce()).save(existingAddon);
+        assertThat(existingAddon.getOptions())
+                .filteredOn(CommissionPriceOptionEntity::isActive)
+                .extracting(CommissionPriceOptionEntity::getOptionCode)
+                .containsExactly("PARALLAX_EFFECT");
+        assertThat(existingAddon.getDescription()).doesNotContain("bản quyền");
+
+        // A second run changes nothing
+        clearInvocations(configRepository);
+        seeder.run(new DefaultApplicationArguments());
+        verify(configRepository, never()).save(existingAddon);
     }
 
     @Test
@@ -412,5 +462,12 @@ class CommissionFlowDataSeederTest {
         assertThat(days).hasSize(maxDay);
         assertThat(days.get(0)).isEqualTo(1);
         assertThat(days.get(days.size() - 1)).isEqualTo(maxDay);
+
+        ArgumentCaptor<CommissionSubmissionEntity> decSubCaptor = ArgumentCaptor.forClass(CommissionSubmissionEntity.class);
+        verify(submissionRepository, atLeastOnce()).saveAndFlush(decSubCaptor.capture());
+        assertThat(decSubCaptor.getAllValues())
+                .filteredOn(sub -> sub.getStatus() == CommissionSubmissionStatus.CUSTOMER_ACCEPTED)
+                .extracting(CommissionSubmissionEntity::getImageUrl)
+                .allSatisfy(url -> assertThat(url).startsWith("commissions/seed/"));
     }
 }
