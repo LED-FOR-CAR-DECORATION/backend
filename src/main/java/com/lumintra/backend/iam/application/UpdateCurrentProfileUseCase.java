@@ -43,6 +43,7 @@ public class UpdateCurrentProfileUseCase {
             throw new AccessDeniedException("Account is not active.");
 
         List<String> roles;
+        String cover;
         if (account.getAccountType() == AccountType.CUSTOMER) {
             var profile =
                     customers
@@ -54,6 +55,7 @@ public class UpdateCurrentProfileUseCase {
             profile.setAvatarUrl(request.avatar());
             profile.setUpdatedAt(Instant.now());
             customers.saveAndFlush(profile);
+            cover = profile.getCoverUrl();
             roles = List.of("CUSTOMER");
         } else if (account.getAccountType() == AccountType.EMPLOYEE) {
             var profile =
@@ -72,11 +74,12 @@ public class UpdateCurrentProfileUseCase {
             profile.setAvatarUrl(request.avatar());
             profile.setUpdatedAt(Instant.now());
             employees.saveAndFlush(profile);
+            cover = profile.getCoverUrl();
         } else {
             throw new AccessDeniedException("Unsupported account type.");
         }
         String avatar = request.avatar() == null ? account.getAvatarUrl() : request.avatar();
         return new CurrentProfileResponse(
-                id, request.name(), account.getEmail(), request.phone(), avatar, roles);
+                id, request.name(), account.getEmail(), request.phone(), avatar, cover, roles);
     }
 }

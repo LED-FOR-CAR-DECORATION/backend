@@ -51,7 +51,7 @@ class UpdateUserProfileControllerTest {
                                 "user@example.com",
                                 "+84901234567",
                                 "https://example.com/avatar.png",
-                                List.of("CUSTOMER")));
+                                null, List.of("CUSTOMER")));
         mvc.perform(
                         put("/api/users/me")
                                 .with(user("42").roles("CUSTOMER"))
@@ -79,7 +79,7 @@ class UpdateUserProfileControllerTest {
                                 "staff@example.com",
                                 null,
                                 null,
-                                List.of("MANAGER")));
+                                null, List.of("MANAGER")));
         mvc.perform(
                         put("/api/users/me")
                                 .with(user("7").roles("MANAGER"))
@@ -157,7 +157,7 @@ class UpdateUserProfileControllerTest {
         when(useCase.execute(eq("42"), any()))
                 .thenReturn(
                         new CurrentProfileResponse(
-                                42L, "An", "user@example.com", null, null, List.of("CUSTOMER")));
+                                42L, "An", "user@example.com", null, null, null, List.of("CUSTOMER")));
         mvc.perform(
                         put("/api/users/me?accountId=99")
                                 .with(user("42"))
