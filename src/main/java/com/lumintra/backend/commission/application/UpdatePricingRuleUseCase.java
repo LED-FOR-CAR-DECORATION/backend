@@ -35,8 +35,9 @@ import java.util.stream.Collectors;
  *
  * <p>System rules: name, description, display order and option label / price / modifier / active flag /
  * display order are editable, and the rule itself and any of its options (seeded ones included) can be
- * soft-deleted; the rule code, selection type, UI type, base flag, quantity bounds, required flag and
- * dependency are locked (409).
+ * soft-deleted; the rule code, selection type, UI type, base flag, required flag and dependency are locked
+ * (409). Quantity bounds stay editable on system QUANTITY rules (the per-frame frame count) and are locked on
+ * the others.
  *
  * <p>Custom rules: everything except the rule code and selection type is editable, including a multi-level
  * acyclic dependency (max depth {@value PricingInvariantValidator#MAX_DEPENDENCY_DEPTH}).
@@ -123,17 +124,19 @@ public class UpdatePricingRuleUseCase {
     }
 
     private void rejectSystemLockedChanges(CommissionPriceConfigEntity rule, UpdatePricingRuleRequest request) {
+        // Quantity bounds of a system QUANTITY rule (for example the frame count) stay editable.
+        boolean quantityRule = rule.getSelectionType() == SelectionType.QUANTITY;
         boolean locked = (request.uiType() != null && request.uiType() != rule.getUiType())
                 || (request.isBasePrice() != null && request.isBasePrice() != rule.isBasePrice())
-                || (request.minQuantity() != null && !request.minQuantity().equals(rule.getMinQuantity()))
-                || (request.maxQuantity() != null && !request.maxQuantity().equals(rule.getMaxQuantity()))
+                || (!quantityRule && request.minQuantity() != null && !request.minQuantity().equals(rule.getMinQuantity()))
+                || (!quantityRule && request.maxQuantity() != null && !request.maxQuantity().equals(rule.getMaxQuantity()))
                 || (request.isRequired() != null && request.isRequired() != rule.isRequired())
                 || (request.dependsOnOptionId() != null
                         && !request.dependsOnOptionId().equals(rule.getDependsOnOptionId()))
                 || (Boolean.TRUE.equals(request.clearDependsOnOption()) && rule.getDependsOnOptionId() != null);
         if (locked) {
             throw new SystemRuleLockedException(
-                    "Tiêu chí hệ thống chỉ cho sửa tên, mô tả, thứ tự hiển thị và phương án.");
+                    "Tiêu chí hệ thống chỉ cho sửa tên, mô tả, thứ tự hiển thị, phương án và giới hạn số lượng.");
         }
     }
 
@@ -148,6 +151,16 @@ public class UpdatePricingRuleUseCase {
         if (request.displayOrder() != null) {
             rule.setDisplayOrder(request.displayOrder());
         }
+        // Custom rules take any bounds (the validator rejects them on non-QUANTITY rules); system rules only
+        // when they are QUANTITY rules, as rejectSystemLockedChanges already checked.
+        if (!rule.isSystem() || rule.getSelectionType() == SelectionType.QUANTITY) {
+            if (request.minQuantity() != null) {
+                rule.setMinQuantity(request.minQuantity());
+            }
+            if (request.maxQuantity() != null) {
+                rule.setMaxQuantity(request.maxQuantity());
+            }
+        }
         if (rule.isSystem()) {
             return;
         }
@@ -156,12 +169,6 @@ public class UpdatePricingRuleUseCase {
         }
         if (request.isBasePrice() != null) {
             rule.setBasePrice(request.isBasePrice());
-        }
-        if (request.minQuantity() != null) {
-            rule.setMinQuantity(request.minQuantity());
-        }
-        if (request.maxQuantity() != null) {
-            rule.setMaxQuantity(request.maxQuantity());
         }
         if (request.isRequired() != null) {
             rule.setRequired(request.isRequired());

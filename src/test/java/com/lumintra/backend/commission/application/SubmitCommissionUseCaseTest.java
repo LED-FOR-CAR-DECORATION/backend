@@ -706,6 +706,45 @@ class SubmitCommissionUseCaseTest {
     }
 
     @Test
+    @DisplayName("CMS-03 [N/A]: Per-frame FRAME_RANGE prices the typed frame count and rejects counts outside 2-6")
+    void submitCommission_perFrameFrameCount_pricesFramesAndRejectsOutOfRange() {
+        CommissionPriceConfigEntity frameCountConfig = CommissionPriceConfigEntity.builder()
+                .configId(3L).ruleKey("FRAME_RANGE").name("Số lượng khung hình")
+                .selectionType(SelectionType.QUANTITY).uiType(UiType.NUMBER)
+                .minQuantity(2).maxQuantity(6).isRequired(true).isSystem(true).isActive(true)
+                .dependsOnOptionId(11L).options(new ArrayList<>()).build();
+        frameCountConfig.getOptions().add(CommissionPriceOptionEntity.builder()
+                .optionId(35L).config(frameCountConfig).optionCode("FRAME_UNIT").optionLabel("Mỗi khung hình")
+                .modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("5000.00")).isDefault(true).isActive(true)
+                .build());
+        when(configRepository.findActiveWithActiveOptions())
+                .thenReturn(List.of(formatTypeConfig, matrixSizeConfig, frameCountConfig));
+        when(tierRepository.findActiveWithIncludedOptionsByTierCode("CUSTOM")).thenReturn(Optional.of(customTier));
+        when(staffAutoAssignmentService.assignNextAvailableStaff()).thenReturn(3L);
+        stubSaveCommission(777L);
+
+        java.util.function.IntFunction<SubmitCommissionRequest> withFrames = frames -> new SubmitCommissionRequest(
+                "Frames", "Desc", "CUSTOM",
+                List.of(
+                        new SelectedOptionItem(1L, List.of(11L), null, null),
+                        new SelectedOptionItem(2L, List.of(20L), null, null),
+                        new SelectedOptionItem(3L, List.of(), frames, null)
+                ),
+                List.of()
+        );
+
+        // 100,000 base + 50% animated (50,000) + 4 frames x 5,000 (20,000) = 170,000
+        CustomerCommissionDetailResponse response = useCase.execute(42L, withFrames.apply(4));
+        assertThat(response.initialPrice()).isEqualByComparingTo("170000.00");
+
+        for (int frames : new int[] {1, 7}) {
+            assertThatThrownBy(() -> useCase.execute(42L, withFrames.apply(frames)))
+                    .isInstanceOf(InvalidCommissionRuleSelectionException.class)
+                    .hasMessageContaining("between 2 and 6");
+        }
+    }
+
+    @Test
     @DisplayName("CMS-03 UTCID10 [A]: QUANTITY out of bounds, missing required MATRIX_SIZE, and untrusted URL throw appropriate exceptions")
     void submitCommission_quantityBoundsMissingRequiredAndBadUrl_throwExceptions() {
         CommissionPriceConfigEntity variantConfig = CommissionPriceConfigEntity.builder()

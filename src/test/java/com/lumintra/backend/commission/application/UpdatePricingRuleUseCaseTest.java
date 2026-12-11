@@ -203,6 +203,32 @@ class UpdatePricingRuleUseCaseTest {
         }
 
         @Test
+        void editsFrameCountBoundsAndUnitPriceOfTheSystemQuantityRule() {
+            CommissionPriceConfigEntity rule = rule(3L, "FRAME_RANGE", true, SelectionType.QUANTITY, UiType.NUMBER);
+            rule.setMinQuantity(2);
+            rule.setMaxQuantity(6);
+            option(rule, 31L, "FRAME_UNIT", ModifierType.FLAT_ADD, "5000");
+
+            useCase.execute(3L, patch().minQuantity(3).maxQuantity(8)
+                    .options(List.of(UpdatePricingRuleRequest.OptionUpdate.builder()
+                            .optionId(31L).basePrice(new BigDecimal("7000")).build()))
+                    .build());
+
+            assertThat(rule.getMinQuantity()).isEqualTo(3);
+            assertThat(rule.getMaxQuantity()).isEqualTo(8);
+            assertThat(rule.getOptions().get(0).getBasePrice()).isEqualByComparingTo("7000");
+            assertThatThrownBy(() -> useCase.execute(3L, patch().minQuantity(9).build()))
+                    .isInstanceOf(InvalidRuleConfigurationException.class);
+        }
+
+        @Test
+        void keepsQuantityBoundsLockedOnSystemChoiceRules() {
+            formatRule();
+            assertThatThrownBy(() -> useCase.execute(2L, patch().minQuantity(1).build()))
+                    .isInstanceOf(SystemRuleLockedException.class);
+        }
+
+        @Test
         void deactivatesAndDeletesAnUnusedSystemRule() {
             CommissionPriceConfigEntity rule = formatRule();
             useCase.execute(2L, patch().isActive(false).build());

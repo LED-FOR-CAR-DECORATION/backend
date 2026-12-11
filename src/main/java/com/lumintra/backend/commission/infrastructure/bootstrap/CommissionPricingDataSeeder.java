@@ -2,6 +2,7 @@ package com.lumintra.backend.commission.infrastructure.bootstrap;
 
 import com.lumintra.backend.commission.domain.model.ModifierType;
 import com.lumintra.backend.commission.domain.model.SelectionType;
+import com.lumintra.backend.commission.domain.model.SystemPricingRules;
 import com.lumintra.backend.commission.domain.model.UiType;
 import com.lumintra.backend.commission.domain.service.PricingInvariantValidator;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceConfigEntity;
@@ -35,6 +36,12 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
     private static final BigDecimal LEGACY_CUSTOM_BASE_PRICE = new BigDecimal("100000.00");
     private static final BigDecimal LEGACY_MEDIUM_PRICE = new BigDecimal("30000.00");
     private static final BigDecimal LEGACY_LARGE_PRICE = new BigDecimal("60000.00");
+    static final String FRAME_UNIT_OPTION_CODE = "FRAME_UNIT";
+    static final int DEFAULT_MIN_FRAMES = 2;
+    static final int DEFAULT_MAX_FRAMES = 6;
+    static final BigDecimal DEFAULT_FRAME_UNIT_PRICE = new BigDecimal("5000.00");
+    private static final String FRAME_RULE_NAME = "Số lượng khung hình";
+    private static final String FRAME_RULE_DESCRIPTION = "Số khung hình chuyển động cho thiết kế ảnh động, tính giá theo từng khung hình.";
 
     private final CommissionPriceConfigRepository configRepository;
     private final CommissionPriceOptionRepository optionRepository;
@@ -46,6 +53,7 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (configRepository.count() > 0 && tierRepository.count() > 0) {
             syncLegacyStarterPricesIfNeeded();
+            migrateFrameRangeToPerFrameQuantity();
             log.info("Commission pricing data already seeded. Skipping starter blueprint creation.");
             return;
         }
@@ -146,54 +154,24 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
         invariantValidator.validateRule(matrixSizeConfig);
         configRepository.save(matrixSizeConfig);
 
-        // 3. System Rule: FRAME_RANGE (Conditional on ANIMATED_GIF)
+        // 3. System Rule: FRAME_RANGE (Conditional on ANIMATED_GIF): customer enters a frame count, priced per frame
         CommissionPriceConfigEntity frameRangeConfig = CommissionPriceConfigEntity.builder()
-                .ruleKey("FRAME_RANGE")
-                .name("Số lượng khung hình")
-                .description("Số lượng khung hình chuyển động cho thiết kế ảnh động")
-                .selectionType(SelectionType.SINGLE_SELECT)
-                .uiType(UiType.RADIO)
+                .ruleKey(SystemPricingRules.FRAME_RANGE)
+                .name(FRAME_RULE_NAME)
+                .description(FRAME_RULE_DESCRIPTION)
+                .selectionType(SelectionType.QUANTITY)
+                .uiType(UiType.NUMBER)
                 .isBasePrice(false)
                 .isRequired(true)
                 .isSystem(true)
                 .isActive(true)
+                .minQuantity(DEFAULT_MIN_FRAMES)
+                .maxQuantity(DEFAULT_MAX_FRAMES)
                 .displayOrder(3)
                 .dependsOnOptionId(savedAnimatedGif.getOptionId())
                 .build();
 
-        CommissionPriceOptionEntity frame1To5Option = CommissionPriceOptionEntity.builder()
-                .optionCode("1-5")
-                .optionLabel("1 - 5 Khung hình (Ngắn)")
-                .modifierType(ModifierType.FLAT_ADD)
-                .basePrice(new BigDecimal("0.00"))
-                .isDefault(true)
-                .isActive(true)
-                .displayOrder(1)
-                .build();
-
-        CommissionPriceOptionEntity frame6To15Option = CommissionPriceOptionEntity.builder()
-                .optionCode("6-15")
-                .optionLabel("6 - 15 Khung hình (Trung bình)")
-                .modifierType(ModifierType.FLAT_ADD)
-                .basePrice(STARTER_MEDIUM_PRICE)
-                .isDefault(false)
-                .isActive(true)
-                .displayOrder(2)
-                .build();
-
-        CommissionPriceOptionEntity frame16To30Option = CommissionPriceOptionEntity.builder()
-                .optionCode("16-30")
-                .optionLabel("16 - 30 Khung hình (Dài)")
-                .modifierType(ModifierType.FLAT_ADD)
-                .basePrice(STARTER_LARGE_PRICE)
-                .isDefault(false)
-                .isActive(true)
-                .displayOrder(3)
-                .build();
-
-        frameRangeConfig.addOption(frame1To5Option);
-        frameRangeConfig.addOption(frame6To15Option);
-        frameRangeConfig.addOption(frame16To30Option);
+        frameRangeConfig.addOption(newFrameUnitOption());
         invariantValidator.validateRule(frameRangeConfig);
         configRepository.save(frameRangeConfig);
 
@@ -231,8 +209,6 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
 
         updateRuleOptionPriceIfLegacy("MATRIX_SIZE", "32x64", LEGACY_MEDIUM_PRICE, STARTER_MEDIUM_PRICE);
         updateRuleOptionPriceIfLegacy("MATRIX_SIZE", "64x64", LEGACY_LARGE_PRICE, STARTER_LARGE_PRICE);
-        updateRuleOptionPriceIfLegacy("FRAME_RANGE", "6-15", LEGACY_MEDIUM_PRICE, STARTER_MEDIUM_PRICE);
-        updateRuleOptionPriceIfLegacy("FRAME_RANGE", "16-30", LEGACY_LARGE_PRICE, STARTER_LARGE_PRICE);
     }
 
     private void updateRuleOptionPriceIfLegacy(
@@ -254,5 +230,56 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
                 configRepository.save(config);
             }
         });
+    }
+
+    /**
+     * Older databases seeded FRAME_RANGE as a SINGLE_SELECT of frame ranges (1-5 / 6-15 / 16-30). Converts it in
+     * place to a QUANTITY rule priced per frame so existing commissions keep pointing at the same rule. The old
+     * range options are soft-deleted (their snapshots stay in past commissions). Idempotent: does nothing once
+     * the rule is already a QUANTITY rule.
+     */
+    private void migrateFrameRangeToPerFrameQuantity() {
+        configRepository.findByRuleKey(SystemPricingRules.FRAME_RANGE).ifPresent(rule -> {
+            if (rule.getSelectionType() == SelectionType.QUANTITY) {
+                return;
+            }
+            rule.getOptions().forEach(option -> {
+                option.setActive(false);
+                option.setDefault(false);
+            });
+            rule.setSelectionType(SelectionType.QUANTITY);
+            rule.setUiType(UiType.NUMBER);
+            rule.setBasePrice(false);
+            rule.setMinQuantity(DEFAULT_MIN_FRAMES);
+            rule.setMaxQuantity(DEFAULT_MAX_FRAMES);
+            rule.setDescription(FRAME_RULE_DESCRIPTION);
+
+            CommissionPriceOptionEntity unit = rule.getOptions().stream()
+                    .filter(option -> FRAME_UNIT_OPTION_CODE.equalsIgnoreCase(option.getOptionCode()))
+                    .findFirst()
+                    .orElse(null);
+            if (unit == null) {
+                rule.addOption(newFrameUnitOption());
+            } else {
+                unit.setActive(true);
+                unit.setDefault(true);
+            }
+            invariantValidator.validateRule(rule);
+            configRepository.save(rule);
+            log.info("Migrated FRAME_RANGE pricing rule to a per-frame QUANTITY rule [{}-{} frames, {} VND/frame].",
+                    DEFAULT_MIN_FRAMES, DEFAULT_MAX_FRAMES, DEFAULT_FRAME_UNIT_PRICE);
+        });
+    }
+
+    private static CommissionPriceOptionEntity newFrameUnitOption() {
+        return CommissionPriceOptionEntity.builder()
+                .optionCode(FRAME_UNIT_OPTION_CODE)
+                .optionLabel("Mỗi khung hình")
+                .modifierType(ModifierType.FLAT_ADD)
+                .basePrice(DEFAULT_FRAME_UNIT_PRICE)
+                .isDefault(true)
+                .isActive(true)
+                .displayOrder(1)
+                .build();
     }
 }

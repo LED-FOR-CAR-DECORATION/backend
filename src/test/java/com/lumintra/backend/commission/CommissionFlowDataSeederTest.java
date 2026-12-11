@@ -138,14 +138,13 @@ class CommissionFlowDataSeederTest {
 
         frameRangeConfig = CommissionPriceConfigEntity.builder()
                 .configId(3L).ruleKey("FRAME_RANGE").name("Frames")
-                .selectionType(SelectionType.SINGLE_SELECT).uiType(UiType.RADIO)
+                .selectionType(SelectionType.QUANTITY).uiType(UiType.NUMBER).minQuantity(2).maxQuantity(6)
                 .isSystem(true).isRequired(true).isActive(true).dependsOnOptionId(2L).options(new ArrayList<>()).build();
+        // A migrated database keeps the retired range options inactive in front of the per-frame unit option.
         frameRangeConfig.addOption(CommissionPriceOptionEntity.builder()
-                .optionId(6L).optionCode("1-5").optionLabel("1-5").modifierType(ModifierType.FLAT_ADD).basePrice(BigDecimal.ZERO).isDefault(true).isActive(true).build());
+                .optionId(6L).optionCode("1-5").optionLabel("1-5").modifierType(ModifierType.FLAT_ADD).basePrice(BigDecimal.ZERO).isActive(false).build());
         frameRangeConfig.addOption(CommissionPriceOptionEntity.builder()
-                .optionId(7L).optionCode("6-15").optionLabel("6-15").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("10000.00")).isActive(true).build());
-        frameRangeConfig.addOption(CommissionPriceOptionEntity.builder()
-                .optionId(8L).optionCode("16-30").optionLabel("16-30").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("20000.00")).isActive(true).build());
+                .optionId(7L).optionCode("FRAME_UNIT").optionLabel("Mỗi khung hình").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("5000.00")).isDefault(true).isActive(true).build());
 
         customTier = CommissionPricingTierEntity.builder()
                 .tierId(1L).tierCode("CUSTOM").name("Thiết Kế Tùy Chỉnh")
@@ -263,15 +262,28 @@ class CommissionFlowDataSeederTest {
                 );
 
         // Verify computed 4-stage pipeline price & snapshot JSON for PENDING_REVIEW (#1):
-        // Base = 10k + 10k (32x64) = 20k; +50% BASE (10k) + 15% BASE (3k) + 10k (6-15) = 43k;
-        // +15% SUBTOTAL (6.45k) = 49,450.00
+        // Base = 10k + 10k (32x64) = 20k; +50% BASE (10k) + 15% BASE (3k) + 4 frames x 5k (20k) = 53,000.00
         CommissionRequestEntity shiba = createdCommissions.get(0);
-        assertThat(shiba.getInitialPrice()).isEqualByComparingTo("49450.00");
+        assertThat(shiba.getInitialPrice()).isEqualByComparingTo("53000.00");
         assertThat(shiba.getAssignedStaffId()).isEqualTo(12L);
         JsonNode shibaJson = objectMapper.readTree(shiba.getPriceBreakdownJson());
         assertThat(shibaJson.get("computedBaseBucket").decimalValue()).isEqualByComparingTo("20000.00");
-        assertThat(shibaJson.get("computedInitialPrice").decimalValue()).isEqualByComparingTo("49450.00");
+        assertThat(shibaJson.get("computedInitialPrice").decimalValue()).isEqualByComparingTo("53000.00");
         assertThat(shibaJson.get("selections")).hasSize(5);
+        JsonNode frameSelection = null;
+        for (JsonNode selection : shibaJson.get("selections")) {
+            if ("FRAME_RANGE".equals(selection.get("ruleKey").asText())) {
+                frameSelection = selection;
+            }
+        }
+        assertThat(frameSelection).isNotNull();
+        assertThat(frameSelection.get("quantity").asInt()).isEqualTo(4);
+        assertThat(frameSelection.get("computedLineAmount").decimalValue()).isEqualByComparingTo("20000.00");
+
+        // Only the multi-layer depth effect is seeded as an add-on
+        assertThat(ruleCaptor.getAllValues().get(0).getOptions())
+                .extracting(CommissionPriceOptionEntity::getOptionCode)
+                .containsExactly(CommissionFlowDataSeeder.ADDON_PARALLAX_EFFECT);
 
         // Verify PENDING_PAYMENT has active SePay session wired
         CommissionRequestEntity pendingPayment = createdCommissions.get(2);
@@ -333,6 +345,47 @@ class CommissionFlowDataSeederTest {
         verify(configRepository, never()).save(any());
         verify(commissionRequestRepository, never()).saveAndFlush(any());
         verifyNoInteractions(paymentSessionPort, submissionRepository, attachmentRepository, messageRepository);
+    }
+
+    @Test
+    @DisplayName("Flow 3 Seeder [N]: Retires the legacy source-file and commercial-licence add-ons, keeping the depth effect")
+    void run_retiresLegacyAddonOptions() {
+        CommissionPriceConfigEntity existingAddon = CommissionPriceConfigEntity.builder()
+                .configId(10L).ruleKey(CommissionFlowDataSeeder.RULE_ADDON_EXTRAS)
+                .description("Các tùy chọn nâng cao: hiệu ứng chiều sâu, tệp nguồn thiết kế hoặc bản quyền thương mại.")
+                .selectionType(SelectionType.MULTI_SELECT).uiType(UiType.CHECKBOX).isActive(true)
+                .options(new ArrayList<>()).build();
+        existingAddon.addOption(CommissionPriceOptionEntity.builder().optionId(20L).optionCode("PARALLAX_EFFECT")
+                .optionLabel("Hiệu ứng chiều sâu nhiều lớp").modifierType(ModifierType.BASE_PERCENT)
+                .basePrice(new BigDecimal("25.00")).isActive(true).build());
+        existingAddon.addOption(CommissionPriceOptionEntity.builder().optionId(21L).optionCode("SOURCE_FILE_ASEPRITE")
+                .optionLabel("Tệp nguồn thiết kế gốc").modifierType(ModifierType.FLAT_ADD)
+                .basePrice(new BigDecimal("30000.00")).isActive(true).build());
+        existingAddon.addOption(CommissionPriceOptionEntity.builder().optionId(22L).optionCode("COMMERCIAL_LICENSE")
+                .optionLabel("Bản quyền thương mại").modifierType(ModifierType.SUBTOTAL_PERCENT)
+                .basePrice(new BigDecimal("20.00")).isActive(true).build());
+
+        when(configRepository.findActiveWithActiveOptions())
+                .thenReturn(List.of(formatTypeConfig, matrixSizeConfig, frameRangeConfig, existingAddon));
+        when(configRepository.existsByRuleKeyIgnoreCase(anyString())).thenReturn(true);
+        when(configRepository.save(any(CommissionPriceConfigEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(tierRepository.findByIsCustomTrueAndIsActiveTrue()).thenReturn(Optional.of(customTier));
+        when(commissionRequestRepository.count()).thenReturn(10L);
+        when(commissionRequestRepository.existsByTitle(CommissionFlowDataSeeder.DEC_DAILY_SENTINEL_TITLE)).thenReturn(true);
+
+        seeder.run(new DefaultApplicationArguments());
+
+        verify(configRepository, atLeastOnce()).save(existingAddon);
+        assertThat(existingAddon.getOptions())
+                .filteredOn(CommissionPriceOptionEntity::isActive)
+                .extracting(CommissionPriceOptionEntity::getOptionCode)
+                .containsExactly("PARALLAX_EFFECT");
+        assertThat(existingAddon.getDescription()).doesNotContain("bản quyền");
+
+        // A second run changes nothing
+        clearInvocations(configRepository);
+        seeder.run(new DefaultApplicationArguments());
+        verify(configRepository, never()).save(existingAddon);
     }
 
     @Test

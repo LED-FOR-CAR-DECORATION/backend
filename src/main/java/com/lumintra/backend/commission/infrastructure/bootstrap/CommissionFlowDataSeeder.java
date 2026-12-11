@@ -12,6 +12,7 @@ import com.lumintra.backend.commission.domain.model.CommissionStatus;
 import com.lumintra.backend.commission.domain.model.CommissionSubmissionStatus;
 import com.lumintra.backend.commission.domain.model.ModifierType;
 import com.lumintra.backend.commission.domain.model.SelectionType;
+import com.lumintra.backend.commission.domain.model.SystemPricingRules;
 import com.lumintra.backend.commission.domain.model.UiType;
 import com.lumintra.backend.commission.domain.service.PricingInvariantValidator;
 import com.lumintra.backend.commission.domain.service.PricingInvariantValidator.ModifierCalculationResult;
@@ -61,6 +62,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Seeds Flow 3 (Commission) custom pricing rules and end-to-end sample commission tickets
@@ -78,6 +80,13 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
     public static final String RULE_EXTRA_VARIANTS = "EXTRA_VARIANTS";
     public static final String RULE_PALETTE_NOTES = "PALETTE_NOTES";
     public static final String RULE_GIF_EXPORT_PROFILE = "GIF_EXPORT_PROFILE";
+    public static final String RULE_FRAME_COUNT = SystemPricingRules.FRAME_RANGE;
+    public static final String ADDON_PARALLAX_EFFECT = "PARALLAX_EFFECT";
+    static final Set<String> LEGACY_ADDON_OPTION_CODES = Set.of("SOURCE_FILE_ASEPRITE", "COMMERCIAL_LICENSE");
+    private static final String ADDON_EXTRAS_DESCRIPTION =
+            "Tùy chọn nâng cao: hiệu ứng chiều sâu nhiều lớp cho tác phẩm.";
+    private static final String LEGACY_ADDON_EXTRAS_DESCRIPTION =
+            "Các tùy chọn nâng cao: hiệu ứng chiều sâu, tệp nguồn thiết kế hoặc bản quyền thương mại.";
 
     private static final String PRIVATE_SEED_PREFIX = "commissions/seed/";
     public static final String DEC_DAILY_SENTINEL_TITLE = "Cá Koi Ánh Trăng Tuần Hoàn";
@@ -178,7 +187,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         CommissionPriceConfigEntity addonExtras = CommissionPriceConfigEntity.createCustom(
                 RULE_ADDON_EXTRAS,
                 "Tiện ích bổ sung",
-                "Các tùy chọn nâng cao: hiệu ứng chiều sâu, tệp nguồn thiết kế hoặc bản quyền thương mại.",
+                ADDON_EXTRAS_DESCRIPTION,
                 SelectionType.MULTI_SELECT,
                 UiType.CHECKBOX,
                 false,
@@ -188,24 +197,17 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 4,
                 null,
                 List.of(
-                        CommissionPriceOptionEntity.create("PARALLAX_EFFECT", "Hiệu ứng chiều sâu nhiều lớp",
-                                ModifierType.BASE_PERCENT, new BigDecimal("15.00"), false, 1),
-                        CommissionPriceOptionEntity.create("SOURCE_FILE_ASEPRITE", "Tệp nguồn thiết kế gốc",
-                                ModifierType.FLAT_ADD, new BigDecimal("10000.00"), false, 2),
-                        CommissionPriceOptionEntity.create("COMMERCIAL_LICENSE", "Bản quyền thương mại",
-                                ModifierType.SUBTOTAL_PERCENT, new BigDecimal("15.00"), false, 3)
+                        CommissionPriceOptionEntity.create(ADDON_PARALLAX_EFFECT, "Hiệu ứng chiều sâu nhiều lớp",
+                                ModifierType.BASE_PERCENT, new BigDecimal("15.00"), false, 1)
                 )
         );
         saveCustomRuleIfMissing(addonExtras, null, configsByKey);
         syncLegacyCustomOptionPrices(RULE_ADDON_EXTRAS, Map.of(
-                "PARALLAX_EFFECT", new BigDecimal("15.00"),
-                "SOURCE_FILE_ASEPRITE", new BigDecimal("10000.00"),
-                "COMMERCIAL_LICENSE", new BigDecimal("15.00")
+                "PARALLAX_EFFECT", new BigDecimal("15.00")
         ), Map.of(
-                "PARALLAX_EFFECT", new BigDecimal("25.00"),
-                "SOURCE_FILE_ASEPRITE", new BigDecimal("30000.00"),
-                "COMMERCIAL_LICENSE", new BigDecimal("20.00")
+                "PARALLAX_EFFECT", new BigDecimal("25.00")
         ), configsByKey);
+        retireLegacyAddonOptions(configsByKey);
 
         deactivateLegacyExtraVariantsRule(configsByKey);
 
@@ -311,6 +313,35 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         }
     }
 
+    /**
+     * Older databases seeded ADDON_EXTRAS with a source-file and a commercial-licence option. Only the
+     * multi-layer depth effect is offered now, so the other seeded options are soft-deleted (past commission
+     * snapshots keep their lines). Idempotent.
+     */
+    private void retireLegacyAddonOptions(Map<String, CommissionPriceConfigEntity> configsByKey) {
+        String key = RULE_ADDON_EXTRAS.toUpperCase(Locale.ROOT);
+        CommissionPriceConfigEntity addons = configsByKey.get(key);
+        if (addons == null || addons.getOptions() == null) {
+            return;
+        }
+        boolean changed = false;
+        for (CommissionPriceOptionEntity option : addons.getOptions()) {
+            if (option.isActive() && option.getOptionCode() != null
+                    && LEGACY_ADDON_OPTION_CODES.contains(option.getOptionCode().toUpperCase(Locale.ROOT))) {
+                option.setActive(false);
+                option.setDefault(false);
+                changed = true;
+            }
+        }
+        if (changed) {
+            if (addons.getDescription() != null && addons.getDescription().equals(LEGACY_ADDON_EXTRAS_DESCRIPTION)) {
+                addons.setDescription(ADDON_EXTRAS_DESCRIPTION);
+            }
+            configsByKey.put(key, configRepository.save(addons));
+            log.info("Retired legacy ADDON_EXTRAS options {}.", LEGACY_ADDON_OPTION_CODES);
+        }
+    }
+
     private void saveCustomRuleIfMissing(
             CommissionPriceConfigEntity candidate,
             CommissionPriceOptionEntity parentOption,
@@ -348,8 +379,8 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 ctx.buildBreakdown(
                         ctx.single("FORMAT_TYPE", "ANIMATED_GIF"),
                         ctx.single("MATRIX_SIZE", "32x64"),
-                        ctx.single("FRAME_RANGE", "6-15"),
-                        ctx.multi(RULE_ADDON_EXTRAS, List.of("PARALLAX_EFFECT", "COMMERCIAL_LICENSE")),
+                        ctx.quantity(RULE_FRAME_COUNT, 4),
+                        ctx.multi(RULE_ADDON_EXTRAS, List.of(ADDON_PARALLAX_EFFECT)),
                         ctx.text(RULE_PALETTE_NOTES, "#00FFCC xanh ngọc sáng, #FF00AA hồng cánh sen rực")
                 )
         );
@@ -370,8 +401,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 0,
                 ctx.buildBreakdown(
                         ctx.single("FORMAT_TYPE", "STATIC_IMAGE"),
-                        ctx.single("MATRIX_SIZE", "64x64"),
-                        ctx.multi(RULE_ADDON_EXTRAS, List.of("SOURCE_FILE_ASEPRITE"))
+                        ctx.single("MATRIX_SIZE", "64x64")
                 )
         );
         attachReferences(pendingForReject.getCommissionId(), List.of(
@@ -391,7 +421,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 ctx.buildBreakdown(
                         ctx.single("FORMAT_TYPE", "ANIMATED_GIF"),
                         ctx.single("MATRIX_SIZE", "32x32"),
-                        ctx.single("FRAME_RANGE", "1-5"),
+                        ctx.quantity(RULE_FRAME_COUNT, 3),
                         ctx.single(RULE_GIF_EXPORT_PROFILE, "STANDARD_30FPS")
                 )
         );
@@ -424,8 +454,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 ctx.buildBreakdown(
                         ctx.single("FORMAT_TYPE", "ANIMATED_GIF"),
                         ctx.single("MATRIX_SIZE", "32x64"),
-                        ctx.single("FRAME_RANGE", "6-15"),
-                        ctx.multi(RULE_ADDON_EXTRAS, List.of("COMMERCIAL_LICENSE"))
+                        ctx.quantity(RULE_FRAME_COUNT, 4)
                 )
         );
         addSystemUnlockMessage(paidUnassigned);
@@ -445,7 +474,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 ctx.buildBreakdown(
                         ctx.single("FORMAT_TYPE", "ANIMATED_GIF"),
                         ctx.single("MATRIX_SIZE", "64x64"),
-                        ctx.single("FRAME_RANGE", "16-30"),
+                        ctx.quantity(RULE_FRAME_COUNT, 6),
                         ctx.text(RULE_PALETTE_NOTES, "Đỏ thẫm #E11D48 và Tím điện #7C3AED")
                 )
         );
@@ -477,8 +506,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 0,
                 ctx.buildBreakdown(
                         ctx.single("FORMAT_TYPE", "STATIC_IMAGE"),
-                        ctx.single("MATRIX_SIZE", "32x64"),
-                        ctx.multi(RULE_ADDON_EXTRAS, List.of("SOURCE_FILE_ASEPRITE"))
+                        ctx.single("MATRIX_SIZE", "32x64")
                 )
         );
         internalReview.setSlaDueAt(now.plus(24, ChronoUnit.HOURS));
@@ -539,7 +567,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 ctx.buildBreakdown(
                         ctx.single("FORMAT_TYPE", "ANIMATED_GIF"),
                         ctx.single("MATRIX_SIZE", "64x64"),
-                        ctx.single("FRAME_RANGE", "6-15"),
+                        ctx.quantity(RULE_FRAME_COUNT, 4),
                         ctx.single(RULE_GIF_EXPORT_PROFILE, "HIGH_LOOP_SMOOTH")
                 )
         );
@@ -589,7 +617,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 ctx.buildBreakdown(
                         ctx.single("FORMAT_TYPE", "STATIC_IMAGE"),
                         ctx.single("MATRIX_SIZE", "32x64"),
-                        ctx.multi(RULE_ADDON_EXTRAS, List.of("PARALLAX_EFFECT", "COMMERCIAL_LICENSE"))
+                        ctx.multi(RULE_ADDON_EXTRAS, List.of(ADDON_PARALLAX_EFFECT))
                 )
         );
         addSystemUnlockMessage(completed);
@@ -663,7 +691,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                     ? ctx.buildBreakdown(
                             ctx.single("FORMAT_TYPE", "ANIMATED_GIF"),
                             ctx.single("MATRIX_SIZE", spec.matrixSize()),
-                            ctx.single("FRAME_RANGE", spec.frameRange()),
+                            ctx.quantity(RULE_FRAME_COUNT, spec.frameCount()),
                             ctx.multi(RULE_ADDON_EXTRAS, spec.addons()))
                     : ctx.buildBreakdown(
                             ctx.single("FORMAT_TYPE", "STATIC_IMAGE"),
@@ -765,62 +793,62 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 new DecemberCommissionSpec(
                         DEC_DAILY_SENTINEL_TITLE,
                         "Đôi cá Koi bơi vòng tròn ánh bạc trên nền xanh đêm dùng cho LED kính hậu.",
-                        "32x64", true, "6-15", List.of("COMMERCIAL_LICENSE"), 1,
+                        "32x64", true, 4, List.of(), 1,
                         CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "koi-moonlight-final.webp"),
                 new DecemberCommissionSpec(
                         "Đèn Lồng Phố Cổ Lung Linh",
                         "Chuỗi đèn lồng đỏ vàng nhấp nháy nhẹ nhàng phong cách lễ hội cuối năm.",
-                        "32x32", true, "1-5", List.of("PARALLAX_EFFECT"), 0,
+                        "32x32", true, 3, List.of(ADDON_PARALLAX_EFFECT), 0,
                         CommissionStatus.COMPLETED, 1, new BigDecimal("5000.00"), PRIVATE_SEED_PREFIX + "lantern-street-final.webp"),
                 new DecemberCommissionSpec(
                         "Tia Chớp Tím Cyberpunk",
                         "Hiệu ứng tia sét neon tím chạy dọc khung viền ma trận 64x64.",
-                        "64x64", true, "16-30", List.of("PARALLAX_EFFECT", "COMMERCIAL_LICENSE"), 1,
+                        "64x64", true, 6, List.of(ADDON_PARALLAX_EFFECT), 1,
                         CommissionStatus.PREVIEW_DELIVERED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "cyber-lightning-final.webp"),
                 new DecemberCommissionSpec(
                         "Mèo Thần Tài Vẫy Tay",
                         "Biểu tượng mèo may mắn phong cách pixel sắc nét trang trí cửa hàng.",
-                        "32x64", true, "6-15", List.of("SOURCE_FILE_ASEPRITE"), 0,
+                        "32x64", true, 4, List.of(), 0,
                         CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "lucky-cat-final.webp"),
                 new DecemberCommissionSpec(
                         "Cánh Quạt Turbo Phát Sáng",
                         "Cánh quạt tua-bin xoay đều kèm vệt sáng xanh ngọc cho màn hình taplo.",
-                        "64x64", true, "6-15", List.of("COMMERCIAL_LICENSE"), 1,
+                        "64x64", true, 4, List.of(), 1,
                         CommissionStatus.IN_PROGRESS, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "turbo-gauges-v2.webp"),
                 new DecemberCommissionSpec(
                         "Bảng Tên Quán Cà Phê Đêm",
                         "Ly cà phê bốc khói phong cách tối giản có viền chữ phát sáng.",
-                        "32x64", false, "1-5", List.of("SOURCE_FILE_ASEPRITE"), 0,
+                        "32x64", false, 0, List.of(), 0,
                         CommissionStatus.COMPLETED, 1, new BigDecimal("5000.00"), PRIVATE_SEED_PREFIX + "night-cafe-sign-final.webp"),
                 new DecemberCommissionSpec(
                         "Rồng Lửa Pixel Cuộn Tròn",
                         "Linh vật rồng phong cách arcade chuyển động rực lửa 64x64.",
-                        "64x64", true, "16-30", List.of("PARALLAX_EFFECT", "COMMERCIAL_LICENSE"), 2,
+                        "64x64", true, 6, List.of(ADDON_PARALLAX_EFFECT), 2,
                         CommissionStatus.INTERNAL_REVIEW, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "fire-dragon-v1.webp"),
                 new DecemberCommissionSpec(
                         "Đuôi Xe Đua Drift Ban Đêm",
                         "Hoạt ảnh dải đèn hậu đỏ chạy vệt tốc độ dùng cho LED sau kính xe.",
-                        "32x64", true, "6-15", List.of("COMMERCIAL_LICENSE"), 0,
+                        "32x64", true, 4, List.of(), 0,
                         CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "rx7-drift-pixel-final.webp"),
                 new DecemberCommissionSpec(
                         "Bầu Trời Sao Băng Mùa Đông",
                         "Khung cảnh sao băng lướt qua dãy núi tuyết tối giản tông xanh lạnh.",
-                        "32x32", true, "6-15", List.of("PARALLAX_EFFECT"), 0,
+                        "32x32", true, 4, List.of(ADDON_PARALLAX_EFFECT), 0,
                         CommissionStatus.PAID, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "sakura-mood.webp"),
                 new DecemberCommissionSpec(
                         "Huy Hiệu Mecha Khiên Năng Lượng",
                         "Huy hiệu giáp chiến cơ với viền sáng tương phản cao.",
-                        "64x64", false, "1-5", List.of("SOURCE_FILE_ASEPRITE"), 1,
+                        "64x64", false, 0, List.of(), 1,
                         CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "mecha-core.webp"),
                 new DecemberCommissionSpec(
                         "Đồng Hồ Đếm Ngược Năm Mới",
                         "Hiệu ứng pháo hoa pixel kết hợp khung số đếm ngược rực rỡ.",
-                        "32x64", true, "16-30", List.of("COMMERCIAL_LICENSE"), 0,
+                        "32x64", true, 6, List.of(), 0,
                         CommissionStatus.IN_PROGRESS, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "turbo-gauges-v1.webp"),
                 new DecemberCommissionSpec(
                         "Sóng Âm Nhạc Sàn Disco",
                         "Cột sóng âm thanh nhảy nhịp theo phong cách điện tử retro.",
-                        "32x32", true, "6-15", List.of("PARALLAX_EFFECT"), 0,
+                        "32x32", true, 4, List.of(ADDON_PARALLAX_EFFECT), 0,
                         CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "disco-equalizer-final.webp")
         );
     }
@@ -851,7 +879,11 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                     if (sel.ruleKey() == null || RULE_EXTRA_VARIANTS.equalsIgnoreCase(sel.ruleKey())) {
                         continue;
                     }
-                    if (sel.selectionType() == SelectionType.TEXT_INPUT) {
+                    if (RULE_FRAME_COUNT.equalsIgnoreCase(sel.ruleKey()) && sel.selectionType() != SelectionType.QUANTITY) {
+                        String rangeCode = sel.selectedOptions() == null || sel.selectedOptions().isEmpty()
+                                ? null : sel.selectedOptions().get(0).optionCode();
+                        seeds.add(ctx.quantity(RULE_FRAME_COUNT, legacyFrameCount(rangeCode)));
+                    } else if (sel.selectionType() == SelectionType.TEXT_INPUT) {
                         seeds.add(ctx.text(sel.ruleKey(), sel.textValue()));
                     } else if (sel.selectionType() == SelectionType.QUANTITY) {
                         seeds.add(ctx.quantity(sel.ruleKey(), sel.quantity() != null ? sel.quantity() : 0));
@@ -886,6 +918,18 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
             commissionRequestRepository.saveAll(updatedEntities);
             log.info("Repriced {} existing CUSTOM commission requests to match updated starter pricing.", updatedEntities.size());
         }
+    }
+
+    /** Frame count standing in for a retired frame-range option ("1-5", "6-15", "16-30") of an old snapshot. */
+    static int legacyFrameCount(String rangeCode) {
+        if (rangeCode == null) {
+            return 2;
+        }
+        return switch (rangeCode.trim()) {
+            case "6-15" -> 4;
+            case "16-30" -> 6;
+            default -> 3;
+        };
     }
 
     private CommissionRequestEntity saveCommission(
@@ -1060,14 +1104,19 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                     selected.add(opt);
                 }
             }
-            return new SelectionSeed(config, selected, 1, null);
+            // Nothing picked from a multi-select rule: leave the rule out of the breakdown, as a real submit does.
+            return selected.isEmpty() ? null : new SelectionSeed(config, selected, 1, null);
         }
 
         private SelectionSeed quantity(String ruleKey, int quantity) {
             CommissionPriceConfigEntity config = configsByKey.get(ruleKey.toUpperCase(Locale.ROOT));
-            List<CommissionPriceOptionEntity> unitOptions = (config != null && config.getOptions() != null && !config.getOptions().isEmpty())
-                    ? List.of(config.getOptions().get(0))
-                    : List.of();
+            List<CommissionPriceOptionEntity> unitOptions = config == null || config.getOptions() == null
+                    ? List.of()
+                    : config.getOptions().stream()
+                            .filter(Objects::nonNull)
+                            .filter(CommissionPriceOptionEntity::isActive)
+                            .limit(1)
+                            .toList();
             return new SelectionSeed(config, unitOptions, quantity, null);
         }
 
@@ -1178,7 +1227,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
             String description,
             String matrixSize,
             boolean animated,
-            String frameRange,
+            int frameCount,
             List<String> addons,
             int extraVariants,
             CommissionStatus status,
