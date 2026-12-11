@@ -404,4 +404,50 @@ class CancelOrderUseCaseTest {
                 eq(customerId), eq(List.of(1001L, 1002L)), any(Instant.class));
         verify(orderDeliveryRepository).markReturnedOnRefund(eq(orderId), eq("Đổi ý"), any(Instant.class));
     }
+
+    @Test
+    @DisplayName("Payment expiry [N]: PENDING_PAYMENT physical order -> CANCELED and reserved LED stock restored")
+    void cancelUnpaidOrderOnPaymentExpiry_pendingPhysicalOrder_cancelsAndRestoresStock() {
+        Long orderId = 201L;
+        OrderEntity order = sampleOrder(orderId, 42L, OrderStatus.PENDING_PAYMENT, OrderType.PHYSICAL);
+        OrderItemEntity ledItem = OrderItemEntity.create(order, 5L, 2, new BigDecimal("200000.00"));
+        when(orderRepository.updateStatusIfCurrent(
+                eq(orderId), eq(OrderStatus.PENDING_PAYMENT), eq(OrderStatus.CANCELED), any(Instant.class)))
+                .thenReturn(1);
+        when(orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(orderId)).thenReturn(List.of(ledItem));
+        when(productLookupService.findSnapshotsByIds(new LinkedHashSet<>(List.of(5L))))
+                .thenReturn(Map.of(
+                        5L, new ProductSnapshot(5L, "LED Matrix v1", ProductType.LED, null,
+                                new BigDecimal("200000.00"), ProductStatus.PUBLISHED)
+                ));
+
+        assertThat(useCase.cancelUnpaidOrderOnPaymentExpiry(order, Instant.now())).isTrue();
+
+        verify(ledInventoryService).restoreStocks(Map.of(5L, 2L));
+        verifyNoInteractions(ownedCharacterRepository, customerSubscriptionRepository, ledInstanceFulfillmentPort);
+    }
+
+    @Test
+    @DisplayName("Payment expiry [B]: order paid or cancelled concurrently -> no status change, no stock restored")
+    void cancelUnpaidOrderOnPaymentExpiry_concurrentUpdate_restoresNothing() {
+        Long orderId = 202L;
+        OrderEntity order = sampleOrder(orderId, 42L, OrderStatus.PENDING_PAYMENT, OrderType.PHYSICAL);
+        when(orderRepository.updateStatusIfCurrent(
+                eq(orderId), eq(OrderStatus.PENDING_PAYMENT), eq(OrderStatus.CANCELED), any(Instant.class)))
+                .thenReturn(0);
+
+        assertThat(useCase.cancelUnpaidOrderOnPaymentExpiry(order, Instant.now())).isFalse();
+
+        verifyNoInteractions(orderItemRepository, ledInventoryService);
+    }
+
+    @Test
+    @DisplayName("Payment expiry [B]: an order that is no longer PENDING_PAYMENT is never overwritten")
+    void cancelUnpaidOrderOnPaymentExpiry_nonPendingOrder_untouched() {
+        OrderEntity paid = sampleOrder(203L, 42L, OrderStatus.PROCESSING, OrderType.PHYSICAL);
+
+        assertThat(useCase.cancelUnpaidOrderOnPaymentExpiry(paid, Instant.now())).isFalse();
+
+        verifyNoInteractions(orderRepository, orderItemRepository, ledInventoryService);
+    }
 }
