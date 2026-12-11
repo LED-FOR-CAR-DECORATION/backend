@@ -132,7 +132,6 @@ class CommissionFlowSeederIntegrationTest {
                         "MATRIX_SIZE",
                         "FRAME_RANGE",
                         CommissionFlowDataSeeder.RULE_ADDON_EXTRAS,
-                        CommissionFlowDataSeeder.RULE_EXTRA_VARIANTS,
                         CommissionFlowDataSeeder.RULE_PALETTE_NOTES,
                         CommissionFlowDataSeeder.RULE_GIF_EXPORT_PROFILE
                 );
@@ -190,7 +189,7 @@ class CommissionFlowSeederIntegrationTest {
         pricingDataSeeder.run(args);
         flowDataSeeder.run(args);
 
-        assertThat(configRepository.count()).isEqualTo(7);
+        assertThat(configRepository.count()).isEqualTo(6);
         assertThat(tierRepository.count()).isEqualTo(1);
         assertThat(commissionRequestRepository.count()).isEqualTo(10 + maxDecDay);
         assertThat(attachmentRepository.count()).isEqualTo(attachmentCount);

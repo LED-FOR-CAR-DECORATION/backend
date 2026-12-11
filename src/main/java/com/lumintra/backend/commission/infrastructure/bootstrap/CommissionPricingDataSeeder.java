@@ -29,6 +29,13 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(CommissionPricingDataSeeder.class);
 
+    private static final BigDecimal STARTER_CUSTOM_BASE_PRICE = new BigDecimal("10000.00");
+    private static final BigDecimal STARTER_MEDIUM_PRICE = new BigDecimal("10000.00");
+    private static final BigDecimal STARTER_LARGE_PRICE = new BigDecimal("20000.00");
+    private static final BigDecimal LEGACY_CUSTOM_BASE_PRICE = new BigDecimal("100000.00");
+    private static final BigDecimal LEGACY_MEDIUM_PRICE = new BigDecimal("30000.00");
+    private static final BigDecimal LEGACY_LARGE_PRICE = new BigDecimal("60000.00");
+
     private final CommissionPriceConfigRepository configRepository;
     private final CommissionPriceOptionRepository optionRepository;
     private final CommissionPricingTierRepository tierRepository;
@@ -38,7 +45,8 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (configRepository.count() > 0 && tierRepository.count() > 0) {
-            log.info("Commission pricing data already seeded. Skipping seeder.");
+            syncLegacyStarterPricesIfNeeded();
+            log.info("Commission pricing data already seeded. Skipping starter blueprint creation.");
             return;
         }
 
@@ -116,7 +124,7 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
                 .optionCode("32x64")
                 .optionLabel("32 x 64 điểm ảnh")
                 .modifierType(ModifierType.FLAT_ADD)
-                .basePrice(new BigDecimal("30000.00"))
+                .basePrice(STARTER_MEDIUM_PRICE)
                 .isDefault(false)
                 .isActive(true)
                 .displayOrder(2)
@@ -126,7 +134,7 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
                 .optionCode("64x64")
                 .optionLabel("64 x 64 điểm ảnh")
                 .modifierType(ModifierType.FLAT_ADD)
-                .basePrice(new BigDecimal("60000.00"))
+                .basePrice(STARTER_LARGE_PRICE)
                 .isDefault(false)
                 .isActive(true)
                 .displayOrder(3)
@@ -167,7 +175,7 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
                 .optionCode("6-15")
                 .optionLabel("6 - 15 Khung hình (Trung bình)")
                 .modifierType(ModifierType.FLAT_ADD)
-                .basePrice(new BigDecimal("30000.00"))
+                .basePrice(STARTER_MEDIUM_PRICE)
                 .isDefault(false)
                 .isActive(true)
                 .displayOrder(2)
@@ -177,7 +185,7 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
                 .optionCode("16-30")
                 .optionLabel("16 - 30 Khung hình (Dài)")
                 .modifierType(ModifierType.FLAT_ADD)
-                .basePrice(new BigDecimal("60000.00"))
+                .basePrice(STARTER_LARGE_PRICE)
                 .isDefault(false)
                 .isActive(true)
                 .displayOrder(3)
@@ -194,7 +202,7 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
                 .tierCode("CUSTOM")
                 .name("Thiết kế tùy chỉnh")
                 .description("Tự do cấu hình kích thước, hiệu ứng chuyển động và yêu cầu chi tiết theo ý muốn.")
-                .basePrice(new BigDecimal("100000.00"))
+                .basePrice(STARTER_CUSTOM_BASE_PRICE)
                 .discountPercent(new BigDecimal("0.00"))
                 .extraRevisionFeePercent(new BigDecimal("10.00"))
                 .maxRevisions(1)
@@ -209,5 +217,42 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
         tierRepository.save(customTier);
 
         log.info("Commission pricing starter blueprint rules and CUSTOM tier seeded successfully.");
+    }
+
+    private void syncLegacyStarterPricesIfNeeded() {
+        tierRepository.findByTierCode("CUSTOM").ifPresent(customTier -> {
+            if (customTier.getBasePrice() != null
+                    && customTier.getBasePrice().compareTo(LEGACY_CUSTOM_BASE_PRICE) == 0) {
+                customTier.setBasePrice(STARTER_CUSTOM_BASE_PRICE);
+                tierRepository.save(customTier);
+                log.info("Updated CUSTOM tier basePrice from 100000.00 to 10000.00.");
+            }
+        });
+
+        updateRuleOptionPriceIfLegacy("MATRIX_SIZE", "32x64", LEGACY_MEDIUM_PRICE, STARTER_MEDIUM_PRICE);
+        updateRuleOptionPriceIfLegacy("MATRIX_SIZE", "64x64", LEGACY_LARGE_PRICE, STARTER_LARGE_PRICE);
+        updateRuleOptionPriceIfLegacy("FRAME_RANGE", "6-15", LEGACY_MEDIUM_PRICE, STARTER_MEDIUM_PRICE);
+        updateRuleOptionPriceIfLegacy("FRAME_RANGE", "16-30", LEGACY_LARGE_PRICE, STARTER_LARGE_PRICE);
+    }
+
+    private void updateRuleOptionPriceIfLegacy(
+            String ruleKey, String optionCode, BigDecimal legacyPrice, BigDecimal newPrice) {
+        configRepository.findByRuleKey(ruleKey).ifPresent(config -> {
+            if (config.getOptions() == null) {
+                return;
+            }
+            boolean changed = false;
+            for (CommissionPriceOptionEntity option : config.getOptions()) {
+                if (optionCode.equalsIgnoreCase(option.getOptionCode())
+                        && option.getBasePrice() != null
+                        && option.getBasePrice().compareTo(legacyPrice) == 0) {
+                    option.setBasePrice(newPrice);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                configRepository.save(config);
+            }
+        });
     }
 }
