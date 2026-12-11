@@ -138,6 +138,43 @@ public class CancelOrderUseCase {
         return orderMapper.toCancelOrderResponse(orderId, previousStatus, targetStatus, updatedAt);
     }
 
+    /**
+     * Payment-expiry path: the order's payment session expired unpaid, so the PENDING_PAYMENT order is moved to
+     * CANCELED and the LED stock reserved at checkout is released. Guarded by an atomic status update, so an order
+     * that was paid or cancelled meanwhile is left untouched and a repeated call does nothing.
+     *
+     * @return {@code true} when this call cancelled the order
+     */
+    @Transactional
+    public boolean cancelUnpaidOrderOnPaymentExpiry(OrderEntity order, Instant cancelledAt) {
+        if (order == null || order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            return false;
+        }
+        Long orderId = order.getOrderId();
+        int updatedRows = orderRepository.updateStatusIfCurrent(
+                orderId,
+                OrderStatus.PENDING_PAYMENT,
+                OrderStatus.CANCELED,
+                cancelledAt
+        );
+        if (updatedRows == 0) {
+            log.info("Expired-payment order cancel skipped: order no longer PENDING_PAYMENT [orderId={}]", orderId);
+            return false;
+        }
+
+        Map<Long, Long> restoredStocks = Collections.emptyMap();
+        if (order.getOrderType() != OrderType.DIGITAL) {
+            restoredStocks = collectLedHardwareQuantities(
+                    orderId, orderItemRepository.findAllByOrder_OrderIdOrderByOrderItemIdAsc(orderId));
+            if (!restoredStocks.isEmpty()) {
+                ledInventoryService.restoreStocks(restoredStocks);
+            }
+        }
+        log.info("Order cancelled after payment expired [orderId={}] [customerId={}] [previousStatus={}] [newStatus={}] [restoredLedModels={}]",
+                orderId, order.getCustomerId(), OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELED, restoredStocks.size());
+        return true;
+    }
+
     private int releaseFulfilledLedInstances(Long orderId) {
         List<OrderItemFulfillmentEntity> fulfillments =
                 orderItemFulfillmentRepository.findAllByOrderItem_Order_OrderId(orderId);
