@@ -80,10 +80,10 @@ public class CommissionPaymentEventListener {
 
         // AC03: Insert a SYSTEM message into COMMISSION_MESSAGE
         String messageContent = event.amount() != null
-                ? "Đã xác nhận thanh toán. Đã nhận khoản cọc ban đầu "
+                ? "Đã xác nhận thanh toán. Đã nhận khoản tiền ban đầu "
                         + event.amount().stripTrailingZeros().toPlainString()
                         + " VNĐ. Quy trình thiết kế và phòng trò chuyện hiện đã được mở khóa."
-                : "Đã xác nhận thanh toán. Đã nhận khoản cọc theo yêu cầu. Quy trình thiết kế và phòng trò chuyện hiện đã được mở khóa.";
+                : "Đã xác nhận thanh toán. Đã nhận khoản tiền theo yêu cầu. Quy trình thiết kế và phòng trò chuyện hiện đã được mở khóa.";
 
         CommissionMessageEntity systemMessage = CommissionMessageEntity.createSystemMessage(commissionId,
                 messageContent);
