@@ -80,6 +80,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
     public static final String RULE_GIF_EXPORT_PROFILE = "GIF_EXPORT_PROFILE";
 
     private static final String PRIVATE_SEED_PREFIX = "commissions/seed/";
+    private static final String PIXEL_CDN_PREFIX = "https://cdn.lumintra.shop/characters/seed/";
     public static final String DEC_DAILY_SENTINEL_TITLE = "Cá Koi Ánh Trăng Tuần Hoàn";
     private static final ZoneId REPORTING_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final String SEED_CUSTOMER_2_EMAIL = "minhanh.nguyen@gmail.com";
@@ -645,7 +646,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                         saved.getCommissionId(),
                         designerEmployeeId,
                         1,
-                        PRIVATE_SEED_PREFIX + spec.mediaFile(),
+                        spec.submissionImageUrl(),
                         "Bản hoàn thiện bước xem trước phục vụ kiểm tra hiển thị LED.",
                         CommissionSubmissionStatus.STAFF_APPROVED,
                         staffEmployeeId,
@@ -668,7 +669,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                         saved.getCommissionId(),
                         designerEmployeeId,
                         1,
-                        PRIVATE_SEED_PREFIX + spec.mediaFile(),
+                        spec.submissionImageUrl(),
                         "Tác phẩm pixel hoàn thiện theo kích thước " + spec.matrixSize() + ".",
                         CommissionSubmissionStatus.CUSTOMER_ACCEPTED,
                         staffEmployeeId,
@@ -683,7 +684,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                         saved.getCommissionId(),
                         designerEmployeeId,
                         1,
-                        PRIVATE_SEED_PREFIX + spec.mediaFile(),
+                        spec.submissionImageUrl(),
                         "Bản dựng nháp chờ duyệt nội bộ.",
                         CommissionSubmissionStatus.PENDING_STAFF_REVIEW,
                         null,
@@ -715,62 +716,62 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                         DEC_DAILY_SENTINEL_TITLE,
                         "Đôi cá Koi bơi vòng tròn ánh bạc trên nền xanh đêm dùng cho LED kính hậu.",
                         "32x64", true, "6-15", List.of("COMMERCIAL_LICENSE"), 1,
-                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, "hologram-fox-final.webp"),
+                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PIXEL_CDN_PREFIX + "GIF.gif"),
                 new DecemberCommissionSpec(
                         "Đèn Lồng Phố Cổ Lung Linh",
                         "Chuỗi đèn lồng đỏ vàng nhấp nháy nhẹ nhàng phong cách lễ hội cuối năm.",
                         "32x32", true, "1-5", List.of("PARALLAX_EFFECT"), 0,
-                        CommissionStatus.COMPLETED, 1, new BigDecimal("50000.00"), "sakura-mood.webp"),
+                        CommissionStatus.COMPLETED, 1, new BigDecimal("50000.00"), PIXEL_CDN_PREFIX + "Haiku%20Day.gif"),
                 new DecemberCommissionSpec(
                         "Tia Chớp Tím Cyberpunk",
                         "Hiệu ứng tia sét neon tím chạy dọc khung viền ma trận 64x64.",
                         "64x64", true, "16-30", List.of("PARALLAX_EFFECT", "COMMERCIAL_LICENSE"), 1,
-                        CommissionStatus.PREVIEW_DELIVERED, 0, BigDecimal.ZERO, "oni-glow.webp"),
+                        CommissionStatus.PREVIEW_DELIVERED, 0, BigDecimal.ZERO, PIXEL_CDN_PREFIX + "Haunted2026%20Halloween-Mansion.gif"),
                 new DecemberCommissionSpec(
                         "Mèo Thần Tài Vẫy Tay",
                         "Biểu tượng mèo may mắn phong cách pixel sắc nét trang trí cửa hàng.",
                         "32x64", true, "6-15", List.of("SOURCE_FILE_ASEPRITE"), 0,
-                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, "shiba-pose-ref.webp"),
+                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PIXEL_CDN_PREFIX + "CON%20M%C3%88O%20T%C3%8DM.jpg"),
                 new DecemberCommissionSpec(
                         "Cánh Quạt Turbo Phát Sáng",
                         "Cánh quạt tua-bin xoay đều kèm vệt sáng xanh ngọc cho màn hình taplo.",
                         "64x64", true, "6-15", List.of("COMMERCIAL_LICENSE"), 1,
-                        CommissionStatus.IN_PROGRESS, 0, BigDecimal.ZERO, "turbo-gauges-v2.webp"),
+                        CommissionStatus.IN_PROGRESS, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "turbo-gauges-v2.webp"),
                 new DecemberCommissionSpec(
                         "Bảng Tên Quán Cà Phê Đêm",
                         "Ly cà phê bốc khói phong cách tối giản có viền chữ phát sáng.",
                         "32x64", false, "1-5", List.of("SOURCE_FILE_ASEPRITE"), 0,
-                        CommissionStatus.COMPLETED, 1, new BigDecimal("40000.00"), "cyber-palette.webp"),
+                        CommissionStatus.COMPLETED, 1, new BigDecimal("40000.00"), PIXEL_CDN_PREFIX + "M%E1%BA%B6T%20TR%C4%82NG%20SAU%20D%C3%83Y%20N%C3%9AI.png"),
                 new DecemberCommissionSpec(
                         "Rồng Lửa Pixel Cuộn Tròn",
                         "Linh vật rồng phong cách arcade chuyển động rực lửa 64x64.",
                         "64x64", true, "16-30", List.of("PARALLAX_EFFECT", "COMMERCIAL_LICENSE"), 2,
-                        CommissionStatus.INTERNAL_REVIEW, 0, BigDecimal.ZERO, "oni-front.webp"),
+                        CommissionStatus.INTERNAL_REVIEW, 0, BigDecimal.ZERO, PIXEL_CDN_PREFIX + "TERRARIA.png"),
                 new DecemberCommissionSpec(
                         "Đuôi Xe Đua Drift Ban Đêm",
                         "Hoạt ảnh dải đèn hậu đỏ chạy vệt tốc độ dùng cho LED sau kính xe.",
                         "32x64", true, "6-15", List.of("COMMERCIAL_LICENSE"), 0,
-                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, "rx7-tail-lights.webp"),
+                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PIXEL_CDN_PREFIX + "%C4%90%C3%8AM%20%C4%90%E1%BA%A6Y%20SAO%20T%C3%8DM.jpg"),
                 new DecemberCommissionSpec(
                         "Bầu Trời Sao Băng Mùa Đông",
                         "Khung cảnh sao băng lướt qua dãy núi tuyết tối giản tông xanh lạnh.",
                         "32x32", true, "6-15", List.of("PARALLAX_EFFECT"), 0,
-                        CommissionStatus.PAID, 0, BigDecimal.ZERO, "ghost-chaser-v1.webp"),
+                        CommissionStatus.PAID, 0, BigDecimal.ZERO, PIXEL_CDN_PREFIX + "%C4%90%C3%8AM%20%C4%90%E1%BA%A6Y%20SAO.jpg"),
                 new DecemberCommissionSpec(
                         "Huy Hiệu Mecha Khiên Năng Lượng",
                         "Huy hiệu giáp chiến cơ với viền sáng tương phản cao.",
                         "64x64", false, "1-5", List.of("SOURCE_FILE_ASEPRITE"), 1,
-                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, "mecha-core.webp"),
+                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PIXEL_CDN_PREFIX + "GI%E1%BB%9C%20PHI%C3%8AU%20L%C6%AFU.png"),
                 new DecemberCommissionSpec(
                         "Đồng Hồ Đếm Ngược Năm Mới",
                         "Hiệu ứng pháo hoa pixel kết hợp khung số đếm ngược rực rỡ.",
                         "32x64", true, "16-30", List.of("COMMERCIAL_LICENSE"), 0,
-                        CommissionStatus.IN_PROGRESS, 0, BigDecimal.ZERO, "turbo-gauges-v1.webp"),
+                        CommissionStatus.IN_PROGRESS, 0, BigDecimal.ZERO, PIXEL_CDN_PREFIX + "Sakura%20Miku.gif"),
                 new DecemberCommissionSpec(
                         "Sóng Âm Nhạc Sàn Disco",
                         "Cột sóng âm thanh nhảy nhịp theo phong cách điện tử retro.",
                         "32x32", true, "6-15", List.of("PARALLAX_EFFECT"), 0,
-                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, "oni-swatch.webp")
+                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PIXEL_CDN_PREFIX + "TIM%20%C4%90%E1%BA%ACP%20B%E1%BB%8ACH%20B%E1%BB%8ACH.png")
         );
     }
 
@@ -1070,6 +1071,6 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
             CommissionStatus status,
             int revisionsUsed,
             BigDecimal extraRevisionFee,
-            String mediaFile
+            String submissionImageUrl
     ) {}
 }

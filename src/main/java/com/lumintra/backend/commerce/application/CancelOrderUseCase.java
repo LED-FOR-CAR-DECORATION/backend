@@ -57,7 +57,6 @@ public class CancelOrderUseCase {
     private final BundleLookupService bundleLookupService;
     private final LedInventoryService ledInventoryService;
     private final LedInstanceFulfillmentPort ledInstanceFulfillmentPort;
-    private final OwnedCharacterRepository ownedCharacterRepository;
     private final OrderMapper orderMapper;
 
     @Transactional
@@ -112,8 +111,6 @@ public class CancelOrderUseCase {
             }
             if (targetStatus == OrderStatus.REFUND) {
                 releasedInstances = releaseFulfilledLedInstances(orderId);
-                // A paid mixed order already granted its characters; refunding it takes them back.
-                revokedCharacters = revokeOwnedCharacters(customerId, items, updatedAt);
             }
         }
 

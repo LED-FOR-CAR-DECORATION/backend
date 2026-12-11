@@ -110,7 +110,9 @@ class WarrantyDataSeederTest {
                             ? "Tấm LED Lumintra 64x32 Gọn Nhẹ"
                             : "Tấm LED Lumintra 64x64 Cao Cấp";
                     assertThat(ticket.getIssueDescription()).contains(expectedModelName);
-                    assertThat(ticket.getEvidenceMediaUrls()).isNotEmpty();
+                    assertThat(ticket.getEvidenceMediaUrls())
+                            .isNotEmpty()
+                            .allSatisfy(url -> assertThat(url).startsWith("warranty/seed/"));
                     if (ticket.getStatus() != WarrantyTicketStatus.PENDING) {
                         assertThat(ticket.getResolutionNotes()).contains(expectedModelName);
                     }

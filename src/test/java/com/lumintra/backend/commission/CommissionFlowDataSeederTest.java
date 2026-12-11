@@ -412,5 +412,12 @@ class CommissionFlowDataSeederTest {
         assertThat(days).hasSize(maxDay);
         assertThat(days.get(0)).isEqualTo(1);
         assertThat(days.get(days.size() - 1)).isEqualTo(maxDay);
+
+        ArgumentCaptor<CommissionSubmissionEntity> decSubCaptor = ArgumentCaptor.forClass(CommissionSubmissionEntity.class);
+        verify(submissionRepository, atLeastOnce()).saveAndFlush(decSubCaptor.capture());
+        assertThat(decSubCaptor.getAllValues())
+                .filteredOn(sub -> sub.getStatus() == CommissionSubmissionStatus.CUSTOMER_ACCEPTED)
+                .extracting(CommissionSubmissionEntity::getImageUrl)
+                .allSatisfy(url -> assertThat(url).startsWith("https://cdn.lumintra.shop/characters/seed/"));
     }
 }
