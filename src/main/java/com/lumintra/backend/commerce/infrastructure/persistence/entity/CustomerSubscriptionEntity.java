@@ -31,6 +31,14 @@ public class CustomerSubscriptionEntity {
     @Column(name = "order_item_id")
     private Long orderItemId;
 
+    /** Read-only; declares the fk_customer_subscription_order_item constraint. Write orderItemId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_item_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_customer_subscription_order_item"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private OrderItemEntity orderItem;
+
     @Column(name = "is_lifetime", nullable = false)
     private boolean isLifetime = true;
 

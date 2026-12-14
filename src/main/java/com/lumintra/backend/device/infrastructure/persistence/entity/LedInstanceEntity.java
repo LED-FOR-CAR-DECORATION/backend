@@ -6,9 +6,13 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -35,6 +39,14 @@ public class LedInstanceEntity {
     @Column(name = "model_id", nullable = false)
     private Long modelId;
 
+    /** Read-only; declares the fk_led_instance_model constraint. Write modelId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "model_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_led_instance_model"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private LedModelEntity model;
+
     @Column(name = "serial_number", nullable = false, unique = true, length = 100)
     private String serialNumber;
 
@@ -43,6 +55,14 @@ public class LedInstanceEntity {
 
     @Column(name = "current_firmware_id")
     private Long currentFirmwareId;
+
+    /** Read-only; declares the fk_led_instance_current_firmware constraint. Write currentFirmwareId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "current_firmware_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_led_instance_current_firmware"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private FirmwareVersionEntity currentFirmware;
 
     /** When {@code currentFirmwareId} last changed through an app report (DEV-10B). */
     @Column(name = "firmware_updated_at")

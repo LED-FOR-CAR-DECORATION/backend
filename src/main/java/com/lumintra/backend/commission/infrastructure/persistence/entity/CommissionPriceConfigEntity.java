@@ -76,6 +76,14 @@ public class CommissionPriceConfigEntity {
     @Column(name = "depends_on_option_id")
     private Long dependsOnOptionId;
 
+    /** Read-only; declares the fk_commission_price_config_depends_on_option constraint. Write dependsOnOptionId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "depends_on_option_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_commission_price_config_depends_on_option"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private CommissionPriceOptionEntity dependsOnOption;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

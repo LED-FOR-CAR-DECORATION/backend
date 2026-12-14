@@ -168,14 +168,11 @@ class StoreCatalogQueryTest {
     @DisplayName("PERF-15 UTCID07 [N]: managed bundle rows carry the linked product thumbnail and update time")
     void managedBundles_includeProductThumbnail() {
         em.persist(BundleEntity.create(bundleProduct.getProductId(), "Starter", null, null, null, "PUBLISHED", null, null));
-        em.persist(BundleEntity.create(999_999L, "Orphan", null, null, null, "PUBLISHED", null, null));
         em.flush();
 
         var rows = bundles.list(null, PageRequest.of(0, 10)).getContent();
         var linked = rows.stream().filter(row -> row.bundleName().equals("Starter")).findFirst().orElseThrow();
         assertThat(linked.thumbnailUrl()).isEqualTo("thumb-Starter Combo.png");
         assertThat(linked.updatedAt()).isNotNull();
-        var orphan = rows.stream().filter(row -> row.bundleName().equals("Orphan")).findFirst().orElseThrow();
-        assertThat(orphan.thumbnailUrl()).isNull();
     }
 }

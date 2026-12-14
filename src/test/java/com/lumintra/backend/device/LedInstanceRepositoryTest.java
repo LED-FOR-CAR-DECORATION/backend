@@ -3,6 +3,7 @@ package com.lumintra.backend.device;
 import com.lumintra.backend.device.domain.model.LedInstanceStatus;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedInstanceEntity;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedInstanceRepository;
+import com.lumintra.backend.device.infrastructure.persistence.repository.LedModelRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,9 +38,17 @@ class LedInstanceRepositoryTest {
     @Autowired
     private LedInstanceRepository ledInstanceRepository;
 
+    @Autowired
+    private LedModelRepository ledModelRepository;
+
+    private Long model101;
+    private Long model102;
+
     @BeforeEach
     void setUp() {
         ledInstanceRepository.deleteAll();
+        model101 = DeviceFixtures.model(ledModelRepository, "Model 101");
+        model102 = DeviceFixtures.model(ledModelRepository, "Model 102");
     }
 
     @Test
@@ -50,7 +59,7 @@ class LedInstanceRepositoryTest {
         Instant newerBoundAt = Instant.parse("2026-11-14T09:30:00Z");
 
         LedInstanceEntity nullBoundOwned = ledInstanceRepository.saveAndFlush(LedInstanceEntity.createWithState(
-                101L,
+                model101,
                 "SN-REPO-0000",
                 "AA:BB:CC:00:01:00",
                 42L,
@@ -62,7 +71,7 @@ class LedInstanceRepositoryTest {
         ));
 
         LedInstanceEntity olderOwned = ledInstanceRepository.saveAndFlush(LedInstanceEntity.createWithState(
-                101L,
+                model101,
                 "SN-REPO-0001",
                 "AA:BB:CC:00:01:01",
                 42L,
@@ -74,7 +83,7 @@ class LedInstanceRepositoryTest {
         ));
 
         LedInstanceEntity newerOwnedFirst = ledInstanceRepository.saveAndFlush(LedInstanceEntity.createWithState(
-                101L,
+                model101,
                 "SN-REPO-0002",
                 "AA:BB:CC:00:01:02",
                 42L,
@@ -86,7 +95,7 @@ class LedInstanceRepositoryTest {
         ));
 
         LedInstanceEntity newerOwnedTieBreaker = ledInstanceRepository.saveAndFlush(LedInstanceEntity.createWithState(
-                102L,
+                model102,
                 "SN-REPO-0003",
                 "AA:BB:CC:00:01:03",
                 42L,
@@ -98,7 +107,7 @@ class LedInstanceRepositoryTest {
         ));
 
         ledInstanceRepository.saveAndFlush(LedInstanceEntity.createWithState(
-                101L,
+                model101,
                 "SN-REPO-0004",
                 "AA:BB:CC:00:01:04",
                 99L,
@@ -110,7 +119,7 @@ class LedInstanceRepositoryTest {
         ));
 
         ledInstanceRepository.saveAndFlush(LedInstanceEntity.createInStock(
-                101L,
+                model101,
                 "SN-REPO-0005",
                 "AA:BB:CC:00:01:05",
                 manufacturedAt

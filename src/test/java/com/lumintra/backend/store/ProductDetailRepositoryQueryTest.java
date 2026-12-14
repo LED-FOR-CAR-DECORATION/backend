@@ -124,8 +124,12 @@ class ProductDetailRepositoryQueryTest {
         em.persist(v1);
         em.persist(v2);
 
+        ProductEntity bundleProduct = ProductEntity.create(
+                "Starter Combo", ProductType.BUNDLE, new BigDecimal("400.00"), null, null, List.of(),
+                ProductStatus.PUBLISHED, null);
+        em.persist(bundleProduct);
         BundleEntity bundle = BundleEntity.create(
-                88L, "Starter Combo", "desc", new BigDecimal("500.00"), new BigDecimal("400.00"),
+                bundleProduct.getProductId(), "Starter Combo", "desc", new BigDecimal("500.00"), new BigDecimal("400.00"),
                 "ACTIVE", null, null);
         em.persist(bundle);
 

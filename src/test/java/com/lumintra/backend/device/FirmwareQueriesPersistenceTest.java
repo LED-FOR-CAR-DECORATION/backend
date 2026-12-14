@@ -8,6 +8,7 @@ import com.lumintra.backend.device.infrastructure.persistence.entity.LedModelEnt
 import com.lumintra.backend.device.infrastructure.persistence.repository.FirmwareVersionRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedInstanceRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedModelRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +50,17 @@ class FirmwareQueriesPersistenceTest {
     @Autowired
     private LedInstanceRepository instanceRepository;
 
+    private Long m1;
+    private Long m2;
+    private Long m3;
+
+    @BeforeEach
+    void setUp() {
+        m1 = DeviceFixtures.model(modelRepository, "Model One");
+        m2 = DeviceFixtures.model(modelRepository, "Model Two");
+        m3 = DeviceFixtures.model(modelRepository, "Model Three");
+    }
+
     private FirmwareVersionEntity saveFirmware(long modelId, String version, FirmwareStatus status) {
         return firmwareRepository.save(FirmwareVersionEntity.create(modelId, version, "notes",
                 "firmware/" + modelId + "/" + version + ".bin", 2048L, "c".repeat(64), status, 1L, Instant.now()));
@@ -56,7 +68,7 @@ class FirmwareQueriesPersistenceTest {
 
     private void saveInstance(String serial, String mac, Long firmwareId, LedInstanceStatus status) {
         LedInstanceEntity instance = LedInstanceEntity.createWithState(
-                1L, serial, mac, null, null, status, Instant.now(), null, null);
+                m1, serial, mac, null, null, status, Instant.now(), null, null);
         instance.setCurrentFirmwareId(firmwareId);
         instanceRepository.save(instance);
     }
@@ -64,13 +76,13 @@ class FirmwareQueriesPersistenceTest {
     @Test
     @DisplayName("#284 Persistence [N]: Active releases are fetched for the given models only")
     void findByModelIdInAndStatus_returnsOnlyActiveReleasesOfRequestedModels() {
-        FirmwareVersionEntity activeOne = saveFirmware(1L, "1.1.0", FirmwareStatus.ACTIVE);
-        saveFirmware(1L, "1.0.0", FirmwareStatus.SUPERSEDED);
-        FirmwareVersionEntity activeTwo = saveFirmware(2L, "2.0.0", FirmwareStatus.ACTIVE);
-        saveFirmware(3L, "3.0.0", FirmwareStatus.ACTIVE);
-        saveFirmware(2L, "2.1.0", FirmwareStatus.DEPRECATED);
+        FirmwareVersionEntity activeOne = saveFirmware(m1, "1.1.0", FirmwareStatus.ACTIVE);
+        saveFirmware(m1, "1.0.0", FirmwareStatus.SUPERSEDED);
+        FirmwareVersionEntity activeTwo = saveFirmware(m2, "2.0.0", FirmwareStatus.ACTIVE);
+        saveFirmware(m3, "3.0.0", FirmwareStatus.ACTIVE);
+        saveFirmware(m2, "2.1.0", FirmwareStatus.DEPRECATED);
 
-        List<FirmwareVersionEntity> result = firmwareRepository.findByModelIdInAndStatus(List.of(1L, 2L), FirmwareStatus.ACTIVE);
+        List<FirmwareVersionEntity> result = firmwareRepository.findByModelIdInAndStatus(List.of(m1, m2), FirmwareStatus.ACTIVE);
 
         assertThat(result).extracting(FirmwareVersionEntity::getFirmwareId)
                 .containsExactlyInAnyOrder(activeOne.getFirmwareId(), activeTwo.getFirmwareId());
@@ -87,7 +99,7 @@ class FirmwareQueriesPersistenceTest {
         saveFirmware(model.getModelId(), "1.0.0", FirmwareStatus.SUPERSEDED);
         saveFirmware(model.getModelId(), "1.1.0", FirmwareStatus.DEPRECATED);
         saveFirmware(model.getModelId(), "1.2.0", FirmwareStatus.ACTIVE);
-        saveFirmware(model.getModelId() + 1000, "9.0.0", FirmwareStatus.ACTIVE);
+        saveFirmware(m1, "9.0.0", FirmwareStatus.ACTIVE);
 
         assertThat(firmwareRepository.findByModelId(model.getModelId()))
                 .extracting(FirmwareVersionEntity::getVersion)
@@ -100,11 +112,11 @@ class FirmwareQueriesPersistenceTest {
     @Test
     @DisplayName("DEV-12 Persistence [A]: The same version cannot be stored twice for one model")
     void uniqueModelVersion_isEnforced() {
-        saveFirmware(77L, "1.0.0", FirmwareStatus.ACTIVE);
+        saveFirmware(m1, "1.0.0", FirmwareStatus.ACTIVE);
         firmwareRepository.flush();
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> {
-            saveFirmware(77L, "1.0.0", FirmwareStatus.ACTIVE);
+            saveFirmware(m1, "1.0.0", FirmwareStatus.ACTIVE);
             firmwareRepository.flush();
         }).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
@@ -112,9 +124,9 @@ class FirmwareQueriesPersistenceTest {
     @Test
     @DisplayName("#284 Persistence [N]: Installed counts group BOUND devices per firmware and ignore other statuses")
     void countBoundDevicesByFirmwareIds_countsOnlyBoundDevices() {
-        Long a = saveFirmware(1L, "1.0.0", FirmwareStatus.ACTIVE).getFirmwareId();
-        Long b = saveFirmware(2L, "2.0.0", FirmwareStatus.ACTIVE).getFirmwareId();
-        Long unrelated = saveFirmware(3L, "3.0.0", FirmwareStatus.ACTIVE).getFirmwareId();
+        Long a = saveFirmware(m1, "1.0.0", FirmwareStatus.ACTIVE).getFirmwareId();
+        Long b = saveFirmware(m2, "2.0.0", FirmwareStatus.ACTIVE).getFirmwareId();
+        Long unrelated = saveFirmware(m3, "3.0.0", FirmwareStatus.ACTIVE).getFirmwareId();
         saveInstance("SN-1", "AA:BB:CC:00:00:01", a, LedInstanceStatus.BOUND);
         saveInstance("SN-2", "AA:BB:CC:00:00:02", a, LedInstanceStatus.BOUND);
         saveInstance("SN-3", "AA:BB:CC:00:00:03", a, LedInstanceStatus.DECOMMISSIONED);
@@ -133,18 +145,18 @@ class FirmwareQueriesPersistenceTest {
     @Test
     @DisplayName("DEV-11 Persistence [N]: Catalog filters by model and status and sorts newest upload first")
     void catalogSpecification_filtersAndSorts() {
-        FirmwareVersionEntity oldest = firmwareRepository.save(FirmwareVersionEntity.create(500L, "1.0.0", null,
+        FirmwareVersionEntity oldest = firmwareRepository.save(FirmwareVersionEntity.create(m1, "1.0.0", null,
                 "k1", 1L, "c".repeat(64), FirmwareStatus.SUPERSEDED, 1L, Instant.parse("2026-11-01T00:00:00Z")));
-        FirmwareVersionEntity newest = firmwareRepository.save(FirmwareVersionEntity.create(500L, "1.2.0", null,
+        FirmwareVersionEntity newest = firmwareRepository.save(FirmwareVersionEntity.create(m1, "1.2.0", null,
                 "k2", 1L, "c".repeat(64), FirmwareStatus.ACTIVE, 1L, Instant.parse("2026-11-20T00:00:00Z")));
-        FirmwareVersionEntity middle = firmwareRepository.save(FirmwareVersionEntity.create(500L, "1.1.0", null,
+        FirmwareVersionEntity middle = firmwareRepository.save(FirmwareVersionEntity.create(m1, "1.1.0", null,
                 "k3", 1L, "c".repeat(64), FirmwareStatus.DEPRECATED, 1L, Instant.parse("2026-11-10T00:00:00Z")));
-        firmwareRepository.save(FirmwareVersionEntity.create(501L, "9.0.0", null,
+        firmwareRepository.save(FirmwareVersionEntity.create(m2, "9.0.0", null,
                 "k4", 1L, "c".repeat(64), FirmwareStatus.ACTIVE, 1L, Instant.parse("2026-11-21T00:00:00Z")));
         Sort sort = Sort.by(Sort.Order.desc("uploadedAt"), Sort.Order.desc("firmwareId"));
 
         var byModel = firmwareRepository.findAll(
-                FirmwareVersionSpecifications.withFilter(new FirmwareFilterRequest(0, 20, 500L, null)),
+                FirmwareVersionSpecifications.withFilter(new FirmwareFilterRequest(0, 20, m1, null)),
                 PageRequest.of(0, 20, sort));
         assertThat(byModel.getContent()).extracting(FirmwareVersionEntity::getFirmwareId)
                 .containsExactly(newest.getFirmwareId(), middle.getFirmwareId(), oldest.getFirmwareId());
@@ -159,9 +171,9 @@ class FirmwareQueriesPersistenceTest {
     @Test
     @DisplayName("DEV-13 Persistence [N]: findModelIdByFirmwareId returns the release's model id or empty")
     void findModelIdByFirmwareId_returnsModelId() {
-        FirmwareVersionEntity release = saveFirmware(42L, "1.0.0", FirmwareStatus.ACTIVE);
+        FirmwareVersionEntity release = saveFirmware(m1, "1.0.0", FirmwareStatus.ACTIVE);
 
-        assertThat(firmwareRepository.findModelIdByFirmwareId(release.getFirmwareId())).contains(42L);
+        assertThat(firmwareRepository.findModelIdByFirmwareId(release.getFirmwareId())).contains(m1);
         assertThat(firmwareRepository.findModelIdByFirmwareId(-1L)).isEmpty();
     }
 }

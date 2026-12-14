@@ -6,8 +6,10 @@ import com.lumintra.backend.device.infrastructure.persistence.entity.FirmwareOta
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedInstanceEntity;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedModelEntity;
 import com.lumintra.backend.device.infrastructure.persistence.repository.FirmwareOtaSessionRepository;
+import com.lumintra.backend.device.infrastructure.persistence.repository.FirmwareVersionRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedInstanceRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedModelRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,22 +42,37 @@ class FirmwareOtaSessionPersistenceTest {
 
     @Autowired private FirmwareOtaSessionRepository sessionRepository;
     @Autowired private LedInstanceRepository instanceRepository;
+    @Autowired private LedModelRepository modelRepository;
+    @Autowired private FirmwareVersionRepository firmwareRepository;
 
-    private FirmwareOtaSessionEntity session(String hashChar, long deviceId) {
-        return FirmwareOtaSessionEntity.issue(hashChar.repeat(64), deviceId, 12L, "0".repeat(32),
+    private Long modelId;
+    private Long firmwareId;
+    private Long deviceOne;
+    private Long deviceTwo;
+
+    @BeforeEach
+    void setUp() {
+        modelId = DeviceFixtures.model(modelRepository, "OTA Model");
+        firmwareId = DeviceFixtures.firmware(firmwareRepository, modelId, "1.0.0");
+        deviceOne = DeviceFixtures.device(instanceRepository, modelId, "SN-OTA-1", "AA:BB:CC:00:00:01");
+        deviceTwo = DeviceFixtures.device(instanceRepository, modelId, "SN-OTA-2", "AA:BB:CC:00:00:02");
+    }
+
+    private FirmwareOtaSessionEntity session(String hashChar, Long deviceId) {
+        return FirmwareOtaSessionEntity.issue(hashChar.repeat(64), deviceId, firmwareId, "0".repeat(32),
                 Instant.parse("2026-11-23T10:10:00Z"));
     }
 
     @Test
     @DisplayName("DEV-21 Persistence [N]: Sessions are found by device and status, and by token hash")
     void lookups_byDeviceStatusAndTokenHash() {
-        FirmwareOtaSessionEntity open = sessionRepository.save(session("a", 1L));
-        FirmwareOtaSessionEntity revoked = session("b", 1L);
+        FirmwareOtaSessionEntity open = sessionRepository.save(session("a", deviceOne));
+        FirmwareOtaSessionEntity revoked = session("b", deviceOne);
         revoked.revoke();
         sessionRepository.save(revoked);
-        sessionRepository.save(session("c", 2L));
+        sessionRepository.save(session("c", deviceTwo));
 
-        assertThat(sessionRepository.findByLedInstanceIdAndStatus(1L, OtaSessionStatus.ISSUED))
+        assertThat(sessionRepository.findByLedInstanceIdAndStatus(deviceOne, OtaSessionStatus.ISSUED))
                 .extracting(FirmwareOtaSessionEntity::getSessionId).containsExactly(open.getSessionId());
         assertThat(sessionRepository.findByTokenHash("a".repeat(64))).get()
                 .extracting(FirmwareOtaSessionEntity::getNonce, FirmwareOtaSessionEntity::getDownloadAttempts)
@@ -66,9 +83,9 @@ class FirmwareOtaSessionPersistenceTest {
     @Test
     @DisplayName("DEV-21 Persistence [A]: The same token hash cannot be stored twice")
     void tokenHash_isUnique() {
-        sessionRepository.saveAndFlush(session("e", 1L));
+        sessionRepository.saveAndFlush(session("e", deviceOne));
 
-        assertThatThrownBy(() -> sessionRepository.saveAndFlush(session("e", 2L)))
+        assertThatThrownBy(() -> sessionRepository.saveAndFlush(session("e", deviceTwo)))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -76,7 +93,7 @@ class FirmwareOtaSessionPersistenceTest {
     @DisplayName("DEV-21 Persistence [N]: The device row lock query loads the device")
     void findByIdForUpdate_loadsDevice() {
         LedInstanceEntity device = instanceRepository.save(LedInstanceEntity.createWithState(
-                1L, "SN-LOCK", "AA:BB:CC:00:00:99", 55L, "Car", LedInstanceStatus.BOUND,
+                modelId, "SN-LOCK", "AA:BB:CC:00:00:99", 55L, "Car", LedInstanceStatus.BOUND,
                 Instant.now(), Instant.now(), Instant.now()));
 
         assertThat(instanceRepository.findByIdForUpdate(device.getInstanceId())).get()

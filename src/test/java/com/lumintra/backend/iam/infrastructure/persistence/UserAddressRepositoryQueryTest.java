@@ -2,9 +2,12 @@ package com.lumintra.backend.iam.infrastructure.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.lumintra.backend.iam.infrastructure.persistence.entity.CustomerEntity;
+import com.lumintra.backend.iam.infrastructure.persistence.entity.UserAccountEntity;
 import com.lumintra.backend.iam.infrastructure.persistence.entity.UserAddressEntity;
 import com.lumintra.backend.iam.infrastructure.persistence.repository.UserAddressRepository;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +39,25 @@ class UserAddressRepositoryQueryTest {
 
     @Autowired private EntityManager entityManager;
     @Autowired private UserAddressRepository userAddressRepository;
+
+    private Long customerA;
+    private Long customerB;
+
+    @BeforeEach
+    void setUp() {
+        customerA = persistCustomer("customer-a");
+        customerB = persistCustomer("customer-b");
+    }
+
+    private Long persistCustomer(String name) {
+        // Rows can outlive a test in this class, so every email has to be unique.
+        String email = name + "-" + System.nanoTime() + "@example.com";
+        UserAccountEntity account = UserAccountEntity.createCustomerAccount(email, "hash");
+        entityManager.persist(account);
+        entityManager.persist(CustomerEntity.createCustomerFor(account));
+        entityManager.flush();
+        return account.getAccountId();
+    }
 
     private UserAddressEntity persistAddress(
             Long customerId,
@@ -79,34 +101,34 @@ class UserAddressRepositoryQueryTest {
     void findAllByCustomerIdOrdered_scopesCustomerAndSortsDefaultFirstThenUpdatedAtDesc() {
         UserAddressEntity olderNonDefault =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Older NonDefault",
                         false,
                         Instant.parse("2026-11-01T01:00:00Z"),
                         Instant.parse("2026-11-02T01:00:00Z"));
         UserAddressEntity newerNonDefault =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Newer NonDefault",
                         false,
                         Instant.parse("2026-11-03T01:00:00Z"),
                         Instant.parse("2026-11-05T01:00:00Z"));
         UserAddressEntity defaultAddress =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Default Address",
                         true,
                         Instant.parse("2026-10-01T01:00:00Z"),
                         Instant.parse("2026-10-01T01:00:00Z"));
         persistAddress(
-                99L,
+                customerB,
                 "Other Customer Default",
                 true,
                 Instant.parse("2026-11-10T01:00:00Z"),
                 Instant.parse("2026-11-10T01:00:00Z"));
         entityManager.clear();
 
-        List<UserAddressEntity> result = userAddressRepository.findAllByCustomerIdOrdered(42L);
+        List<UserAddressEntity> result = userAddressRepository.findAllByCustomerIdOrdered(customerA);
 
         assertThat(result)
                 .extracting(UserAddressEntity::getAddressId)
@@ -114,7 +136,7 @@ class UserAddressRepositoryQueryTest {
                         defaultAddress.getAddressId(),
                         newerNonDefault.getAddressId(),
                         olderNonDefault.getAddressId());
-        assertThat(result).allMatch(a -> a.isOwnedBy(42L));
+        assertThat(result).allMatch(a -> a.isOwnedBy(customerA));
     }
 
     @Test
@@ -130,37 +152,37 @@ class UserAddressRepositoryQueryTest {
 
         UserAddressEntity nullUpdatedOlderCreated =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Null Updated Older",
                         false,
                         Instant.parse("2026-11-01T08:00:00Z"),
                         null);
         UserAddressEntity nullUpdatedNewerCreated =
-                persistAddress(42L, "Null Updated Newer", false, sharedCreatedAt, null);
+                persistAddress(customerA, "Null Updated Newer", false, sharedCreatedAt, null);
         UserAddressEntity equalUpdatedOlderCreated =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Equal Updated Older Created",
                         false,
                         Instant.parse("2026-11-02T08:00:00Z"),
                         sharedUpdatedAt);
         UserAddressEntity equalUpdatedFirstId =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Equal Updated Tie First",
                         false,
                         sharedCreatedAt,
                         sharedUpdatedAt);
         UserAddressEntity equalUpdatedSecondId =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Equal Updated Tie Second",
                         false,
                         sharedCreatedAt,
                         sharedUpdatedAt);
         entityManager.clear();
 
-        List<UserAddressEntity> result = userAddressRepository.findAllByCustomerIdOrdered(42L);
+        List<UserAddressEntity> result = userAddressRepository.findAllByCustomerIdOrdered(customerA);
 
         assertThat(result)
                 .extracting(UserAddressEntity::getAddressId)
@@ -177,17 +199,17 @@ class UserAddressRepositoryQueryTest {
             "IAM-22 UTCID03 [B]: AC02 & AC04 returns empty list when customer has no saved addresses while leaving other customer rows untouched")
     void findAllByCustomerIdOrdered_noAddressesForCustomer_returnsEmptyList() {
         persistAddress(
-                99L,
+                customerB,
                 "Another Customer Address",
                 true,
                 Instant.parse("2026-11-10T01:00:00Z"),
                 Instant.parse("2026-11-10T01:00:00Z"));
         entityManager.clear();
 
-        List<UserAddressEntity> result = userAddressRepository.findAllByCustomerIdOrdered(42L);
+        List<UserAddressEntity> result = userAddressRepository.findAllByCustomerIdOrdered(customerA);
 
         assertThat(result).isEmpty();
-        assertThat(userAddressRepository.findAllByCustomerIdOrdered(99L)).hasSize(1);
+        assertThat(userAddressRepository.findAllByCustomerIdOrdered(customerB)).hasSize(1);
     }
 
     @Test
@@ -195,15 +217,15 @@ class UserAddressRepositoryQueryTest {
             "IAM-23 UTCID01 [B]: AC04 existsByCustomerId distinguishes customer with no addresses from other customers")
     void existsByCustomerId_checksStrictCustomerOwnership() {
         persistAddress(
-                99L,
+                customerB,
                 "Other Customer",
                 true,
                 Instant.parse("2026-11-10T01:00:00Z"),
                 Instant.parse("2026-11-10T01:00:00Z"));
         entityManager.clear();
 
-        assertThat(userAddressRepository.existsByCustomerIdAndIsDeletedFalse(42L)).isFalse();
-        assertThat(userAddressRepository.existsByCustomerIdAndIsDeletedFalse(99L)).isTrue();
+        assertThat(userAddressRepository.existsByCustomerIdAndIsDeletedFalse(customerA)).isFalse();
+        assertThat(userAddressRepository.existsByCustomerIdAndIsDeletedFalse(customerB)).isTrue();
     }
 
     @Test
@@ -212,26 +234,26 @@ class UserAddressRepositoryQueryTest {
     void clearDefaultByCustomerId_clearsOnlyTargetCustomerDefaults() {
         UserAddressEntity customer42OldDefault =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Customer 42 Old Default",
                         true,
                         Instant.parse("2026-11-01T01:00:00Z"),
                         Instant.parse("2026-11-01T01:00:00Z"));
         UserAddressEntity customer99Default =
                 persistAddress(
-                        99L,
+                        customerB,
                         "Customer 99 Default",
                         true,
                         Instant.parse("2026-11-01T01:00:00Z"),
                         Instant.parse("2026-11-01T01:00:00Z"));
         entityManager.clear();
 
-        int clearedCount = userAddressRepository.clearDefaultByCustomerId(42L);
+        int clearedCount = userAddressRepository.clearDefaultByCustomerId(customerA);
 
         UserAddressEntity customer42NewDefault =
                 userAddressRepository.saveAndFlush(
                         UserAddressEntity.create(
-                                42L,
+                                customerA,
                                 "Customer 42 New Default",
                                 "0901234567",
                                 "45 Le Loi, District 1, HCMC",
@@ -261,14 +283,14 @@ class UserAddressRepositoryQueryTest {
     void findByAddressIdAndCustomerId_updatesDetailsAndPreservesDefaultAndTimestamps() {
         Instant initialTimestamp = Instant.parse("2026-11-01T01:00:00Z");
         UserAddressEntity target =
-                persistAddress(42L, "Old Name", true, initialTimestamp, initialTimestamp);
+                persistAddress(customerA, "Old Name", true, initialTimestamp, initialTimestamp);
         UserAddressEntity secondary =
-                persistAddress(42L, "Secondary", false, initialTimestamp, initialTimestamp);
+                persistAddress(customerA, "Secondary", false, initialTimestamp, initialTimestamp);
         entityManager.clear();
 
         UserAddressEntity loaded =
                 userAddressRepository
-                        .findByAddressIdAndCustomerIdAndIsDeletedFalse(target.getAddressId(), 42L)
+                        .findByAddressIdAndCustomerIdAndIsDeletedFalse(target.getAddressId(), customerA)
                         .orElseThrow();
         loaded.updateDetails(
                 "Updated Name",
@@ -281,7 +303,7 @@ class UserAddressRepositoryQueryTest {
 
         UserAddressEntity reloaded =
                 userAddressRepository.findById(target.getAddressId()).orElseThrow();
-        assertThat(reloaded.getCustomerId()).isEqualTo(42L);
+        assertThat(reloaded.getCustomerId()).isEqualTo(customerA);
         assertThat(reloaded.getRecipientName()).isEqualTo("Updated Name");
         assertThat(reloaded.getRecipientPhone()).isEqualTo("+84912345678");
         assertThat(reloaded.getFullAddress())
@@ -304,7 +326,7 @@ class UserAddressRepositoryQueryTest {
     void findByAddressIdAndCustomerId_missingOrForeignOwner_returnsEmpty() {
         UserAddressEntity foreignAddress =
                 persistAddress(
-                        99L,
+                        customerB,
                         "Foreign Customer",
                         true,
                         Instant.parse("2026-11-10T01:00:00Z"),
@@ -313,9 +335,9 @@ class UserAddressRepositoryQueryTest {
 
         assertThat(
                         userAddressRepository.findByAddressIdAndCustomerIdAndIsDeletedFalse(
-                                foreignAddress.getAddressId(), 42L))
+                                foreignAddress.getAddressId(), customerA))
                 .isEmpty();
-        assertThat(userAddressRepository.findByAddressIdAndCustomerIdAndIsDeletedFalse(999999L, 42L)).isEmpty();
+        assertThat(userAddressRepository.findByAddressIdAndCustomerIdAndIsDeletedFalse(999999L, customerA)).isEmpty();
     }
 
     @Test
@@ -326,21 +348,21 @@ class UserAddressRepositoryQueryTest {
         Instant deletedAt = Instant.parse("2026-11-12T04:00:00Z");
 
         UserAddressEntity softDeletedDefault =
-                persistAddress(42L, "Deleted Default", true, initialTimestamp, initialTimestamp);
+                persistAddress(customerA, "Deleted Default", true, initialTimestamp, initialTimestamp);
         softDeletedDefault.softDelete(deletedAt);
         userAddressRepository.saveAndFlush(softDeletedDefault);
 
         UserAddressEntity activeOtherCustomer =
-                persistAddress(99L, "Other Customer", true, initialTimestamp, initialTimestamp);
+                persistAddress(customerB, "Other Customer", true, initialTimestamp, initialTimestamp);
         entityManager.clear();
 
-        assertThat(userAddressRepository.findAllByCustomerIdOrdered(42L)).isEmpty();
+        assertThat(userAddressRepository.findAllByCustomerIdOrdered(customerA)).isEmpty();
         assertThat(
                         userAddressRepository.findByAddressIdAndCustomerIdAndIsDeletedFalse(
-                                softDeletedDefault.getAddressId(), 42L))
+                                softDeletedDefault.getAddressId(), customerA))
                 .isEmpty();
-        assertThat(userAddressRepository.existsByCustomerIdAndIsDeletedFalse(42L)).isFalse();
-        assertThat(userAddressRepository.clearDefaultByCustomerId(42L)).isZero();
+        assertThat(userAddressRepository.existsByCustomerIdAndIsDeletedFalse(customerA)).isFalse();
+        assertThat(userAddressRepository.clearDefaultByCustomerId(customerA)).isZero();
 
         UserAddressEntity persistedDeletedRow =
                 userAddressRepository.findById(softDeletedDefault.getAddressId()).orElseThrow();
@@ -348,10 +370,10 @@ class UserAddressRepositoryQueryTest {
         assertThat(persistedDeletedRow.getDeletedAt()).isEqualTo(deletedAt);
         assertThat(persistedDeletedRow.isDefault()).isFalse();
 
-        assertThat(userAddressRepository.existsByCustomerIdAndIsDeletedFalse(99L)).isTrue();
+        assertThat(userAddressRepository.existsByCustomerIdAndIsDeletedFalse(customerB)).isTrue();
         assertThat(
                         userAddressRepository.findByAddressIdAndCustomerIdAndIsDeletedFalse(
-                                activeOtherCustomer.getAddressId(), 99L))
+                                activeOtherCustomer.getAddressId(), customerB))
                 .isPresent();
     }
 
@@ -366,14 +388,14 @@ class UserAddressRepositoryQueryTest {
         Instant deletedAt = Instant.parse("2026-11-12T05:00:00Z");
         UserAddressEntity currentDefault =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Current Default",
                         true,
                         Instant.parse("2026-11-01T01:00:00Z"),
                         Instant.parse("2026-11-01T01:00:00Z"));
         UserAddressEntity alreadyDeletedNewer =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Already Deleted Newer",
                         false,
                         Instant.parse("2026-11-11T01:00:00Z"),
@@ -383,21 +405,21 @@ class UserAddressRepositoryQueryTest {
 
         UserAddressEntity nullUpdatedActive =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Null Updated Active",
                         false,
                         Instant.parse("2026-11-09T01:00:00Z"),
                         null);
         UserAddressEntity olderActive =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Older Active",
                         false,
                         Instant.parse("2026-11-02T01:00:00Z"),
                         Instant.parse("2026-11-03T01:00:00Z"));
         UserAddressEntity newestActive =
                 persistAddress(
-                        42L,
+                        customerA,
                         "Newest Active",
                         false,
                         Instant.parse("2026-11-04T01:00:00Z"),
@@ -407,13 +429,13 @@ class UserAddressRepositoryQueryTest {
         UserAddressEntity loadedDefault =
                 userAddressRepository
                         .findByAddressIdAndCustomerIdAndIsDeletedFalse(
-                                currentDefault.getAddressId(), 42L)
+                                currentDefault.getAddressId(), customerA)
                         .orElseThrow();
         loadedDefault.softDelete(deletedAt);
         userAddressRepository.saveAndFlush(loadedDefault);
 
         List<UserAddressEntity> candidates =
-                userAddressRepository.findActiveByCustomerIdOrdered(42L, PageRequest.of(0, 1));
+                userAddressRepository.findActiveByCustomerIdOrdered(customerA, PageRequest.of(0, 1));
         assertThat(candidates).hasSize(1);
         assertThat(candidates.getFirst().getAddressId()).isEqualTo(newestActive.getAddressId());
 
@@ -422,7 +444,7 @@ class UserAddressRepositoryQueryTest {
         entityManager.clear();
 
         List<UserAddressEntity> activeAfterDelete =
-                userAddressRepository.findAllByCustomerIdOrdered(42L);
+                userAddressRepository.findAllByCustomerIdOrdered(customerA);
         assertThat(activeAfterDelete)
                 .extracting(UserAddressEntity::getAddressId)
                 .containsExactly(
@@ -438,24 +460,24 @@ class UserAddressRepositoryQueryTest {
     void setDefaultFlow_clearDefaultThenMarkDefaultAndSaveAndFlush_switchesSingleDefault() {
         Instant initialTimestamp = Instant.parse("2026-11-01T01:00:00Z");
         UserAddressEntity oldDefault =
-                persistAddress(42L, "Old Default", true, initialTimestamp, initialTimestamp);
+                persistAddress(customerA, "Old Default", true, initialTimestamp, initialTimestamp);
         UserAddressEntity targetAddress =
-                persistAddress(42L, "New Default Target", false, initialTimestamp, initialTimestamp);
+                persistAddress(customerA, "New Default Target", false, initialTimestamp, initialTimestamp);
         UserAddressEntity softDeletedAddress =
-                persistAddress(42L, "Deleted Address", false, initialTimestamp, initialTimestamp);
+                persistAddress(customerA, "Deleted Address", false, initialTimestamp, initialTimestamp);
         softDeletedAddress.softDelete(Instant.parse("2026-11-10T01:00:00Z"));
         userAddressRepository.saveAndFlush(softDeletedAddress);
 
         UserAddressEntity otherCustomerDefault =
-                persistAddress(99L, "Other Customer Default", true, initialTimestamp, initialTimestamp);
+                persistAddress(customerB, "Other Customer Default", true, initialTimestamp, initialTimestamp);
         entityManager.clear();
 
         UserAddressEntity loadedTarget =
                 userAddressRepository
                         .findByAddressIdAndCustomerIdAndIsDeletedFalse(
-                                targetAddress.getAddressId(), 42L)
+                                targetAddress.getAddressId(), customerA)
                         .orElseThrow();
-        int clearedCount = userAddressRepository.clearDefaultByCustomerId(42L);
+        int clearedCount = userAddressRepository.clearDefaultByCustomerId(customerA);
         loadedTarget.markDefault();
         UserAddressEntity saved = userAddressRepository.saveAndFlush(loadedTarget);
         entityManager.clear();
@@ -476,7 +498,7 @@ class UserAddressRepositoryQueryTest {
         assertThat(reloadedNewDefault.getUpdatedAt()).isAfter(initialTimestamp);
         assertThat(reloadedOtherCustomer.isDefault()).isTrue();
 
-        List<UserAddressEntity> ordered = userAddressRepository.findAllByCustomerIdOrdered(42L);
+        List<UserAddressEntity> ordered = userAddressRepository.findAllByCustomerIdOrdered(customerA);
         assertThat(ordered)
                 .extracting(UserAddressEntity::getAddressId)
                 .containsExactly(targetAddress.getAddressId(), oldDefault.getAddressId());
@@ -488,24 +510,24 @@ class UserAddressRepositoryQueryTest {
     void setDefaultFlow_zeroPriorDefaultsAndDeletedRowExclusion_persistsTargetAsOnlyDefault() {
         Instant initialTimestamp = Instant.parse("2026-11-01T01:00:00Z");
         UserAddressEntity activeNonDefault =
-                persistAddress(42L, "Active NonDefault", false, initialTimestamp, initialTimestamp);
+                persistAddress(customerA, "Active NonDefault", false, initialTimestamp, initialTimestamp);
         UserAddressEntity softDeleted =
-                persistAddress(42L, "Soft Deleted", false, initialTimestamp, initialTimestamp);
+                persistAddress(customerA, "Soft Deleted", false, initialTimestamp, initialTimestamp);
         softDeleted.softDelete(Instant.parse("2026-11-11T01:00:00Z"));
         userAddressRepository.saveAndFlush(softDeleted);
         entityManager.clear();
 
         assertThat(
                         userAddressRepository.findByAddressIdAndCustomerIdAndIsDeletedFalse(
-                                softDeleted.getAddressId(), 42L))
+                                softDeleted.getAddressId(), customerA))
                 .isEmpty();
 
         UserAddressEntity loaded =
                 userAddressRepository
                         .findByAddressIdAndCustomerIdAndIsDeletedFalse(
-                                activeNonDefault.getAddressId(), 42L)
+                                activeNonDefault.getAddressId(), customerA)
                         .orElseThrow();
-        int clearedCount = userAddressRepository.clearDefaultByCustomerId(42L);
+        int clearedCount = userAddressRepository.clearDefaultByCustomerId(customerA);
         loaded.markDefault();
         UserAddressEntity saved = userAddressRepository.saveAndFlush(loaded);
         entityManager.clear();
@@ -513,7 +535,7 @@ class UserAddressRepositoryQueryTest {
         assertThat(clearedCount).isZero();
         assertThat(saved.isDefault()).isTrue();
 
-        List<UserAddressEntity> ordered = userAddressRepository.findAllByCustomerIdOrdered(42L);
+        List<UserAddressEntity> ordered = userAddressRepository.findAllByCustomerIdOrdered(customerA);
         assertThat(ordered).hasSize(1);
         assertThat(ordered.getFirst().getAddressId()).isEqualTo(activeNonDefault.getAddressId());
         assertThat(ordered.getFirst().isDefault()).isTrue();

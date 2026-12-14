@@ -6,6 +6,7 @@ import com.lumintra.backend.device.infrastructure.persistence.entity.FirmwareOta
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedInstanceEntity;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedModelEntity;
 import com.lumintra.backend.device.infrastructure.persistence.repository.FirmwareOtaSessionRepository;
+import com.lumintra.backend.device.infrastructure.persistence.repository.FirmwareVersionRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedInstanceRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedModelRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -41,24 +42,28 @@ class InstalledFirmwarePersistenceTest {
     @Autowired private LedInstanceRepository instanceRepository;
     @Autowired private FirmwareOtaSessionRepository sessionRepository;
     @Autowired private TestEntityManager entityManager;
+    @Autowired private LedModelRepository modelRepository;
+    @Autowired private FirmwareVersionRepository firmwareRepository;
 
     @Test
     @DisplayName("DEV-10B Persistence [N]: current_firmware_id, firmware_updated_at and a COMPLETED session are stored")
     void installedFirmware_andCompletedSession_persist() {
         Instant at = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        Long modelId = DeviceFixtures.model(modelRepository, "Installed Firmware Model");
+        Long firmwareId = DeviceFixtures.firmware(firmwareRepository, modelId, "1.2.0");
         LedInstanceEntity device = instanceRepository.saveAndFlush(LedInstanceEntity.createWithState(
-                1L, "SN-FW", "AA:BB:CC:00:00:77", 55L, "Car", LedInstanceStatus.BOUND,
+                modelId, "SN-FW", "AA:BB:CC:00:00:77", 55L, "Car", LedInstanceStatus.BOUND,
                 Instant.now(), Instant.now(), Instant.now()));
         FirmwareOtaSessionEntity session = sessionRepository.saveAndFlush(FirmwareOtaSessionEntity.issue(
-                "a".repeat(64), device.getInstanceId(), 12L, "0".repeat(32), at.plusSeconds(600)));
+                "a".repeat(64), device.getInstanceId(), firmwareId, "0".repeat(32), at.plusSeconds(600)));
 
-        device.recordInstalledFirmware(12L, at);
+        device.recordInstalledFirmware(firmwareId, at);
         session.complete();
         entityManager.flush();
         entityManager.clear();
 
         LedInstanceEntity reloaded = instanceRepository.findById(device.getInstanceId()).orElseThrow();
-        assertThat(reloaded.getCurrentFirmwareId()).isEqualTo(12L);
+        assertThat(reloaded.getCurrentFirmwareId()).isEqualTo(firmwareId);
         assertThat(reloaded.getFirmwareUpdatedAt()).isEqualTo(at);
         assertThat(sessionRepository.findById(session.getSessionId()).orElseThrow().getStatus())
                 .isEqualTo(OtaSessionStatus.COMPLETED);

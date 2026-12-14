@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.lumintra.backend.character.infrastructure.persistence.entity.CharacterVersionEntity;
 import com.lumintra.backend.character.infrastructure.persistence.repository.CharacterVersionRepository;
+import com.lumintra.backend.store.domain.model.ProductStatus;
+import com.lumintra.backend.store.domain.model.ProductType;
 import com.lumintra.backend.store.infrastructure.persistence.entity.BundleEntity;
 import com.lumintra.backend.store.infrastructure.persistence.entity.BundleItemEntity;
 import com.lumintra.backend.store.infrastructure.persistence.entity.ProductEntity;
@@ -13,6 +15,8 @@ import com.lumintra.backend.store.infrastructure.persistence.repository.ProductR
 import com.lumintra.backend.store.infrastructure.persistence.repository.SubscriptionDetailRepository;
 
 import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,8 +57,8 @@ class ManagedBundleRepositoryTest {
     @Test
     void paginatesAllStatusesAndCountsItemEntriesIncludingEmptyBundles() {
         var published =
-                BundleEntity.create(1L, "Published", null, null, null, "PUBLISHED", null, null);
-        var deleted = BundleEntity.create(2L, "Deleted", null, null, null, "DELETED", null, null);
+                BundleEntity.create(bundleProduct("Published"), "Published", null, null, null, "PUBLISHED", null, null);
+        var deleted = BundleEntity.create(bundleProduct("Deleted"), "Deleted", null, null, null, "DELETED", null, null);
         em.persist(published);
         em.persist(deleted);
         em.persist(BundleItemEntity.createLedItem(published, 1L, 3));
@@ -68,5 +72,12 @@ class ManagedBundleRepositoryTest {
         var filtered = bundles.list("PUBLISHED", PageRequest.of(0, 1));
         assertThat(filtered.getTotalElements()).isEqualTo(1);
         assertThat(filtered.getContent().getFirst().itemCount()).isEqualTo(2);
+    }
+
+    private Long bundleProduct(String name) {
+        ProductEntity product = ProductEntity.create(
+                name, ProductType.BUNDLE, BigDecimal.TEN, null, null, List.of(), ProductStatus.PUBLISHED, null);
+        em.persist(product);
+        return product.getProductId();
     }
 }

@@ -6,10 +6,14 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -100,6 +104,14 @@ public class CommissionRequestEntity {
 
     @Column(name = "approved_submission_id")
     private Long approvedSubmissionId;
+
+    /** Read-only; declares the fk_commission_approved_submission constraint. Write approvedSubmissionId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "approved_submission_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_commission_approved_submission"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private CommissionSubmissionEntity approvedSubmission;
 
     @Column(name = "rejection_reason", columnDefinition = "TEXT")
     private String rejectionReason;

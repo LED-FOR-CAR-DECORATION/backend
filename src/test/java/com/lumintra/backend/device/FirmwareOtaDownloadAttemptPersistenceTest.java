@@ -4,7 +4,10 @@ import com.lumintra.backend.device.domain.model.OtaSessionStatus;
 import com.lumintra.backend.device.infrastructure.persistence.entity.FirmwareOtaSessionEntity;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedModelEntity;
 import com.lumintra.backend.device.infrastructure.persistence.repository.FirmwareOtaSessionRepository;
+import com.lumintra.backend.device.infrastructure.persistence.repository.FirmwareVersionRepository;
+import com.lumintra.backend.device.infrastructure.persistence.repository.LedInstanceRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedModelRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,11 +38,26 @@ class FirmwareOtaDownloadAttemptPersistenceTest {
     static class Config {}
 
     @Autowired private FirmwareOtaSessionRepository sessionRepository;
+    @Autowired private LedModelRepository modelRepository;
+    @Autowired private FirmwareVersionRepository firmwareRepository;
+    @Autowired private LedInstanceRepository instanceRepository;
+
+    private Long firmwareId;
+    private Long deviceOne;
+    private Long deviceTwo;
+
+    @BeforeEach
+    void setUp() {
+        Long modelId = DeviceFixtures.model(modelRepository, "OTA Download Model");
+        firmwareId = DeviceFixtures.firmware(firmwareRepository, modelId, "1.0.0");
+        deviceOne = DeviceFixtures.device(instanceRepository, modelId, "SN-DL-1", "AA:BB:CC:00:00:11");
+        deviceTwo = DeviceFixtures.device(instanceRepository, modelId, "SN-DL-2", "AA:BB:CC:00:00:12");
+    }
 
     private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MILLIS);
 
     private FirmwareOtaSessionEntity save(String hashChar, Instant expiresAt) {
-        return sessionRepository.saveAndFlush(FirmwareOtaSessionEntity.issue(hashChar.repeat(64), 1L, 12L,
+        return sessionRepository.saveAndFlush(FirmwareOtaSessionEntity.issue(hashChar.repeat(64), deviceOne, firmwareId,
                 "0".repeat(32), expiresAt));
     }
 
@@ -66,7 +84,7 @@ class FirmwareOtaDownloadAttemptPersistenceTest {
     @DisplayName("DEV-23 Persistence [A]: Expired or revoked sessions are refused and left unchanged")
     void claim_refusesExpiredOrRevoked() {
         Long expired = save("b", NOW.minusSeconds(1)).getSessionId();
-        FirmwareOtaSessionEntity revoked = FirmwareOtaSessionEntity.issue("c".repeat(64), 2L, 12L, "0".repeat(32),
+        FirmwareOtaSessionEntity revoked = FirmwareOtaSessionEntity.issue("c".repeat(64), deviceTwo, firmwareId, "0".repeat(32),
                 NOW.plusSeconds(600));
         revoked.revoke();
         Long revokedId = sessionRepository.saveAndFlush(revoked).getSessionId();

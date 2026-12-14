@@ -1,6 +1,7 @@
 package com.lumintra.backend.iam.infrastructure.persistence.entity;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -18,6 +19,14 @@ public class RefreshTokenEntity {
 
     @Column(name = "account_id", nullable = false)
     private Long accountId;
+
+    /** Read-only; declares the fk_refresh_tokens_account constraint. Write accountId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_refresh_tokens_account"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private UserAccountEntity account;
 
     @Column(name = "token_hash", nullable = false, unique = true)
     private String tokenHash;
