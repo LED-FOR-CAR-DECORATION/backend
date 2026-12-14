@@ -70,7 +70,8 @@ class CommissionPaymentEventListenerTest {
                 BigDecimal.valueOf(500000),
                 99999L,
                 "REF-101",
-                Instant.now());
+                Instant.now()
+        );
 
         when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
 
@@ -107,7 +108,8 @@ class CommissionPaymentEventListenerTest {
                 BigDecimal.valueOf(300000),
                 99998L,
                 "REF-202",
-                Instant.now());
+                Instant.now()
+        );
 
         // When
         eventListener.onPaymentSucceeded(event);
@@ -137,7 +139,8 @@ class CommissionPaymentEventListenerTest {
                 BigDecimal.valueOf(100000),
                 99997L,
                 "REF-NULL",
-                Instant.now());
+                Instant.now()
+        );
 
         // When
         eventListener.onPaymentSucceeded(eventWithNullTarget);
@@ -160,7 +163,8 @@ class CommissionPaymentEventListenerTest {
                 BigDecimal.valueOf(500000),
                 99996L,
                 "REF-999",
-                Instant.now());
+                Instant.now()
+        );
 
         when(commissionRequestRepository.findById(999L)).thenReturn(Optional.empty());
 
@@ -189,7 +193,8 @@ class CommissionPaymentEventListenerTest {
                 BigDecimal.valueOf(500000),
                 99995L,
                 "REF-101",
-                Instant.now());
+                Instant.now()
+        );
 
         when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
 
@@ -215,7 +220,8 @@ class CommissionPaymentEventListenerTest {
                 null,
                 99994L,
                 "REF-101",
-                Instant.now());
+                Instant.now()
+        );
 
         when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
 
@@ -227,7 +233,7 @@ class CommissionPaymentEventListenerTest {
         verify(commissionMessageRepository).save(messageCaptor.capture());
 
         CommissionMessageEntity capturedMessage = messageCaptor.getValue();
-        assertThat(capturedMessage.getContent()).contains("khoản tiền theo yêu cầu");
+        assertThat(capturedMessage.getContent()).contains("khoản cọc theo yêu cầu");
         assertThat(capturedMessage.getContent()).contains("đã được mở khóa");
     }
 }
