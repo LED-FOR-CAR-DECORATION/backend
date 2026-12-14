@@ -5,10 +5,14 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -43,6 +47,14 @@ public class CommissionSubmissionEntity {
     @Column(name = "commission_id", nullable = false)
     private Long commissionId;
 
+    /** Read-only; declares the fk_commission_submission_commission constraint. Write commissionId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "commission_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_commission_submission_commission"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private CommissionRequestEntity commission;
+
     @Column(name = "designer_id", nullable = false)
     private Long designerId;
 
@@ -58,6 +70,14 @@ public class CommissionSubmissionEntity {
     /** Revision brief this draft answers; null for drafts of the original request. */
     @Column(name = "revision_request_id")
     private Long revisionRequestId;
+
+    /** Read-only; declares the fk_commission_submission_revision_request constraint. Write revisionRequestId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "revision_request_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_commission_submission_revision_request"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private CommissionRevisionRequestEntity revisionRequest;
 
     /** Optional character version backing this submission (must belong to a COMMISSION character). */
     @Column(name = "character_version_id")

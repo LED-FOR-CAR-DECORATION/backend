@@ -26,6 +26,14 @@ public class BundleEntity {
     @Column(name = "product_id", nullable = false, unique = true)
     private Long productId;
 
+    /** Read-only; declares the fk_bundle_product constraint. Write productId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_bundle_product"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private ProductEntity product;
+
     @Column(name = "bundle_name", nullable = false, length = 255)
     private String bundleName;
 

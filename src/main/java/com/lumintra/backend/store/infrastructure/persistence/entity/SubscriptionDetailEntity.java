@@ -33,6 +33,14 @@ public class SubscriptionDetailEntity {
     @Column(name = "product_id", nullable = false, unique = true)
     private Long productId;
 
+    /** Read-only; declares the fk_subscription_detail_product constraint. Write productId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_subscription_detail_product"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private ProductEntity product;
+
     @Column(name = "plan_code", nullable = false, unique = true, length = 100)
     private String planCode;
 

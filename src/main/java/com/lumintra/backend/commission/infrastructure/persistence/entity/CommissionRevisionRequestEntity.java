@@ -6,10 +6,14 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -50,9 +54,25 @@ public class CommissionRevisionRequestEntity {
     @Column(name = "commission_id", nullable = false)
     private Long commissionId;
 
+    /** Read-only; declares the fk_commission_revision_request_commission constraint. Write commissionId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "commission_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_commission_revision_request_commission"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private CommissionRequestEntity commission;
+
     /** The EXTRA_FEE_CARD chat message that presented this brief to the customer. */
     @Column(name = "message_id", nullable = false)
     private Long messageId;
+
+    /** Read-only; declares the fk_commission_revision_request_message constraint. Write messageId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "message_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_commission_revision_request_message"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private CommissionMessageEntity message;
 
     /** 1-based revision sequence for the commission (free and paid revisions share the counter). */
     @Column(name = "revision_number", nullable = false)

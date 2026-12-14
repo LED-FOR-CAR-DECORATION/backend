@@ -5,14 +5,19 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -45,8 +50,24 @@ public class FirmwareOtaSessionEntity {
     @Column(name = "led_instance_id", nullable = false)
     private Long ledInstanceId;
 
+    /** Read-only; declares the fk_firmware_ota_session_led_instance constraint. Write ledInstanceId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "led_instance_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_firmware_ota_session_led_instance"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private LedInstanceEntity ledInstance;
+
     @Column(name = "firmware_id", nullable = false)
     private Long firmwareId;
+
+    /** Read-only; declares the fk_firmware_ota_session_firmware constraint. Write firmwareId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "firmware_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_firmware_ota_session_firmware"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private FirmwareVersionEntity firmware;
 
     /** Nonce the device returned from {@code get_ota_info}; echoed in the manifest for replay protection. */
     @Column(name = "nonce", nullable = false, length = 32)

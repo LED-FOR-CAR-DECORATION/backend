@@ -27,6 +27,14 @@ public class UserAddressEntity {
     @Column(name = "customer_id", nullable = false)
     private Long customerId;
 
+    /** Read-only; declares the fk_user_address_customer constraint. Write customerId instead. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_user_address_customer"))
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private CustomerEntity customer;
+
     @Column(name = "recipient_name", nullable = false, length = 100)
     private String recipientName;
 
