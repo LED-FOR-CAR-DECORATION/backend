@@ -22,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -54,9 +53,10 @@ public class ClaimDeviceUseCase {
                 .findFulfillmentByInstanceId(instance.getInstanceId())
                 .orElse(null);
 
-        if (fulfillment == null || !Objects.equals(fulfillment.orderCustomerId(), customerId)) {
+        // Any customer account may claim a purchased unit; the buyer's account is intentionally not checked.
+        if (fulfillment == null) {
             throw new DeviceOwnershipMismatchException(
-                    "This device does not belong to an order owned by your account.");
+                    "This device has not been fulfilled for any purchase order.");
         }
 
         if (!fulfillment.isOrderDeliveredOrCompleted()) {

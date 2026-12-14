@@ -194,8 +194,8 @@ class ClaimDeviceUseCaseTest {
     }
 
     @Test
-    @DisplayName("DEV-93 UC-06 [A]: Rejects unfulfilled device or device owned by another customer with DeviceOwnershipMismatchException (403)")
-    void execute_unfulfilledOrDifferentCustomerOrder_throwsDeviceOwnershipMismatchException() {
+    @DisplayName("DEV-93 UC-06 [A]: Rejects device not fulfilled for any purchase order with DeviceOwnershipMismatchException (403)")
+    void execute_unfulfilledDevice_throwsDeviceOwnershipMismatchException() {
         String qrPayload = qrService.generateQrPayload(SERIAL_NUMBER, MAC_ADDRESS);
         LedInstanceEntity instance = createUnboundInstance(LedInstanceStatus.IN_STOCK);
 
@@ -207,14 +207,30 @@ class ClaimDeviceUseCaseTest {
         assertThatThrownBy(() -> useCase.execute(CUSTOMER_ID, new ClaimDeviceRequest(qrPayload, null)))
                 .isInstanceOf(DeviceOwnershipMismatchException.class);
 
+        verify(ledInstanceRepository, never()).bindIfUnbound(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("DEV-93 UC-09 [N]: Binds device to the scanning customer even when the order was bought by another account")
+    void execute_orderBoughtByAnotherAccount_bindsToScanningCustomer() {
+        String qrPayload = qrService.generateQrPayload(SERIAL_NUMBER, MAC_ADDRESS);
+        LedInstanceEntity instance = createUnboundInstance(LedInstanceStatus.IN_TRANSIT);
+        Long buyerCustomerId = 999L;
+
+        when(ledInstanceRepository.findBySerialNumberAndMacAddress(SERIAL_NUMBER, MAC_ADDRESS))
+                .thenReturn(Optional.of(instance));
         when(orderFulfillmentLookupService.findFulfillmentByInstanceId(INSTANCE_ID))
                 .thenReturn(Optional.of(new InstanceFulfillmentSnapshot(
-                        INSTANCE_ID, 5005L, 9005L, 999L, "DELIVERED")));
+                        INSTANCE_ID, 5005L, 9005L, buyerCustomerId, "DELIVERED")));
+        when(ledModelRepository.findById(MODEL_ID)).thenReturn(Optional.empty());
+        when(ledInstanceRepository.bindIfUnbound(eq(INSTANCE_ID), eq(CUSTOMER_ID), eq(SERIAL_NUMBER), any(), any()))
+                .thenReturn(1);
 
-        assertThatThrownBy(() -> useCase.execute(CUSTOMER_ID, new ClaimDeviceRequest(qrPayload, null)))
-                .isInstanceOf(DeviceOwnershipMismatchException.class);
+        ClaimDeviceResponse response = useCase.execute(CUSTOMER_ID, new ClaimDeviceRequest(qrPayload, null));
 
-        verify(ledInstanceRepository, never()).bindIfUnbound(any(), any(), any(), any(), any());
+        assertThat(response.deviceId()).isEqualTo(INSTANCE_ID);
+        assertThat(instance.getStatus()).isEqualTo(LedInstanceStatus.BOUND);
+        assertThat(instance.getOwnerCustomerId()).isEqualTo(CUSTOMER_ID);
     }
 
     @Test

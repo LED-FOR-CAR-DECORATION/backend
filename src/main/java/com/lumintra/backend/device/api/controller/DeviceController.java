@@ -70,8 +70,9 @@ public class DeviceController {
             summary = "Claim an LED device via factory QR code",
             description = "Verifies the cryptographic HMAC-SHA256 signature embedded in the scanned factory QR payload, "
                     + "confirms the device is not already bound, verifies that the physical unit was fulfilled for a "
-                    + "DELIVERED or COMPLETED order owned by the authenticated customer, and atomically binds the device "
-                    + "to the customer's account while activating its 180-day warranty.",
+                    + "DELIVERED or COMPLETED purchase order (by any customer account — the buyer does not have to be "
+                    + "the scanner), and atomically binds the device to the authenticated customer's account while "
+                    + "activating its 180-day warranty.",
             security = @SecurityRequirement(name = "bearerAuth")
     )
     @ApiResponses(value = {
@@ -127,7 +128,7 @@ public class DeviceController {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "403",
-                    description = "Forbidden — requires CUSTOMER role, or device does not belong to an order owned by this customer (DEVICE_OWNERSHIP_MISMATCH)",
+                    description = "Forbidden — requires CUSTOMER role, or device has not been fulfilled for any purchase order (DEVICE_OWNERSHIP_MISMATCH)",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ErrorResponse.class),
@@ -136,7 +137,7 @@ public class DeviceController {
                                     value = """
                                             {
                                               "code": "DEVICE_OWNERSHIP_MISMATCH",
-                                              "message": "Device was not fulfilled for an order owned by the authenticated customer.",
+                                              "message": "This device has not been fulfilled for any purchase order.",
                                               "status": 403,
                                               "timestamp": "2026-11-14T09:00:00Z",
                                               "traceId": "trace-12345",

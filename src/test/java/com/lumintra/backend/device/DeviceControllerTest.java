@@ -216,10 +216,10 @@ class DeviceControllerTest {
 
     @Test
     @WithMockUser(username = "42", roles = {"CUSTOMER"})
-    @DisplayName("DEV-93 CTRL-08 [A]: DeviceOwnershipMismatchException maps to 403 DEVICE_OWNERSHIP_MISMATCH")
-    void claimDevice_ownershipMismatch_returns403DeviceOwnershipMismatch() throws Exception {
+    @DisplayName("DEV-93 CTRL-08 [A]: Unfulfilled device (DeviceOwnershipMismatchException) maps to 403 DEVICE_OWNERSHIP_MISMATCH")
+    void claimDevice_unfulfilledDevice_returns403DeviceOwnershipMismatch() throws Exception {
         when(claimDeviceUseCase.execute(eq(42L), any()))
-                .thenThrow(new DeviceOwnershipMismatchException("Not owned by customer."));
+                .thenThrow(new DeviceOwnershipMismatchException("This device has not been fulfilled for any purchase order."));
 
         mockMvc.perform(post("/api/devices/claim")
                         .contentType(MediaType.APPLICATION_JSON)
