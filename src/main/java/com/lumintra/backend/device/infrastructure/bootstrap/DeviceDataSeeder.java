@@ -48,9 +48,11 @@ public class DeviceDataSeeder implements ApplicationRunner {
 
     /**
      * Factory firmware recorded for each seeded LED model. Kept below 1.0.0 because uploads must be higher than
-     * every existing version, and the first real release (see scripts/ota-demo) is uploaded as 1.0.0.
+     * every existing version, and the first real release is uploaded as 1.0.0.
      */
     public static final String SEED_FIRMWARE_VERSION = "0.9.0";
+    /** Real 64x32 panels ship with the 1.0.0 "before" image (see scripts/ota-demo). */
+    public static final String SEED_FIRMWARE_VERSION_64X32 = "1.0.0";
     private static final String SEED_FIRMWARE_CHANGELOG = "Firmware xuất xưởng (dữ liệu mẫu, không có tệp cài đặt).";
     /** SHA-256 of an empty file: the seeded release has no binary. */
     private static final String EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
@@ -228,13 +230,15 @@ public class DeviceDataSeeder implements ApplicationRunner {
                         .ifPresent(release -> activeByModel.put(modelId, release.getFirmwareId()));
                 continue;
             }
+            String version = "64X32".equals(resolveDimensionTag(model, 0))
+                    ? SEED_FIRMWARE_VERSION_64X32 : SEED_FIRMWARE_VERSION;
             FirmwareVersionEntity saved = firmwareVersionRepository.save(FirmwareVersionEntity.create(
-                    modelId, SEED_FIRMWARE_VERSION, SEED_FIRMWARE_CHANGELOG,
-                    FirmwareBinaryStorage.objectKey(modelId, SEED_FIRMWARE_VERSION), 0L, EMPTY_SHA256,
+                    modelId, version, SEED_FIRMWARE_CHANGELOG,
+                    FirmwareBinaryStorage.objectKey(modelId, version), 0L, EMPTY_SHA256,
                     FirmwareStatus.ACTIVE, null, releasedAt));
             activeByModel.put(modelId, saved.getFirmwareId());
             log.info("Seeded factory firmware [firmwareId={}] [modelId={}] [version={}]",
-                    saved.getFirmwareId(), modelId, SEED_FIRMWARE_VERSION);
+                    saved.getFirmwareId(), modelId, version);
         }
         return activeByModel;
     }

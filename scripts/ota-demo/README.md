@@ -5,7 +5,7 @@ Puts the firmware OTA demo back to its starting point so it can be run again:
 
 ## The demo
 1. Flash `esp32dev-ota-demo-before` (1.0.0) over USB.
-2. Upload "before" through DEV-12 as `1.0.0`, then "after" (`esp32dev-ota-demo-after`) as `1.1.0`.
+2. Upload "before" through DEV-12 as `1.0.0` (on 64x32 the seeded 1.0.0 has no file yet and takes this one), then "after" (`esp32dev-ota-demo-after`) as `1.1.0`.
 3. OTA the device to 1.1.0.
 4. Deprecate 1.1.0 (DEV-13): 1.0.0 becomes ACTIVE again.
 5. OTA the device back to 1.0.0 (rollback).

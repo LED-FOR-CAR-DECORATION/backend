@@ -38,7 +38,8 @@ import java.util.Set;
 
 /**
  * DEV-12: an ADMIN uploads a firmware binary for an LED model. The binary is validated and hashed
- * on the server, stored privately, and becomes the model's single ACTIVE release.
+ * on the server, stored privately, and becomes the model's single ACTIVE release. Uploading the version of an
+ * ACTIVE release that has no binary yet (seeded factory firmware) adds the binary to that release.
  */
 @Service
 public class UploadFirmwareUseCase {
@@ -86,7 +87,13 @@ public class UploadFirmwareUseCase {
                 .orElseThrow(() -> new LedModelNotFoundException(request.modelId()));
 
         List<FirmwareVersionEntity> existing = firmwareVersionRepository.findByModelId(model.getModelId());
-        ensureVersionIncreases(model.getModelId(), version, existing);
+        FirmwareVersionEntity withoutBinary = existing.stream()
+                .filter(release -> release.getStatus() == FirmwareStatus.ACTIVE && !release.hasBinary())
+                .filter(release -> version.toString().equals(release.getVersion()))
+                .findFirst()
+                .orElse(null);
+        ensureVersionIncreases(model.getModelId(), version,
+                existing.stream().filter(release -> release != withoutBinary).toList());
 
         String objectKey = FirmwareBinaryStorage.objectKey(model.getModelId(), version.toString());
         binaryStorage.upload(objectKey, binary);
@@ -96,16 +103,23 @@ public class UploadFirmwareUseCase {
         Long supersededId;
         try {
             List<FirmwareVersionEntity> previouslyActive = existing.stream()
-                    .filter(release -> release.getStatus() == FirmwareStatus.ACTIVE)
+                    .filter(release -> release != withoutBinary && release.getStatus() == FirmwareStatus.ACTIVE)
                     .sorted(Comparator.comparing(FirmwareVersionEntity::getUploadedAt,
                             Comparator.nullsFirst(Comparator.naturalOrder())).reversed())
                     .toList();
             previouslyActive.forEach(FirmwareVersionEntity::supersede);
             supersededId = previouslyActive.isEmpty() ? null : previouslyActive.getFirst().getFirmwareId();
 
-            saved = firmwareVersionRepository.saveAndFlush(FirmwareVersionEntity.create(
-                    model.getModelId(), version.toString(), changelog, objectKey, binary.length, sha256,
-                    FirmwareStatus.ACTIVE, adminId, Instant.now()));
+            FirmwareVersionEntity release;
+            if (withoutBinary != null) {
+                withoutBinary.attachBinary(changelog, objectKey, binary.length, sha256, adminId, Instant.now());
+                release = withoutBinary;
+            } else {
+                release = FirmwareVersionEntity.create(
+                        model.getModelId(), version.toString(), changelog, objectKey, binary.length, sha256,
+                        FirmwareStatus.ACTIVE, adminId, Instant.now());
+            }
+            saved = firmwareVersionRepository.saveAndFlush(release);
         } catch (RuntimeException ex) {
             if (!TransactionSynchronizationManager.isSynchronizationActive()) {
                 binaryStorage.delete(objectKey);

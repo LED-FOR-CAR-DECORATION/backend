@@ -225,8 +225,8 @@ class DeviceDataSeederTest {
         ArgumentCaptor<FirmwareVersionEntity> firmware = ArgumentCaptor.forClass(FirmwareVersionEntity.class);
         verify(firmwareVersionRepository, times(2)).save(firmware.capture());
         assertThat(firmware.getAllValues()).extracting(FirmwareVersionEntity::getModelId).containsExactly(101L, 102L);
+        assertThat(firmware.getAllValues()).extracting(FirmwareVersionEntity::getVersion).containsExactly("0.9.0", "1.0.0");
         assertThat(firmware.getAllValues()).allSatisfy(release -> {
-            assertThat(release.getVersion()).isEqualTo(DeviceDataSeeder.SEED_FIRMWARE_VERSION);
             assertThat(release.getStatus()).isEqualTo(FirmwareStatus.ACTIVE);
             assertThat(release.hasBinary()).isFalse();
         });
