@@ -170,4 +170,14 @@ class CreateOtaSessionUseCaseTest {
                 .isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assertThat(CreateOtaSessionUseCase.newToken()).matches("^[0-9a-f]{64}$");
     }
+
+    @Test
+    @DisplayName("DEV-21 [A]: A release without an uploaded binary cannot start an OTA session")
+    void execute_firmwareWithoutBinary_isRejected() {
+        active.setFileSizeBytes(0L);
+
+        assertThatThrownBy(() -> useCase.execute(CUSTOMER, DEVICE, new CreateOtaSessionRequest(12L, NONCE)))
+                .isInstanceOf(FirmwareNotActiveException.class);
+        verify(sessionRepository, never()).save(any());
+    }
 }

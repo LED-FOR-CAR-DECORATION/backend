@@ -174,4 +174,15 @@ class CheckFirmwareUpdateUseCaseTest {
         verify(ledInstanceRepository, never()).save(any());
         verify(firmwareVersionRepository, never()).save(any());
     }
+
+    @Test
+    @DisplayName("DEV-10 [B]: A seeded ACTIVE release without a binary is never offered as an update")
+    void execute_activeReleaseWithoutBinary_noUpdate() {
+        v110.setFileSizeBytes(0L);
+
+        OtaCheckResponse response = useCase.execute(CUSTOMER, DEVICE, "1.0.0");
+
+        assertThat(response.updateAvailable()).isFalse();
+        assertThat(response.targetFirmware()).isNull();
+    }
 }
