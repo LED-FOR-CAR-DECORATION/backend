@@ -37,6 +37,8 @@ import com.lumintra.backend.commission.application.RejectCommissionDraftUseCase;
 import com.lumintra.backend.commission.application.RejectCommissionRequestUseCase;
 import com.lumintra.backend.commission.application.UploadCommissionDraftUseCase;
 import com.lumintra.backend.shared.exception.ErrorResponse;
+import com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot;
+import com.lumintra.backend.iam.domain.service.DesignerSkillLookupService;
 import com.lumintra.backend.iam.domain.service.EmployeeLookupService;
 import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
 import com.lumintra.backend.shared.response.ApiResponse;
@@ -68,6 +70,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Tag(
@@ -94,6 +97,7 @@ public class CommissionManagementController {
     private final RejectCommissionDraftUseCase rejectCommissionDraftUseCase;
     private final PostDeliverableCardUseCase postDeliverableCardUseCase;
     private final EmployeeLookupService employeeLookupService;
+    private final DesignerSkillLookupService designerSkillLookupService;
     private final InternalEmployeeAccessService internalEmployeeAccessService;
 
     @GetMapping("/designers")
@@ -101,26 +105,42 @@ public class CommissionManagementController {
     @Operation(summary = "List active designers for Commission assignment")
     public ResponseEntity<ApiResponse<List<DesignerOption>>> listDesigners(
             @RequestParam(required = false) String search,
+            @Parameter(description = "Only designers holding this skill (case-insensitive exact name)")
+            @RequestParam(required = false) String skill,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size
     ) {
-        if (page == null && size == null && (search == null || search.isBlank())) {
-            var designers = employeeLookupService.findActiveDesigners().stream()
-                    .map(profile -> new DesignerOption(profile.employeeId(), profile.fullName()))
-                    .toList();
-            return ResponseEntity.ok(ApiResponse.success(designers));
+        if (page == null && size == null && (search == null || search.isBlank())
+                && (skill == null || skill.isBlank())) {
+            return ResponseEntity.ok(ApiResponse.success(
+                    toDesignerOptions(employeeLookupService.findActiveDesigners())));
         }
 
         int resolvedPage = page == null ? 0 : Math.max(0, page);
         int resolvedSize = size == null ? 5 : Math.min(Math.max(1, size), 50);
-        var designerPage = employeeLookupService.findActiveDesigners(search, PageRequest.of(resolvedPage, resolvedSize));
-        var designers = designerPage.getContent().stream()
-                .map(profile -> new DesignerOption(profile.employeeId(), profile.fullName()))
-                .toList();
-        return ResponseEntity.ok(ApiResponse.success(designers, PaginationMeta.from(designerPage)));
+        var designerPage = employeeLookupService.findActiveDesigners(
+                search, skill, PageRequest.of(resolvedPage, resolvedSize));
+        return ResponseEntity.ok(ApiResponse.success(
+                toDesignerOptions(designerPage.getContent()), PaginationMeta.from(designerPage)));
     }
 
-    public record DesignerOption(Long designerId, String fullName) {}
+    @GetMapping("/designers/skills")
+    @PreAuthorize("hasAnyRole('STAFF', 'MANAGER', 'ADMIN')")
+    @Operation(summary = "List distinct skills of active designers, for filtering the designer list")
+    public ResponseEntity<ApiResponse<List<String>>> listDesignerSkills() {
+        return ResponseEntity.ok(ApiResponse.success(designerSkillLookupService.findActiveDesignerSkillNames()));
+    }
+
+    private List<DesignerOption> toDesignerOptions(List<EmployeeProfileSnapshot> designers) {
+        Map<Long, List<String>> skills = designerSkillLookupService.findSkillNamesByEmployeeIds(
+                designers.stream().map(EmployeeProfileSnapshot::employeeId).toList());
+        return designers.stream()
+                .map(profile -> new DesignerOption(
+                        profile.employeeId(), profile.fullName(), skills.getOrDefault(profile.employeeId(), List.of())))
+                .toList();
+    }
+
+    public record DesignerOption(Long designerId, String fullName, List<String> skills) {}
 
     @Operation(
             summary = "View staff commission queue",

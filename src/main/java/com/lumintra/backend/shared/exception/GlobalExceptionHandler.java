@@ -426,6 +426,17 @@ public class GlobalExceptionHandler {
         return buildErrorResponse("MAX_RESEND_ATTEMPTS_REACHED", ex.getMessage(), HttpStatus.TOO_MANY_REQUESTS);
     }
 
+    // Designer skill exceptions
+    @ExceptionHandler(DesignerSkillNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleDesignerSkillNotFound(DesignerSkillNotFoundException ex) {
+        return buildErrorResponse("DESIGNER_SKILL_NOT_FOUND", ex.getMessage(), HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(DesignerSkillConflictException.class)
+    public ResponseEntity<ErrorResponse> handleDesignerSkillConflict(DesignerSkillConflictException ex) {
+        return buildErrorResponse(ex.getCode(), ex.getMessage(), HttpStatus.CONFLICT);
+    }
+
     // General validation exception (covers both body and query param validation)
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationExceptions(MethodArgumentNotValidException ex) {
