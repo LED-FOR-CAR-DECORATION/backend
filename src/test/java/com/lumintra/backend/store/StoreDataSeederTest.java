@@ -334,9 +334,12 @@ class StoreDataSeederTest {
 
         stubExistingProduct(StoreDataSeeder.PRODUCT_BUNDLE_STARTER, 117L, ProductType.BUNDLE, ProductStatus.PUBLISHED, "209000.00");
         stubExistingProduct(StoreDataSeeder.PRODUCT_BUNDLE_ANIME_TRIO, 118L, ProductType.BUNDLE, ProductStatus.PUBLISHED, "109000.00");
-        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_STANDARD_30D, 119L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "399999.00");
-        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_PRO_30D, 120L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "599999.00");
-        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_ULTIMATE_LIFETIME, 121L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "1999999.00");
+        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_STANDARD_30D, 119L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "399999.00",
+                "https://cdn.lumintra.shop/store/products/subscription/Vip_Standard.webp", List.of("https://cdn.lumintra.shop/store/products/subscription/Vip_Standard.webp"));
+        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_PRO_30D, 120L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "599999.00",
+                "https://cdn.lumintra.shop/store/products/subscription/Vip_Extend.webp", List.of("https://cdn.lumintra.shop/store/products/subscription/Vip_Extend.webp"));
+        stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_ULTIMATE_LIFETIME, 121L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "1999999.00",
+                "https://cdn.lumintra.shop/store/products/subscription/Vip_Pro.webp", List.of("https://cdn.lumintra.shop/store/products/subscription/Vip_Pro.webp"));
 
         given(ledModelLookupService.findByProductId(101L))
                 .willReturn(Optional.of(new LedModelSnapshot(101L, StoreDataSeeder.PRODUCT_LED_PRO, Map.of(), 50L)));
@@ -377,8 +380,14 @@ class StoreDataSeederTest {
 
     private void stubExistingProduct(
             String name, Long id, ProductType type, ProductStatus status, String price) {
+        stubExistingProduct(name, id, type, status, price, "thumb", List.of());
+    }
+
+    private void stubExistingProduct(
+            String name, Long id, ProductType type, ProductStatus status, String price,
+            String thumbnailUrl, List<String> galleryUrls) {
         ProductEntity product = ProductEntity.create(
-                name, type, new BigDecimal(price), "desc", "thumb", List.of(), status, Set.of());
+                name, type, new BigDecimal(price), "desc", thumbnailUrl, galleryUrls, status, Set.of());
         ReflectionTestUtils.setField(product, "productId", id);
         given(productRepository.findFirstByProductName(name)).willReturn(Optional.of(product));
     }
