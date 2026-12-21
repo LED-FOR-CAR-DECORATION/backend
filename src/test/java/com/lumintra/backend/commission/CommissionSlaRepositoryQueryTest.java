@@ -1,5 +1,9 @@
 package com.lumintra.backend.commission;
 
+import com.lumintra.backend.commission.api.response.CommissionDeadlineAlertResponse;
+import com.lumintra.backend.commission.application.ListCommissionDeadlineAlertsUseCase;
+import com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot;
+import com.lumintra.backend.iam.domain.service.EmployeeLookupService;
 import com.lumintra.backend.commission.application.service.CommissionSlaWorker;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
@@ -19,6 +23,11 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 
+import java.util.Map;
+import java.util.Set;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest(
@@ -110,6 +119,41 @@ class CommissionSlaRepositoryQueryTest {
 
         assertThat(repository.findIdsDueForAutoCompletion(NOW))
                 .containsExactly(older.getCommissionId(), exact.getCommissionId());
+    }
+
+    @Test
+    @DisplayName("Alerts: designers see late and soon due drawings, staff their late ones, managers every late one")
+    void deadlineAlerts() {
+        EmployeeLookupService employees = mock(EmployeeLookupService.class);
+        when(employees.findProfilesByEmployeeIds(Set.of(5L)))
+                .thenReturn(Map.of(5L, new EmployeeProfileSnapshot(5L, "Lan", "lan@example.com")));
+        var alerts = new ListCommissionDeadlineAlertsUseCase(repository, employees);
+        Long late = assigned(CommissionStatus.IN_PROGRESS, NOW.minusSeconds(60), 5L, 3L);
+        Long inReview = assigned(CommissionStatus.INTERNAL_REVIEW, NOW.minusSeconds(120), 5L, 3L);
+        Long otherStaff = assigned(CommissionStatus.INTERNAL_REVISION_REQUIRED, NOW, 5L, 4L);
+        Long soon = assigned(CommissionStatus.IN_PROGRESS, NOW.plus(Duration.ofHours(24)), 5L, 3L);
+        Long otherDesigner = assigned(CommissionStatus.IN_PROGRESS, NOW.minusSeconds(180), 6L, 4L);
+        assigned(CommissionStatus.IN_PROGRESS, NOW.plus(Duration.ofHours(24)).plusSeconds(1), 5L, 3L);
+        assigned(CommissionStatus.IN_PROGRESS, null, 5L, 3L);
+        assigned(CommissionStatus.PREVIEW_DELIVERED, NOW.minusSeconds(60), 5L, 3L);
+        entityManager.flush();
+
+        var designer = alerts.forDesigner(5L, NOW);
+        assertThat(designer).extracting(CommissionDeadlineAlertResponse::commissionId)
+                .containsExactly(late, otherStaff, soon);
+        assertThat(designer).extracting(CommissionDeadlineAlertResponse::overdue).containsExactly(true, true, false);
+        assertThat(designer.getFirst().designerName()).isEqualTo("Lan");
+        assertThat(alerts.forStaff(3L, NOW)).extracting(CommissionDeadlineAlertResponse::commissionId)
+                .containsExactly(inReview, late);
+        assertThat(alerts.forManager(NOW)).extracting(CommissionDeadlineAlertResponse::commissionId)
+                .containsExactly(otherDesigner, inReview, late, otherStaff);
+    }
+
+    private Long assigned(CommissionStatus status, Instant slaDueAt, Long designerId, Long staffId) {
+        CommissionRequestEntity entity = commission(status, slaDueAt, false);
+        entity.setAssignedDesignerId(designerId);
+        entity.setAssignedStaffId(staffId);
+        return repository.save(entity).getCommissionId();
     }
 
     private CommissionRequestEntity delivered(CommissionStatus status, Instant autoCompleteAt) {

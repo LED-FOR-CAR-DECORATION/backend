@@ -3,6 +3,7 @@ package com.lumintra.backend.commission.infrastructure.persistence.repository;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -118,6 +119,15 @@ public interface CommissionRequestRepository extends JpaRepository<CommissionReq
             where c.isSlaOverdue = false and c.slaDueAt is not null and c.slaDueAt < :now
               and c.status in :statuses""")
     int flagSlaOverdue(@Param("statuses") Collection<CommissionStatus> statuses, @Param("now") Instant now);
+
+    List<CommissionRequestEntity> findByStatusInAndSlaDueAtLessThanEqualOrderBySlaDueAtAsc(
+            Collection<CommissionStatus> statuses, Instant until, Limit limit);
+
+    List<CommissionRequestEntity> findByStatusInAndSlaDueAtLessThanEqualAndAssignedDesignerIdOrderBySlaDueAtAsc(
+            Collection<CommissionStatus> statuses, Instant until, Long assignedDesignerId, Limit limit);
+
+    List<CommissionRequestEntity> findByStatusInAndSlaDueAtLessThanEqualAndAssignedStaffIdOrderBySlaDueAtAsc(
+            Collection<CommissionStatus> statuses, Instant until, Long assignedStaffId, Limit limit);
 
     long countByAssignedDesignerIdAndStatus(Long assignedDesignerId, CommissionStatus status);
 
