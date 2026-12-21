@@ -1,12 +1,16 @@
 package com.lumintra.backend.iam.application;
 
-import com.lumintra.backend.iam.domain.model.DesignCriterionSnapshot;
+import com.lumintra.backend.iam.api.response.DesignerSkillsResponse;
+import com.lumintra.backend.iam.domain.model.DesignerCriterionSnapshot;
+import com.lumintra.backend.iam.domain.model.SkillPointRules;
 import com.lumintra.backend.iam.domain.service.DesignCriterionLookupService;
+import com.lumintra.backend.iam.domain.service.DesignerCompletedWorkLookupService;
 import com.lumintra.backend.iam.domain.service.EmployeeLookupService;
 import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
 import com.lumintra.backend.iam.infrastructure.persistence.entity.DesignerCriterionEntity;
 import com.lumintra.backend.iam.infrastructure.persistence.repository.DesignCriterionRepository;
 import com.lumintra.backend.iam.infrastructure.persistence.repository.DesignerCriterionRepository;
+import com.lumintra.backend.shared.exception.iam.SkillPointsExceededException;
 import com.lumintra.backend.shared.exception.iam.UserNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -14,11 +18,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-/** Which criteria a designer has: set by the designer for themselves, or by a manager for any designer. */
+/**
+ * How a designer's skill points are spent on criteria: set by the designer for themselves, or by a manager for any
+ * designer. Points put into a criterion a manager later removed are free to spend again.
+ */
 @Service
 @RequiredArgsConstructor
 public class ManageDesignerCriteriaUseCase {
@@ -31,42 +39,57 @@ public class ManageDesignerCriteriaUseCase {
     private final DesignCriterionLookupService lookup;
     private final EmployeeLookupService employees;
     private final InternalEmployeeAccessService employeeAccess;
+    private final DesignerCompletedWorkLookupService completedWork;
 
     @Transactional(readOnly = true)
-    public List<DesignCriterionSnapshot> listOwn(String subject) {
+    public DesignerSkillsResponse listOwn(String subject) {
         return current(employeeAccess.requireActiveEmployeeId(subject, DESIGNER_ROLE));
     }
 
     @Transactional
-    public List<DesignCriterionSnapshot> replaceOwn(String subject, List<Long> criterionIds) {
-        return replace(employeeAccess.requireActiveEmployeeId(subject, DESIGNER_ROLE), criterionIds);
+    public DesignerSkillsResponse replaceOwn(String subject, Map<Long, Integer> points) {
+        return replace(employeeAccess.requireActiveEmployeeId(subject, DESIGNER_ROLE), points);
     }
 
     @Transactional
-    public List<DesignCriterionSnapshot> replaceFor(Long designerId, List<Long> criterionIds) {
+    public DesignerSkillsResponse replaceFor(Long designerId, Map<Long, Integer> points) {
         if (!employees.isActiveDesigner(designerId)) {
             throw new UserNotFoundException("Active designer not found with id: " + designerId);
         }
-        return replace(designerId, criterionIds);
+        return replace(designerId, points);
     }
 
-    private List<DesignCriterionSnapshot> replace(Long designerId, List<Long> criterionIds) {
-        Set<Long> wanted = new HashSet<>(lookup.requireActiveIds(criterionIds));
+    private DesignerSkillsResponse replace(Long designerId, Map<Long, Integer> points) {
+        lookup.requireActiveIds(points.keySet());
+        long total = SkillPointRules.totalPoints(completedWork.countCompletedCommissions(designerId));
+        long spent = points.values().stream().mapToLong(Integer::longValue).sum();
+        if (spent > total) {
+            throw new SkillPointsExceededException(spent, total);
+        }
+        Map<Long, Integer> added = new HashMap<>(points);
         // Links to criteria hidden by a manager stay, so bringing the criterion back restores them.
         for (DesignerCriterionEntity link : links.findByEmployeeId(designerId)) {
-            boolean keep = wanted.remove(link.getCriterion().getCriterionId());
-            if (!keep && link.getCriterion().isActive()) {
+            Integer wanted = added.remove(link.getCriterion().getCriterionId());
+            if (wanted != null) {
+                link.changePoints(wanted);
+            } else if (link.getCriterion().isActive()) {
                 links.delete(link);
             }
         }
-        wanted.forEach(id -> links.save(DesignerCriterionEntity.link(designerId, criteria.getReferenceById(id))));
+        added.forEach((id, value) ->
+                links.save(DesignerCriterionEntity.link(designerId, criteria.getReferenceById(id), value)));
         links.flush();
-        List<DesignCriterionSnapshot> saved = current(designerId);
-        log.info("Designer criteria replaced [designerId={}] [count={}]", designerId, saved.size());
-        return saved;
+        log.info("Designer skill points replaced [designerId={}] [count={}] [spent={}] [total={}]",
+                designerId, points.size(), spent, total);
+        return current(designerId);
     }
 
-    private List<DesignCriterionSnapshot> current(Long designerId) {
-        return lookup.findByDesignerIds(List.of(designerId)).getOrDefault(designerId, List.of());
+    private DesignerSkillsResponse current(Long designerId) {
+        List<DesignerCriterionSnapshot> own =
+                lookup.findByDesignerIds(List.of(designerId)).getOrDefault(designerId, List.of());
+        long completed = completedWork.countCompletedCommissions(designerId);
+        long total = SkillPointRules.totalPoints(completed);
+        long spent = own.stream().mapToLong(DesignerCriterionSnapshot::points).sum();
+        return new DesignerSkillsResponse(total, Math.max(0, total - spent), completed, own);
     }
 }

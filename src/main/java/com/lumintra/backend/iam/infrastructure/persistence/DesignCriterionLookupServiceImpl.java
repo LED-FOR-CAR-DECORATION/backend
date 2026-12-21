@@ -1,6 +1,7 @@
 package com.lumintra.backend.iam.infrastructure.persistence;
 
 import com.lumintra.backend.iam.domain.model.DesignCriterionSnapshot;
+import com.lumintra.backend.iam.domain.model.DesignerCriterionSnapshot;
 import com.lumintra.backend.iam.domain.service.DesignCriterionLookupService;
 import com.lumintra.backend.iam.infrastructure.persistence.entity.DesignCriterionEntity;
 import com.lumintra.backend.iam.infrastructure.persistence.entity.DesignerCriterionEntity;
@@ -27,14 +28,19 @@ public class DesignCriterionLookupServiceImpl implements DesignCriterionLookupSe
     private final DesignerCriterionRepository links;
 
     @Override
-    public Map<Long, List<DesignCriterionSnapshot>> findByDesignerIds(Collection<Long> employeeIds) {
+    public Map<Long, List<DesignerCriterionSnapshot>> findByDesignerIds(Collection<Long> employeeIds) {
         if (employeeIds == null || employeeIds.isEmpty()) {
             return Map.of();
         }
         return links.findActiveByEmployeeIds(employeeIds).stream()
                 .collect(Collectors.groupingBy(
                         DesignerCriterionEntity::getEmployeeId,
-                        Collectors.mapping(link -> toSnapshot(link.getCriterion()), Collectors.toList())));
+                        Collectors.mapping(
+                                link -> new DesignerCriterionSnapshot(
+                                        link.getCriterion().getCriterionId(),
+                                        link.getCriterion().getName(),
+                                        link.getPoints()),
+                                Collectors.toList())));
     }
 
     @Override

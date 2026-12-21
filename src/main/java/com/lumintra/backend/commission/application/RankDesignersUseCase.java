@@ -4,8 +4,9 @@ import com.lumintra.backend.commission.api.response.DesignerOptionResponse;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionRequestRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.DesignerWorkloadRow;
-import com.lumintra.backend.iam.domain.model.DesignCriterionSnapshot;
+import com.lumintra.backend.iam.domain.model.DesignerCriterionSnapshot;
 import com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot;
+import com.lumintra.backend.iam.domain.model.SkillPointRules;
 import com.lumintra.backend.iam.domain.service.DesignCriterionLookupService;
 import com.lumintra.backend.iam.domain.service.EmployeeLookupService;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +26,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Orders active designers for an assignment: most requested criteria first, then the fewest unfinished
+ * Orders active designers for an assignment: most skill points in the requested criteria first, then the fewest unfinished
  * commissions, then by name. Designers without a match stay at the end so staff can still choose them.
  */
 @Service
@@ -54,14 +55,14 @@ public class RankDesignersUseCase {
         }
         List<Long> designerIds = designers.stream().map(EmployeeProfileSnapshot::employeeId).toList();
         Set<Long> requested = criterionIds == null ? Set.of() : new HashSet<>(criterionIds);
-        Map<Long, List<DesignCriterionSnapshot>> criteria = criterionLookupService.findByDesignerIds(designerIds);
-        Map<Long, Long> workload = commissionRequestRepository.countByDesigner(designerIds, UNFINISHED).stream()
-                .collect(Collectors.toMap(DesignerWorkloadRow::designerId, DesignerWorkloadRow::activeCommissions));
+        Map<Long, List<DesignerCriterionSnapshot>> criteria = criterionLookupService.findByDesignerIds(designerIds);
+        Map<Long, Long> workload = countByDesigner(designerIds, UNFINISHED);
+        Map<Long, Long> completed = countByDesigner(designerIds, Set.of(CommissionStatus.COMPLETED));
 
         // The lookup already sorts by name and this sort is stable.
         List<DesignerOptionResponse> ranked = designers.stream()
-                .map(designer -> toOption(designer, criteria, workload, requested))
-                .sorted(Comparator.comparingInt(DesignerOptionResponse::matchedCriteria).reversed()
+                .map(designer -> toOption(designer, criteria, workload, completed, requested))
+                .sorted(Comparator.comparingInt(DesignerOptionResponse::matchedPoints).reversed()
                         .thenComparingLong(DesignerOptionResponse::activeCommissions))
                 .toList();
         if (pageable.isUnpaged()) {
@@ -72,15 +73,24 @@ public class RankDesignersUseCase {
         return new PageImpl<>(ranked.subList(from, to), pageable, ranked.size());
     }
 
+    private Map<Long, Long> countByDesigner(List<Long> designerIds, Set<CommissionStatus> statuses) {
+        return commissionRequestRepository.countByDesigner(designerIds, statuses).stream()
+                .collect(Collectors.toMap(DesignerWorkloadRow::designerId, DesignerWorkloadRow::commissions));
+    }
+
     private static DesignerOptionResponse toOption(
             EmployeeProfileSnapshot designer,
-            Map<Long, List<DesignCriterionSnapshot>> criteria,
+            Map<Long, List<DesignerCriterionSnapshot>> criteria,
             Map<Long, Long> workload,
+            Map<Long, Long> completed,
             Set<Long> requested) {
-        List<DesignCriterionSnapshot> own = criteria.getOrDefault(designer.employeeId(), List.of());
-        int matched = (int) own.stream().filter(item -> requested.contains(item.criterionId())).count();
+        List<DesignerCriterionSnapshot> own = criteria.getOrDefault(designer.employeeId(), List.of());
+        List<DesignerCriterionSnapshot> matched =
+                own.stream().filter(item -> requested.contains(item.criterionId())).toList();
         return new DesignerOptionResponse(
-                designer.employeeId(), designer.fullName(), own, matched,
+                designer.employeeId(), designer.fullName(), own, matched.size(),
+                matched.stream().mapToInt(DesignerCriterionSnapshot::points).sum(),
+                SkillPointRules.totalPoints(completed.getOrDefault(designer.employeeId(), 0L)),
                 workload.getOrDefault(designer.employeeId(), 0L));
     }
 }

@@ -16,7 +16,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** Links a designer to a criterion they are good at (many-to-many). */
+/** Skill points a designer put into a criterion; no row means none. */
 @Entity
 @Table(
         name = "designer_criterion",
@@ -47,10 +47,18 @@ public class DesignerCriterionEntity {
             foreignKey = @ForeignKey(name = "fk_designer_criterion_criterion"))
     private DesignCriterionEntity criterion;
 
-    public static DesignerCriterionEntity link(Long employeeId, DesignCriterionEntity criterion) {
+    @Column(name = "points", nullable = false)
+    private int points;
+
+    public static DesignerCriterionEntity link(Long employeeId, DesignCriterionEntity criterion, int points) {
         DesignerCriterionEntity link = new DesignerCriterionEntity();
         link.employeeId = employeeId;
         link.criterion = criterion;
+        link.points = points;
         return link;
+    }
+
+    public void changePoints(int points) {
+        this.points = points;
     }
 }
