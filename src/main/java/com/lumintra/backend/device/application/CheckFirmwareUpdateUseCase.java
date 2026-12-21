@@ -50,6 +50,7 @@ public class CheckFirmwareUpdateUseCase {
                 .orElse(null);
 
         boolean updateAvailable = active != null
+                && active.hasBinary()
                 && (currentVersion == null || !sameVersion(active.getVersion(), currentVersion));
         boolean rollback = updateAvailable && currentVersion != null
                 && (currentStatus == OtaVersionStatus.DEPRECATED || isHigher(currentVersion, active.getVersion()));

@@ -56,6 +56,10 @@ public class CreateOtaSessionUseCase {
             throw new FirmwareNotActiveException(
                     "Firmware " + firmware.getFirmwareId() + " is not the ACTIVE release of this device's model.");
         }
+        if (!firmware.hasBinary()) {
+            throw new FirmwareNotActiveException(
+                    "Firmware " + firmware.getFirmwareId() + " has no uploaded binary to install.");
+        }
 
         List<FirmwareOtaSessionEntity> open = sessionRepository.findByLedInstanceIdAndStatus(
                 device.getInstanceId(), OtaSessionStatus.ISSUED);

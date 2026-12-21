@@ -1,10 +1,14 @@
 package com.lumintra.backend.device.infrastructure.bootstrap;
 
+import com.lumintra.backend.device.domain.model.FirmwareStatus;
 import com.lumintra.backend.device.domain.model.LedInstanceStatus;
 import com.lumintra.backend.device.domain.model.LedModelStatus;
+import com.lumintra.backend.device.domain.service.FirmwareBinaryStorage;
 import com.lumintra.backend.device.domain.service.OrderFulfillmentLookupService;
+import com.lumintra.backend.device.infrastructure.persistence.entity.FirmwareVersionEntity;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedInstanceEntity;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedModelEntity;
+import com.lumintra.backend.device.infrastructure.persistence.repository.FirmwareVersionRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedInstanceRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedModelRepository;
 import com.lumintra.backend.iam.domain.model.CustomerProfileSnapshot;
@@ -22,8 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -39,6 +45,15 @@ public class DeviceDataSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DeviceDataSeeder.class);
 
     public static final int DEFAULT_IN_STOCK_PER_MODEL = 10;
+
+    /**
+     * Factory firmware recorded for each seeded LED model. Kept below 1.0.0 because uploads must be higher than
+     * every existing version, and the first real release (see scripts/ota-demo) is uploaded as 1.0.0.
+     */
+    public static final String SEED_FIRMWARE_VERSION = "0.9.0";
+    private static final String SEED_FIRMWARE_CHANGELOG = "Firmware xuất xưởng (dữ liệu mẫu, không có tệp cài đặt).";
+    /** SHA-256 of an empty file: the seeded release has no binary. */
+    private static final String EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
     public static final String SEED_SERIAL_IN_STOCK_1 = "LMT-64X64-SEED-0001";
     public static final String SEED_SERIAL_IN_STOCK_2 = "LMT-64X64-SEED-0002";
@@ -86,6 +101,7 @@ public class DeviceDataSeeder implements ApplicationRunner {
 
     private final LedModelRepository ledModelRepository;
     private final LedInstanceRepository ledInstanceRepository;
+    private final FirmwareVersionRepository firmwareVersionRepository;
     private final CustomerLookupService customerLookupService;
     private final OrderFulfillmentLookupService orderFulfillmentLookupService;
 
@@ -110,6 +126,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
         Instant now = Instant.now();
         Instant manufacturedAt = now.minus(30, ChronoUnit.DAYS);
 
+        Map<Long, Long> firmwareIdByModel = seedModelFirmware(models, manufacturedAt);
+
         int seededCount = 0;
 
         seededCount += seedIfAbsent(LedInstanceEntity.createInStock(
@@ -117,19 +135,19 @@ public class DeviceDataSeeder implements ApplicationRunner {
                 SEED_SERIAL_IN_STOCK_1,
                 "AA:BB:CC:11:22:01",
                 manufacturedAt
-        ), null);
+        ), null, firmwareIdByModel);
         seededCount += seedIfAbsent(LedInstanceEntity.createInStock(
                 primaryModel.getModelId(),
                 SEED_SERIAL_IN_STOCK_2,
                 "AA:BB:CC:11:22:02",
                 manufacturedAt.plus(2, ChronoUnit.DAYS)
-        ), null);
+        ), null, firmwareIdByModel);
         seededCount += seedIfAbsent(LedInstanceEntity.createInStock(
                 secondaryModel.getModelId(),
                 SEED_SERIAL_DEMO_IN_STOCK,
                 "24:D7:EB:18:24:0E",
                 manufacturedAt
-        ), null);
+        ), null, firmwareIdByModel);
         seededCount += seedIfAbsent(LedInstanceEntity.createWithState(
                 secondaryModel.getModelId(),
                 SEED_SERIAL_IN_TRANSIT,
@@ -140,7 +158,7 @@ public class DeviceDataSeeder implements ApplicationRunner {
                 manufacturedAt,
                 null,
                 null
-        ), SEED_ORDER_DELIVERED_SUFFIX);
+        ), SEED_ORDER_DELIVERED_SUFFIX, firmwareIdByModel);
 
         if (customer != null) {
             Instant boundAt = now.minus(5, ChronoUnit.DAYS);
@@ -155,7 +173,7 @@ public class DeviceDataSeeder implements ApplicationRunner {
                     manufacturedAt,
                     boundAt,
                     warrantyExpiresAt
-            ), SEED_ORDER_COMPLETED_SUFFIX);
+            ), SEED_ORDER_COMPLETED_SUFFIX, firmwareIdByModel);
         }
 
         seededCount += seedIfAbsent(LedInstanceEntity.createWithState(
@@ -168,7 +186,7 @@ public class DeviceDataSeeder implements ApplicationRunner {
                 manufacturedAt,
                 null,
                 null
-        ), SEED_ORDER_SHIPPING_SUFFIX);
+        ), SEED_ORDER_SHIPPING_SUFFIX, firmwareIdByModel);
         seededCount += seedIfAbsent(LedInstanceEntity.createWithState(
                 primaryModel.getModelId(),
                 SEED_SERIAL_DECOMMISSIONED,
@@ -179,20 +197,54 @@ public class DeviceDataSeeder implements ApplicationRunner {
                 manufacturedAt,
                 null,
                 null
-        ), null);
+        ), null, firmwareIdByModel);
 
-        seededCount += seedWarrantyBoundDevices(primaryModel, secondaryModel, customer, now);
-        seededCount += seedModelWarehouseStockInstances(models, manufacturedAt);
+        seededCount += seedWarrantyBoundDevices(
+                primaryModel, secondaryModel, customer, now, firmwareIdByModel);
+        seededCount += seedModelWarehouseStockInstances(models, manufacturedAt, firmwareIdByModel);
         syncModelStocksWithInStockInstances(models);
 
         log.info("LED instance seed verification complete [seededCount={}]", seededCount);
     }
 
     /**
+     * Gives every LED model without any firmware release an ACTIVE factory version. Models that already have
+     * releases are left alone, so uploaded firmware always wins.
+     *
+     * @return modelId to the ACTIVE firmware id, recorded as the installed version of newly seeded devices
+     */
+    private Map<Long, Long> seedModelFirmware(List<LedModelEntity> models, Instant releasedAt) {
+        Map<Long, Long> activeByModel = new HashMap<>();
+        for (LedModelEntity model : models) {
+            Long modelId = model.getModelId();
+            if (modelId == null) {
+                continue;
+            }
+            List<FirmwareVersionEntity> releases = firmwareVersionRepository.findByModelId(modelId);
+            if (!releases.isEmpty()) {
+                releases.stream()
+                        .filter(release -> release.getStatus() == FirmwareStatus.ACTIVE)
+                        .findFirst()
+                        .ifPresent(release -> activeByModel.put(modelId, release.getFirmwareId()));
+                continue;
+            }
+            FirmwareVersionEntity saved = firmwareVersionRepository.save(FirmwareVersionEntity.create(
+                    modelId, SEED_FIRMWARE_VERSION, SEED_FIRMWARE_CHANGELOG,
+                    FirmwareBinaryStorage.objectKey(modelId, SEED_FIRMWARE_VERSION), 0L, EMPTY_SHA256,
+                    FirmwareStatus.ACTIVE, null, releasedAt));
+            activeByModel.put(modelId, saved.getFirmwareId());
+            log.info("Seeded factory firmware [firmwareId={}] [modelId={}] [version={}]",
+                    saved.getFirmwareId(), modelId, SEED_FIRMWARE_VERSION);
+        }
+        return activeByModel;
+    }
+
+    /**
      * Ensures each seeded LED model has {@link #DEFAULT_IN_STOCK_PER_MODEL} physical IN_STOCK instances
      * so warehouse stock quantities align 1:1 with tracked hardware serial units.
      */
-    private int seedModelWarehouseStockInstances(List<LedModelEntity> models, Instant manufacturedAt) {
+    private int seedModelWarehouseStockInstances(
+            List<LedModelEntity> models, Instant manufacturedAt, Map<Long, Long> firmwareIdByModel) {
         int seeded = 0;
         for (int modelIdx = 0; modelIdx < models.size(); modelIdx++) {
             LedModelEntity model = models.get(modelIdx);
@@ -211,7 +263,7 @@ public class DeviceDataSeeder implements ApplicationRunner {
                         serial,
                         mac,
                         manufacturedAt.plus(seq, ChronoUnit.DAYS)
-                ), null);
+                ), null, firmwareIdByModel);
             }
         }
         return seeded;
@@ -276,7 +328,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
             LedModelEntity primaryModel,
             LedModelEntity secondaryModel,
             CustomerProfileSnapshot primaryCustomer,
-            Instant now) {
+            Instant now,
+            Map<Long, Long> firmwareIdByModel) {
         int seeded = 0;
 
         if (primaryCustomer != null) {
@@ -288,7 +341,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
                     primaryModel.getModelName(),
                     now.minus(35, ChronoUnit.DAYS),
                     now.minus(10, ChronoUnit.DAYS),
-                    SEED_ORDER_WARRANTY_CLEAN_SUFFIX
+                    SEED_ORDER_WARRANTY_CLEAN_SUFFIX,
+                    firmwareIdByModel
             );
             seeded += seedBoundDevice(
                     secondaryModel.getModelId(),
@@ -298,7 +352,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
                     secondaryModel.getModelName(),
                     now.minus(230, ChronoUnit.DAYS),
                     now.minus(200, ChronoUnit.DAYS),
-                    SEED_ORDER_WARRANTY_EXPIRED_SUFFIX
+                    SEED_ORDER_WARRANTY_EXPIRED_SUFFIX,
+                    firmwareIdByModel
             );
         }
 
@@ -312,7 +367,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
                     primaryModel.getModelName(),
                     now.minus(40, ChronoUnit.DAYS),
                     now.minus(15, ChronoUnit.DAYS),
-                    SEED_ORDER_CUST2_PENDING_SUFFIX
+                    SEED_ORDER_CUST2_PENDING_SUFFIX,
+                    firmwareIdByModel
             );
             seeded += seedBoundDevice(
                     secondaryModel.getModelId(),
@@ -322,7 +378,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
                     secondaryModel.getModelName(),
                     now.minus(50, ChronoUnit.DAYS),
                     now.minus(25, ChronoUnit.DAYS),
-                    SEED_ORDER_CUST2_APPROVED_SUFFIX
+                    SEED_ORDER_CUST2_APPROVED_SUFFIX,
+                    firmwareIdByModel
             );
         }
 
@@ -336,7 +393,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
                     primaryModel.getModelName(),
                     now.minus(65, ChronoUnit.DAYS),
                     now.minus(40, ChronoUnit.DAYS),
-                    SEED_ORDER_CUST3_COMPLETED_SUFFIX
+                    SEED_ORDER_CUST3_COMPLETED_SUFFIX,
+                    firmwareIdByModel
             );
         }
 
@@ -350,7 +408,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
                     secondaryModel.getModelName(),
                     now.minus(35, ChronoUnit.DAYS),
                     now.minus(12, ChronoUnit.DAYS),
-                    SEED_ORDER_CUST4_REJECTED_SUFFIX
+                    SEED_ORDER_CUST4_REJECTED_SUFFIX,
+                    firmwareIdByModel
             );
             seeded += seedBoundDevice(
                     primaryModel.getModelId(),
@@ -360,7 +419,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
                     primaryModel.getModelName(),
                     now.minus(30, ChronoUnit.DAYS),
                     now.minus(7, ChronoUnit.DAYS),
-                    SEED_ORDER_CUST4_PENDING_SUFFIX
+                    SEED_ORDER_CUST4_PENDING_SUFFIX,
+                    firmwareIdByModel
             );
         }
 
@@ -375,7 +435,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
             String deviceName,
             Instant manufacturedAt,
             Instant boundAt,
-            String orderSuffix) {
+            String orderSuffix,
+            Map<Long, Long> firmwareIdByModel) {
         return seedIfAbsent(LedInstanceEntity.createWithState(
                 modelId,
                 serialNumber,
@@ -386,7 +447,7 @@ public class DeviceDataSeeder implements ApplicationRunner {
                 manufacturedAt,
                 boundAt,
                 boundAt.plus(180, ChronoUnit.DAYS)
-        ), orderSuffix);
+        ), orderSuffix, firmwareIdByModel);
     }
 
     private CustomerProfileSnapshot resolveCustomer() {
@@ -398,7 +459,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
         return customerLookupService.findFirstProfile().orElse(null);
     }
 
-    private int seedIfAbsent(LedInstanceEntity candidate, String orderTransactionSuffix) {
+    private int seedIfAbsent(
+            LedInstanceEntity candidate, String orderTransactionSuffix, Map<Long, Long> firmwareIdByModel) {
         if (ledInstanceRepository.existsBySerialNumber(candidate.getSerialNumber())) {
             ledInstanceRepository.findBySerialNumber(candidate.getSerialNumber()).ifPresent(existing -> {
                 if (candidate.getDeviceName() != null
@@ -414,6 +476,7 @@ public class DeviceDataSeeder implements ApplicationRunner {
             });
             return 0;
         }
+        candidate.setCurrentFirmwareId(firmwareIdByModel.get(candidate.getModelId()));
         LedInstanceEntity saved = ledInstanceRepository.save(candidate);
         if (orderTransactionSuffix != null && orderFulfillmentLookupService != null && saved.getInstanceId() != null) {
             orderFulfillmentLookupService.seedOrderFulfillmentIfPresent(

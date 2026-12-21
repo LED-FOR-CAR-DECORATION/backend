@@ -18,6 +18,8 @@ import com.lumintra.backend.shared.exception.store.InvalidBundlePriceException;
 import com.lumintra.backend.shared.exception.payment.PaymentSessionNotCancellableException;
 import com.lumintra.backend.shared.exception.store.InvalidPriceRangeException;
 import com.lumintra.backend.shared.exception.store.ProductNotFoundException;
+import com.lumintra.backend.shared.exception.store.ProductNotPurchasedException;
+import com.lumintra.backend.shared.exception.store.ProductReviewNotFoundException;
 import com.lumintra.backend.shared.exception.store.StoreProductReferenceException;
 import com.lumintra.backend.shared.exception.store.StoreProductTagNotFoundException;
 import com.lumintra.backend.shared.exception.store.TagAlreadyExistsException;
@@ -424,6 +426,28 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxResendAttemptsException.class)
     public ResponseEntity<ErrorResponse> handleMaxResendAttempts(MaxResendAttemptsException ex) {
         return buildErrorResponse("MAX_RESEND_ATTEMPTS_REACHED", ex.getMessage(), HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    // Designer skill exceptions
+    @ExceptionHandler(DesignerSkillNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleDesignerSkillNotFound(DesignerSkillNotFoundException ex) {
+        return buildErrorResponse("DESIGNER_SKILL_NOT_FOUND", ex.getMessage(), HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(DesignerSkillConflictException.class)
+    public ResponseEntity<ErrorResponse> handleDesignerSkillConflict(DesignerSkillConflictException ex) {
+        return buildErrorResponse(ex.getCode(), ex.getMessage(), HttpStatus.CONFLICT);
+    }
+
+    // Product review exceptions
+    @ExceptionHandler(ProductNotPurchasedException.class)
+    public ResponseEntity<ErrorResponse> handleProductNotPurchased(ProductNotPurchasedException ex) {
+        return buildErrorResponse("PRODUCT_NOT_PURCHASED", ex.getMessage(), HttpStatus.FORBIDDEN);
+    }
+
+    @ExceptionHandler(ProductReviewNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleProductReviewNotFound(ProductReviewNotFoundException ex) {
+        return buildErrorResponse("PRODUCT_REVIEW_NOT_FOUND", ex.getMessage(), HttpStatus.NOT_FOUND);
     }
 
     // General validation exception (covers both body and query param validation)

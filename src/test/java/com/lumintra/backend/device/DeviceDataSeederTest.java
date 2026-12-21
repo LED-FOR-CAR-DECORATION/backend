@@ -4,10 +4,14 @@ import com.lumintra.backend.device.domain.model.LedInstanceStatus;
 import com.lumintra.backend.device.infrastructure.bootstrap.DeviceDataSeeder;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedInstanceEntity;
 import com.lumintra.backend.device.infrastructure.persistence.entity.LedModelEntity;
+import com.lumintra.backend.device.infrastructure.persistence.entity.FirmwareVersionEntity;
+import com.lumintra.backend.device.domain.model.FirmwareStatus;
+import com.lumintra.backend.device.infrastructure.persistence.repository.FirmwareVersionRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedInstanceRepository;
 import com.lumintra.backend.device.infrastructure.persistence.repository.LedModelRepository;
 import com.lumintra.backend.iam.domain.model.CustomerProfileSnapshot;
 import com.lumintra.backend.iam.domain.service.CustomerLookupService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -45,6 +50,18 @@ class DeviceDataSeederTest {
 
     @Mock
     private CustomerLookupService customerLookupService;
+
+    @Mock
+    private FirmwareVersionRepository firmwareVersionRepository;
+
+    @BeforeEach
+    void persistFirmware() {
+        lenient().when(firmwareVersionRepository.save(any(FirmwareVersionEntity.class))).thenAnswer(inv -> {
+            FirmwareVersionEntity saved = inv.getArgument(0);
+            saved.setFirmwareId(900L + saved.getModelId());
+            return saved;
+        });
+    }
 
     @Mock
     private com.lumintra.backend.device.domain.service.OrderFulfillmentLookupService orderFulfillmentLookupService;
@@ -193,5 +210,47 @@ class DeviceDataSeederTest {
         seeder.run(applicationArguments);
 
         verify(ledInstanceRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("N: Every LED model gets an ACTIVE factory firmware and its new devices are recorded on it")
+    void run_modelsWithoutFirmware_seedsFactoryFirmware() {
+        LedModelEntity pro = LedModelEntity.createForProduct(101L, "Matrix 64x64", Map.of("resolution", "64x64"), 10L);
+        LedModelEntity compact = LedModelEntity.createForProduct(102L, "Matrix 64x32", Map.of("resolution", "64x32"), 10L);
+        given(ledModelRepository.findAll(any(Sort.class))).willReturn(List.of(pro, compact));
+        given(ledInstanceRepository.save(any(LedInstanceEntity.class))).willAnswer(inv -> inv.getArgument(0));
+
+        seeder.run(applicationArguments);
+
+        ArgumentCaptor<FirmwareVersionEntity> firmware = ArgumentCaptor.forClass(FirmwareVersionEntity.class);
+        verify(firmwareVersionRepository, times(2)).save(firmware.capture());
+        assertThat(firmware.getAllValues()).extracting(FirmwareVersionEntity::getModelId).containsExactly(101L, 102L);
+        assertThat(firmware.getAllValues()).allSatisfy(release -> {
+            assertThat(release.getVersion()).isEqualTo(DeviceDataSeeder.SEED_FIRMWARE_VERSION);
+            assertThat(release.getStatus()).isEqualTo(FirmwareStatus.ACTIVE);
+            assertThat(release.hasBinary()).isFalse();
+        });
+        verify(ledInstanceRepository, org.mockito.Mockito.atLeastOnce()).save(instanceCaptor.capture());
+        assertThat(instanceCaptor.getAllValues())
+                .allSatisfy(device -> assertThat(device.getCurrentFirmwareId()).isEqualTo(900L + device.getModelId()));
+    }
+
+    @Test
+    @DisplayName("B: A model that already has an uploaded release keeps it; no factory firmware is added")
+    void run_modelWithFirmware_keepsExistingRelease() {
+        LedModelEntity pro = LedModelEntity.createForProduct(101L, "Matrix 64x64", Map.of("resolution", "64x64"), 10L);
+        FirmwareVersionEntity uploaded = FirmwareVersionEntity.create(101L, "1.2.0", "notes", "firmware/101/1.2.0.bin",
+                1000L, "b".repeat(64), FirmwareStatus.ACTIVE, 70L, java.time.Instant.now());
+        uploaded.setFirmwareId(12L);
+        given(ledModelRepository.findAll(any(Sort.class))).willReturn(List.of(pro));
+        given(firmwareVersionRepository.findByModelId(101L)).willReturn(List.of(uploaded));
+        given(ledInstanceRepository.save(any(LedInstanceEntity.class))).willAnswer(inv -> inv.getArgument(0));
+
+        seeder.run(applicationArguments);
+
+        verify(firmwareVersionRepository, never()).save(any());
+        verify(ledInstanceRepository, org.mockito.Mockito.atLeastOnce()).save(instanceCaptor.capture());
+        assertThat(instanceCaptor.getAllValues())
+                .allSatisfy(device -> assertThat(device.getCurrentFirmwareId()).isEqualTo(12L));
     }
 }

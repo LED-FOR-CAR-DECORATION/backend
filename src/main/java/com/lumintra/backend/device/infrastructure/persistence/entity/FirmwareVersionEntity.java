@@ -99,6 +99,14 @@ public class FirmwareVersionEntity {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    /**
+     * Whether a binary was actually uploaded for this release. Seeded catalogue releases only record a
+     * version number, so they must never be offered to a device as an OTA update.
+     */
+    public boolean hasBinary() {
+        return fileSizeBytes != null && fileSizeBytes > 0L;
+    }
+
     /** Moves a previously ACTIVE release aside when a newer one is uploaded. */
     public void supersede() {
         this.status = FirmwareStatus.SUPERSEDED;

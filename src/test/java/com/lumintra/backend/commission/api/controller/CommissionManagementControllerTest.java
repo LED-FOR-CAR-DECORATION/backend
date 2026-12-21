@@ -108,6 +108,9 @@ class CommissionManagementControllerTest {
     private com.lumintra.backend.iam.domain.service.EmployeeLookupService employeeLookupService;
 
     @MockitoBean
+    private com.lumintra.backend.iam.domain.service.DesignerSkillLookupService designerSkillLookupService;
+
+    @MockitoBean
     private InternalEmployeeAccessService internalEmployeeAccessService;
 
     @BeforeEach
@@ -1739,5 +1742,37 @@ class CommissionManagementControllerTest {
                         .with(SecurityMockMvcRequestPostProcessors.user("1").roles("MANAGER")))
                 .andExpect(status().isOk());
         verify(getManagementCommissionDetailUseCase).execute(eq(105L), eq(1L), eq(true), eq(false));
+    }
+
+    @Test
+    @DisplayName("Designer list [N]: STAFF filters by skill and sees each designer's skills")
+    void listDesigners_withSkill_returnsSkills() throws Exception {
+        var minh = new com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot(5L, "Minh", "minh@example.com");
+        var lan = new com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot(6L, "Lan", "lan@example.com");
+        when(employeeLookupService.findActiveDesigners(any(), eq("Anime"), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(minh, lan)));
+        when(designerSkillLookupService.findSkillNamesByEmployeeIds(List.of(5L, 6L)))
+                .thenReturn(java.util.Map.of(5L, List.of("Anime", "Logo")));
+
+        mockMvc.perform(get("/api/management/commissions/designers").param("skill", "Anime")
+                        .with(SecurityMockMvcRequestPostProcessors.user("3").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].skills[1]").value("Logo"))
+                .andExpect(jsonPath("$.data[1].skills").isEmpty())
+                .andExpect(jsonPath("$.meta.totalElements").value(2));
+    }
+
+    @Test
+    @DisplayName("Designer skills [N/A]: STAFF lists distinct skills; DESIGNER is refused")
+    void listDesignerSkills_staffOnly() throws Exception {
+        when(designerSkillLookupService.findActiveDesignerSkillNames()).thenReturn(List.of("Anime", "Logo"));
+
+        mockMvc.perform(get("/api/management/commissions/designers/skills")
+                        .with(SecurityMockMvcRequestPostProcessors.user("3").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0]").value("Anime"));
+        mockMvc.perform(get("/api/management/commissions/designers/skills")
+                        .with(SecurityMockMvcRequestPostProcessors.user("5").roles("DESIGNER")))
+                .andExpect(status().isForbidden());
     }
 }
