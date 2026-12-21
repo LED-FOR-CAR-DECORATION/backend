@@ -87,7 +87,8 @@ public class DesignCriterionController {
     @PreAuthorize("hasRole('DESIGNER')")
     @Operation(
             summary = "Spend the current designer's skill points",
-            description = "Replaces the previous allocation. 409 SKILL_POINTS_EXCEEDED when it uses more points than the designer has.")
+            description = "Send the whole allocation. 409 SKILL_POINTS_EXCEEDED when it uses more points than the designer has, "
+                    + "409 SKILL_POINTS_LOCKED when it lowers or leaves out points that are already saved.")
     public ResponseEntity<ApiResponse<DesignerSkillsResponse>> replaceOwn(
             Authentication authentication, @Valid @RequestBody SetDesignerCriteriaRequest request) {
         return ResponseEntity.ok(ApiResponse.success(

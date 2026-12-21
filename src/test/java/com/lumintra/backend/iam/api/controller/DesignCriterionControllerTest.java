@@ -11,6 +11,7 @@ import com.lumintra.backend.shared.exception.GlobalExceptionHandler;
 import com.lumintra.backend.shared.exception.iam.DesignCriterionConflictException;
 import com.lumintra.backend.shared.exception.iam.DesignCriterionNotFoundException;
 import com.lumintra.backend.shared.exception.iam.SkillPointsExceededException;
+import com.lumintra.backend.shared.exception.iam.SkillPointsLockedException;
 import com.lumintra.backend.shared.security.JwtAuthenticationFilter;
 import com.lumintra.backend.shared.security.SecurityConfig;
 import io.micrometer.tracing.Tracer;
@@ -110,13 +111,15 @@ class DesignCriterionControllerTest {
         }
         for (String json : List.of("{}", "{\"criteria\":[null]}", "{\"criteria\":[{\"criterionId\":1}]}",
                 "{\"criteria\":[{\"criterionId\":0,\"points\":1}]}",
-                "{\"criteria\":[{\"criterionId\":1,\"points\":0}]}",
-                "{\"criteria\":[{\"criterionId\":1,\"points\":11}]}")) {
+                "{\"criteria\":[{\"criterionId\":1,\"points\":0}]}")) {
             mvc.perform(body(put(OWN), json).with(user("5").roles("DESIGNER"))).andExpect(status().isBadRequest());
         }
         when(designerCriteria.replaceOwn("5", Map.of(1L, 3))).thenThrow(new SkillPointsExceededException(13, 12));
         mvc.perform(body(put(OWN), THREE_POINTS).with(user("5").roles("DESIGNER")))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SKILL_POINTS_EXCEEDED"));
+        when(designerCriteria.replaceOwn("5", Map.of(1L, 40))).thenThrow(new SkillPointsLockedException(2L, 5));
+        mvc.perform(body(put(OWN), "{\"criteria\":[{\"criterionId\":1,\"points\":40}]}").with(user("5").roles("DESIGNER")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SKILL_POINTS_LOCKED"));
         when(catalogue.create("Anime")).thenThrow(new DesignCriterionConflictException("Anime"));
         mvc.perform(body(post(LIST), "{\"name\":\"Anime\"}").with(user("1").roles("MANAGER")))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DESIGN_CRITERION_ALREADY_EXISTS"));

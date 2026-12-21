@@ -18,6 +18,7 @@ import com.lumintra.backend.iam.infrastructure.persistence.repository.EmployeeRe
 import com.lumintra.backend.shared.exception.iam.DesignCriterionConflictException;
 import com.lumintra.backend.shared.exception.iam.DesignCriterionNotFoundException;
 import com.lumintra.backend.shared.exception.iam.SkillPointsExceededException;
+import com.lumintra.backend.shared.exception.iam.SkillPointsLockedException;
 import com.lumintra.backend.shared.exception.iam.UserNotFoundException;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -133,7 +134,7 @@ class DesignCriterionPersistenceTest {
     }
 
     @Test
-    @DisplayName("N: the new allocation replaces the old one, changes points in place, and empty takes everything back")
+    @DisplayName("N/A: points can only grow; lowering or leaving out a saved criterion is refused and changes nothing")
     void designer_replace() {
         Long anime = add("Anime");
         Long logo = add("Logo");
@@ -145,9 +146,13 @@ class DesignCriterionPersistenceTest {
         refresh();
         assertThat(designers.listOwn(subject).criteria()).containsExactly(
                 new DesignerCriterionSnapshot(anime, "Anime", 5), new DesignerCriterionSnapshot(logo, "Logo", 5));
-        assertThat(designers.replaceOwn(subject, Map.of(logo, 2)).criteria())
-                .containsExactly(new DesignerCriterionSnapshot(logo, "Logo", 2));
-        assertThat(designers.replaceOwn(subject, Map.of()).criteria()).isEmpty();
+        completed = 30;
+        for (Map<Long, Integer> lower : List.of(Map.<Long, Integer>of(), Map.of(logo, 9), Map.of(anime, 4, logo, 9))) {
+            assertThatThrownBy(() -> designers.replaceOwn(subject, lower)).isInstanceOf(SkillPointsLockedException.class);
+            assertThatThrownBy(() -> designers.replaceFor(lan, lower)).isInstanceOf(SkillPointsLockedException.class);
+        }
+        refresh();
+        assertThat(designers.listOwn(subject).criteria()).extracting("points").containsExactly(5, 5);
     }
 
     @Test
@@ -167,6 +172,10 @@ class DesignCriterionPersistenceTest {
         assertThat(skills.totalPoints()).isEqualTo(11);
         assertThat(skills.completedCommissions()).isEqualTo(1);
         assertThat(skills.remainingPoints()).isZero();
+
+        completed = 15;
+        assertThat(designers.replaceFor(lan, Map.of(anime, 24, logo, 1)).criteria())
+                .extracting("points").containsExactly(24, 1);
     }
 
     @Test
