@@ -11,6 +11,7 @@ import com.lumintra.backend.iam.infrastructure.persistence.entity.DesignerCriter
 import com.lumintra.backend.iam.infrastructure.persistence.repository.DesignCriterionRepository;
 import com.lumintra.backend.iam.infrastructure.persistence.repository.DesignerCriterionRepository;
 import com.lumintra.backend.shared.exception.iam.SkillPointsExceededException;
+import com.lumintra.backend.shared.exception.iam.SkillPointsLockedException;
 import com.lumintra.backend.shared.exception.iam.UserNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -25,7 +26,8 @@ import java.util.Set;
 
 /**
  * How a designer's skill points are spent on criteria: set by the designer for themselves, or by a manager for any
- * designer. Points put into a criterion a manager later removed are free to spend again.
+ * designer. Saved points can never be taken back, but points in a criterion a manager later removed are free to spend
+ * again.
  */
 @Service
 @RequiredArgsConstructor
@@ -61,21 +63,23 @@ public class ManageDesignerCriteriaUseCase {
 
     private DesignerSkillsResponse replace(Long designerId, Map<Long, Integer> points) {
         lookup.requireActiveIds(points.keySet());
+        // Points in criteria hidden by a manager stay saved, so bringing the criterion back restores them.
+        List<DesignerCriterionEntity> saved = links.findByEmployeeId(designerId).stream()
+                .filter(link -> link.getCriterion().isActive())
+                .toList();
+        for (DesignerCriterionEntity link : saved) {
+            Long criterionId = link.getCriterion().getCriterionId();
+            if (points.getOrDefault(criterionId, 0) < link.getPoints()) {
+                throw new SkillPointsLockedException(criterionId, link.getPoints());
+            }
+        }
         long total = SkillPointRules.totalPoints(completedWork.countCompletedCommissions(designerId));
         long spent = points.values().stream().mapToLong(Integer::longValue).sum();
         if (spent > total) {
             throw new SkillPointsExceededException(spent, total);
         }
         Map<Long, Integer> added = new HashMap<>(points);
-        // Links to criteria hidden by a manager stay, so bringing the criterion back restores them.
-        for (DesignerCriterionEntity link : links.findByEmployeeId(designerId)) {
-            Integer wanted = added.remove(link.getCriterion().getCriterionId());
-            if (wanted != null) {
-                link.changePoints(wanted);
-            } else if (link.getCriterion().isActive()) {
-                links.delete(link);
-            }
-        }
+        saved.forEach(link -> link.changePoints(added.remove(link.getCriterion().getCriterionId())));
         added.forEach((id, value) ->
                 links.save(DesignerCriterionEntity.link(designerId, criteria.getReferenceById(id), value)));
         links.flush();

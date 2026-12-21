@@ -444,6 +444,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse("SKILL_POINTS_EXCEEDED", ex.getMessage(), HttpStatus.CONFLICT);
     }
 
+    @ExceptionHandler(SkillPointsLockedException.class)
+    public ResponseEntity<ErrorResponse> handleSkillPointsLocked(SkillPointsLockedException ex) {
+        return buildErrorResponse("SKILL_POINTS_LOCKED", ex.getMessage(), HttpStatus.CONFLICT);
+    }
+
     // Product review exceptions
     @ExceptionHandler(ProductNotPurchasedException.class)
     public ResponseEntity<ErrorResponse> handleProductNotPurchased(ProductNotPurchasedException ex) {

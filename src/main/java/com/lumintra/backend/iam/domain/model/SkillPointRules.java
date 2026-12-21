@@ -4,7 +4,6 @@ package com.lumintra.backend.iam.domain.model;
 public final class SkillPointRules {
 
     public static final int STARTING_POINTS = 10;
-    public static final int MAX_POINTS_PER_CRITERION = 10;
 
     private SkillPointRules() {}
 
