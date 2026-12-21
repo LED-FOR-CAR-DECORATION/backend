@@ -84,7 +84,7 @@ public class ReviewCommissionSubmissionUseCase {
                         .senderRole(CommissionMessageSenderRole.STAFF)
                         .messageType(CommissionMessageType.DELIVERABLE_CARD)
                         .content("Staff đã kiểm duyệt và gửi bản phác thảo v" + submission.getVersionNumber() + " tới quý khách.")
-                        .mediaUrl(submission.getImageUrl())
+                        .mediaUrl(submission.resolveCustomerImageUrl())
                         .build());
             } catch (Exception msgEx) {
                 log.warn("Could not post deliverable message to commission chat [commissionId={}]: {}", commissionId, msgEx.getMessage());

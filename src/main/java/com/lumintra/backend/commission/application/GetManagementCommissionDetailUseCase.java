@@ -3,7 +3,9 @@ package com.lumintra.backend.commission.application;
 import com.lumintra.backend.commission.api.response.ManagementCommissionDetailResponse;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionAttachmentEntity;
 import com.lumintra.backend.commission.domain.model.CommissionRevisionRequestStatus;
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionCriterionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionCriterionRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRevisionRequestEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionSubmissionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.mapper.CommissionRequestMapper;
@@ -14,6 +16,7 @@ import com.lumintra.backend.commission.infrastructure.persistence.repository.Com
 import com.lumintra.backend.iam.domain.model.CustomerProfileSnapshot;
 import com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot;
 import com.lumintra.backend.iam.domain.service.CustomerLookupService;
+import com.lumintra.backend.iam.domain.service.DesignCriterionLookupService;
 import com.lumintra.backend.iam.domain.service.EmployeeLookupService;
 import com.lumintra.backend.shared.exception.commission.CommissionNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +46,8 @@ public class GetManagementCommissionDetailUseCase {
     private final CommissionRequestMapper commissionRequestMapper;
     private final CustomerLookupService customerLookupService;
     private final EmployeeLookupService employeeLookupService;
+    private final CommissionCriterionRepository commissionCriterionRepository;
+    private final DesignCriterionLookupService designCriterionLookupService;
 
     public ManagementCommissionDetailResponse execute(Long commissionId, Long callerId, boolean isPrivileged) {
         return execute(commissionId, callerId, isPrivileged, false);
@@ -124,6 +129,10 @@ public class GetManagementCommissionDetailUseCase {
                 )
                 .toBuilder()
                 // callerId is an employee ID, the same ID space as assignedStaffId (unlike the account ID in /me).
+                .criteria(designCriterionLookupService.findByIds(
+                        commissionCriterionRepository.findByCommissionId(commissionId).stream()
+                                .map(CommissionCriterionEntity::getCriterionId)
+                                .toList()))
                 .assignedToMe(callerId != null && callerId.equals(commission.getAssignedStaffId()))
                 .build();
     }

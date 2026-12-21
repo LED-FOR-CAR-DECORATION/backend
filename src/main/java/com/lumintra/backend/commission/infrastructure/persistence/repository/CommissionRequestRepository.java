@@ -119,6 +119,18 @@ public interface CommissionRequestRepository extends JpaRepository<CommissionReq
               and c.status in :statuses""")
     int flagSlaOverdue(@Param("statuses") Collection<CommissionStatus> statuses, @Param("now") Instant now);
 
+    /** Commissions in {@code statuses} per designer; designers without any are absent. */
+    @Query("""
+            select new com.lumintra.backend.commission.infrastructure.persistence.repository.DesignerWorkloadRow(
+                c.assignedDesignerId, count(c))
+            from CommissionRequestEntity c
+            where c.assignedDesignerId in :designerIds and c.status in :statuses
+            group by c.assignedDesignerId
+            """)
+    List<DesignerWorkloadRow> countByDesigner(
+            @Param("designerIds") Collection<Long> designerIds,
+            @Param("statuses") Collection<CommissionStatus> statuses);
+
     boolean existsByTitle(String title);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

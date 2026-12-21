@@ -3,8 +3,11 @@ package com.lumintra.backend.commission.application;
 import com.lumintra.backend.commission.api.request.AssignCommissionRequest;
 import com.lumintra.backend.commission.api.response.AssignCommissionResponse;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
+import com.lumintra.backend.iam.domain.service.DesignCriterionLookupService;
 import com.lumintra.backend.commission.domain.service.EmployeeDirectoryService;
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionCriterionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionCriterionRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionRequestRepository;
 import com.lumintra.backend.shared.exception.commission.CommissionNotFoundException;
 import com.lumintra.backend.shared.exception.commission.CommissionStaffLockException;
@@ -18,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +32,8 @@ public class AssignCommissionToDesignerUseCase {
 
     private final CommissionRequestRepository commissionRequestRepository;
     private final EmployeeDirectoryService employeeDirectoryService;
+    private final DesignCriterionLookupService designCriterionLookupService;
+    private final CommissionCriterionRepository commissionCriterionRepository;
 
     @Transactional
     public AssignCommissionResponse execute(Long commissionId, AssignCommissionRequest request, Long callerStaffId, boolean isPrivilegedManagement) {
@@ -67,6 +73,8 @@ public class AssignCommissionToDesignerUseCase {
             );
         }
 
+        List<Long> criterionIds = designCriterionLookupService.requireActiveIds(request.criterionIds());
+
         // Auto-assign staff if not already assigned
         if (commission.getAssignedStaffId() == null) {
             commission.setAssignedStaffId(callerStaffId);
@@ -82,6 +90,10 @@ public class AssignCommissionToDesignerUseCase {
         commission.setStatus(CommissionStatus.IN_PROGRESS);
 
         CommissionRequestEntity saved = commissionRequestRepository.save(commission);
+        // PAID is left only once, so a commission never has criteria from an earlier assignment.
+        commissionCriterionRepository.saveAll(criterionIds.stream()
+                .map(criterionId -> CommissionCriterionEntity.of(commissionId, criterionId))
+                .toList());
 
         log.info("Commission assigned to designer [commissionId={}] [assignedDesignerId={}] [slaDueAt={}] [status={}]",
                 saved.getCommissionId(), saved.getAssignedDesignerId(), saved.getSlaDueAt(), saved.getStatus());

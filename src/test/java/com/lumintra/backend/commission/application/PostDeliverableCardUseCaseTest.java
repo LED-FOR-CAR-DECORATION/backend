@@ -119,6 +119,20 @@ class PostDeliverableCardUseCaseTest {
     }
 
     @Test
+    @DisplayName("Watermark [N]: the chat card carries the watermarked copy, never the clean file")
+    void execute_WhenDraftHasWatermark_PostsOnlyTheWatermarkedCopy() {
+        pendingDraft.setWatermarkedImageUrl("commissions/105/drafts/v1-watermark.gif");
+        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(commission));
+        when(commissionSubmissionRepository.findTopByCommissionIdOrderByVersionNumberDesc(105L)).thenReturn(Optional.of(pendingDraft));
+        stubHappyPathPersistence();
+
+        var card = useCase.execute(105L, 3L, false).deliverableCard();
+
+        assertThat(card.mediaUrl()).isEqualTo("commissions/105/drafts/v1-watermark.gif");
+        assertThat(card.metadataJson()).contains("v1-watermark.gif").doesNotContain(DRAFT_URL);
+    }
+
+    @Test
     @DisplayName("UTCID01 [N]: Assigned staff approves pending draft -> STAFF_APPROVED, DELIVERABLE_CARD inserted, auto_complete_at +7d, PREVIEW_DELIVERED")
     void execute_WhenAssignedStaffAndPendingDraft_ApprovesDraftPostsCardAndDeliversPreview() throws Exception {
         when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(commission));

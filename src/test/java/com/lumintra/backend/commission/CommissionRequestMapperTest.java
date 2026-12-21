@@ -102,6 +102,9 @@ class CommissionRequestMapperTest {
         acceptedDraft.setSubmissionId(9004L);
         acceptedDraft.setStatus(CommissionSubmissionStatus.CUSTOMER_ACCEPTED);
 
+        approvedDraft.setWatermarkedImageUrl("https://storage.googleapis.com/lumintra-buckets/commission-drafts/v3-wm.gif");
+        acceptedDraft.setWatermarkedImageUrl("https://storage.googleapis.com/lumintra-buckets/commission-drafts/v4-wm.gif");
+
         CustomerCommissionDetailResponse detail = mapper.toCustomerDetailResponse(
                 entity,
                 List.of(attachment),
@@ -116,6 +119,15 @@ class CommissionRequestMapperTest {
         assertThat(detail.deliveredPreviews())
                 .extracting(CustomerCommissionDetailResponse.CustomerDeliveredPreviewItem::submissionId)
                 .containsExactly(9003L, 9004L);
+        // The clean file only reaches the customer for the version they accepted.
+        assertThat(detail.deliveredPreviews())
+                .extracting(CustomerCommissionDetailResponse.CustomerDeliveredPreviewItem::imageUrl)
+                .containsExactly(
+                        "https://storage.googleapis.com/lumintra-buckets/commission-drafts/v3-wm.gif",
+                        "https://storage.googleapis.com/lumintra-buckets/commission-drafts/v4.gif");
+        var internal = mapper.toManagementSubmissionItem(approvedDraft, java.util.Map.of());
+        assertThat(internal.imageUrl()).endsWith("/v3.gif");
+        assertThat(internal.watermarkedImageUrl()).endsWith("/v3-wm.gif");
         assertThat(mapper.toCustomerDeliveredPreviewItem(pendingDraft)).isNull();
         assertThat(mapper.toCustomerDeliveredPreviewItem(rejectedDraft)).isNull();
     }

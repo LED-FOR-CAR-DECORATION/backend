@@ -41,6 +41,12 @@ class AssignCommissionToDesignerUseCaseTest {
     @Mock
     private EmployeeDirectoryService employeeDirectoryService;
 
+    @Mock
+    private com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionCriterionRepository commissionCriterionRepository;
+
+    @Mock
+    private com.lumintra.backend.iam.domain.service.DesignCriterionLookupService designCriterionLookupService;
+
     @InjectMocks
     private AssignCommissionToDesignerUseCase useCase;
 
@@ -57,6 +63,29 @@ class AssignCommissionToDesignerUseCaseTest {
                 .initialPrice(BigDecimal.valueOf(500000))
                 .totalPrice(BigDecimal.valueOf(500000))
                 .build();
+    }
+
+    @Test
+    @DisplayName("Criteria [N/A]: the picked criteria are kept; an unknown one stops the assignment")
+    void execute_withCriteria() {
+        when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
+        when(employeeDirectoryService.isDesigner(5L)).thenReturn(true);
+        when(designCriterionLookupService.requireActiveIds(java.util.List.of(1L, 4L))).thenReturn(java.util.List.of(1L, 4L));
+        when(designCriterionLookupService.requireActiveIds(java.util.List.of(99L)))
+                .thenThrow(new com.lumintra.backend.shared.exception.iam.DesignCriterionNotFoundException(99L));
+
+        assertThatThrownBy(() -> useCase.execute(101L, new AssignCommissionRequest(5L, java.util.List.of(99L)), 3L, false))
+                .isInstanceOf(com.lumintra.backend.shared.exception.iam.DesignCriterionNotFoundException.class);
+        verify(commissionRequestRepository, never()).save(any());
+
+        when(commissionRequestRepository.save(any(CommissionRequestEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        useCase.execute(101L, new AssignCommissionRequest(5L, java.util.List.of(1L, 4L)), 3L, false);
+
+        ArgumentCaptor<java.util.List<com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionCriterionEntity>> saved =
+                ArgumentCaptor.captor();
+        verify(commissionCriterionRepository).saveAll(saved.capture());
+        assertThat(saved.getValue()).extracting("criterionId").containsExactly(1L, 4L);
+        assertThat(saved.getValue()).extracting("commissionId").containsOnly(101L);
     }
 
     @Test
