@@ -2,7 +2,6 @@ package com.lumintra.backend.iam.infrastructure.persistence;
 
 import com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot;
 import com.lumintra.backend.iam.domain.service.EmployeeLookupService;
-import com.lumintra.backend.iam.infrastructure.persistence.entity.DesignerSkillEntity;
 import com.lumintra.backend.iam.infrastructure.persistence.repository.EmployeeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -93,14 +92,7 @@ public class EmployeeLookupServiceImpl implements EmployeeLookupService {
     @Override
     @Transactional(readOnly = true)
     public Page<EmployeeProfileSnapshot> findActiveDesigners(String search, Pageable pageable) {
-        return findActiveDesigners(search, null, pageable);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Page<EmployeeProfileSnapshot> findActiveDesigners(String search, String skill, Pageable pageable) {
         String normalizedSearch = (search == null || search.isBlank()) ? null : search.trim();
-        String normalizedSkill = (skill == null || skill.isBlank()) ? null : DesignerSkillEntity.normalize(skill);
-        return employeeRepository.findActiveDesigners(normalizedSearch, normalizedSkill, pageable);
+        return employeeRepository.findActiveDesigners(normalizedSearch, pageable);
     }
 }

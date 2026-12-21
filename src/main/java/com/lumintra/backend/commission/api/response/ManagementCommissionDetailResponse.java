@@ -1,5 +1,6 @@
 package com.lumintra.backend.commission.api.response;
 
+import com.lumintra.backend.iam.domain.model.DesignCriterionSnapshot;
 import com.lumintra.backend.commission.domain.model.CommissionRevisionRequestStatus;
 import com.lumintra.backend.commission.domain.model.RevisionEstimateSource;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
@@ -114,7 +115,10 @@ public record ManagementCommissionDetailResponse(
         List<ManagementCommissionSubmissionItem> submissions,
 
         @Schema(description = "Customer revision briefs in revision order (superseded briefs excluded). The designer works on the entry whose status is CONFIRMED (waiting for the designer's estimate) or IN_PROGRESS.", requiredMode = Schema.RequiredMode.REQUIRED)
-        List<ManagementCommissionRevisionRequestItem> revisionRequests
+        List<ManagementCommissionRevisionRequestItem> revisionRequests,
+
+        @Schema(description = "Criteria staff picked when assigning the designer", nullable = true)
+        List<DesignCriterionSnapshot> criteria
 ) {
     @Schema(description = "Customer revision brief agreed through a Revision Brief Card")
     @Builder
@@ -201,6 +205,9 @@ public record ManagementCommissionDetailResponse(
 
             @Schema(description = "URL of drafted graphic asset", example = "https://cdn.lumintra.shop/commissions/draft-v1.gif", requiredMode = Schema.RequiredMode.REQUIRED)
             String imageUrl,
+
+            @Schema(description = "Copy with the watermark, the one the customer sees until they accept; null for old drafts", nullable = true)
+            String watermarkedImageUrl,
 
             @Schema(description = "Notes attached by designer", example = "Initial neon purple background", nullable = true)
             String designerNote,

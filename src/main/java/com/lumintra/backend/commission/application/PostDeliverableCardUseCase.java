@@ -111,7 +111,7 @@ public class PostDeliverableCardUseCase {
                 commissionId,
                 callerStaffId,
                 "Preview version " + savedDraft.getVersionNumber() + " is ready for your review.",
-                savedDraft.getImageUrl(),
+                savedDraft.resolveCustomerImageUrl(),
                 buildCardMetadata(commission, savedDraft, autoCompleteAt)
         );
         CommissionMessageEntity savedCard = commissionMessageRepository.save(card);
@@ -144,7 +144,8 @@ public class PostDeliverableCardUseCase {
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("submissionId", draft.getSubmissionId());
         metadata.put("versionNumber", draft.getVersionNumber());
-        metadata.put("imageUrl", draft.getImageUrl());
+        metadata.put("imageUrl", draft.resolveCustomerImageUrl());
+        metadata.put("watermarked", draft.getWatermarkedImageUrl() != null);
         metadata.put("revisionsUsed", commission.getRevisionsUsed());
         metadata.put("maxRevisions", commission.getMaxRevisions());
         metadata.put("autoCompleteAt", autoCompleteAt.toString());

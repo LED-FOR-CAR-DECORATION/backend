@@ -64,6 +64,10 @@ public class CommissionSubmissionEntity {
     @Column(name = "image_url", nullable = false, length = 1024)
     private String imageUrl;
 
+    /** Copy of the artwork with the watermark; null for drafts submitted before watermarks existed. */
+    @Column(name = "watermarked_image_url", length = 1024)
+    private String watermarkedImageUrl;
+
     @Column(name = "designer_note", columnDefinition = "TEXT")
     private String designerNote;
 
@@ -129,6 +133,13 @@ public class CommissionSubmissionEntity {
                 .characterVersionId(characterVersionId)
                 .status(CommissionSubmissionStatus.PENDING_STAFF_REVIEW)
                 .build();
+    }
+
+    /** The clean artwork reaches the customer only once they have accepted it. */
+    public String resolveCustomerImageUrl() {
+        return status == CommissionSubmissionStatus.CUSTOMER_ACCEPTED || watermarkedImageUrl == null
+                ? imageUrl
+                : watermarkedImageUrl;
     }
 
     public boolean isPendingStaffReview() {

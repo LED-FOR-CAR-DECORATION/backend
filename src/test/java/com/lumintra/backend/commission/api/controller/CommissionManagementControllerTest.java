@@ -108,7 +108,7 @@ class CommissionManagementControllerTest {
     private com.lumintra.backend.iam.domain.service.EmployeeLookupService employeeLookupService;
 
     @MockitoBean
-    private com.lumintra.backend.iam.domain.service.DesignerSkillLookupService designerSkillLookupService;
+    private com.lumintra.backend.commission.application.RankDesignersUseCase rankDesignersUseCase;
 
     @MockitoBean
     private InternalEmployeeAccessService internalEmployeeAccessService;
@@ -1135,6 +1135,7 @@ class CommissionManagementControllerTest {
         String requestBody = """
                 {
                     "imageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat.gif",
+                    "watermarkedImageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat-watermark.gif",
                     "designerNote": "First animated draft",
                     "characterVersionId": 25
                 }
@@ -1191,6 +1192,7 @@ class CommissionManagementControllerTest {
         String invalidBody = """
                 {
                     "imageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat.gif",
+                    "watermarkedImageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat-watermark.gif",
                     "designerNote": "Direct upload without character version"
                 }
                 """;
@@ -1212,6 +1214,7 @@ class CommissionManagementControllerTest {
         String requestBody = """
                 {
                     "imageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat.gif",
+                    "watermarkedImageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat-watermark.gif",
                     "characterVersionId": 25
                 }
                 """;
@@ -1233,6 +1236,7 @@ class CommissionManagementControllerTest {
         String requestBody = """
                 {
                     "imageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat.gif",
+                    "watermarkedImageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat-watermark.gif",
                     "characterVersionId": 25
                 }
                 """;
@@ -1253,6 +1257,7 @@ class CommissionManagementControllerTest {
         String requestBody = """
                 {
                     "imageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat.gif",
+                    "watermarkedImageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat-watermark.gif",
                     "characterVersionId": 25
                 }
                 """;
@@ -1277,6 +1282,7 @@ class CommissionManagementControllerTest {
         String requestBody = """
                 {
                     "imageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat.gif",
+                    "watermarkedImageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat-watermark.gif",
                     "characterVersionId": 25
                 }
                 """;
@@ -1299,6 +1305,7 @@ class CommissionManagementControllerTest {
         String requestBody = """
                 {
                     "imageUrl": "https://cdn.lumintra.shop/commissions/999/drafts/v1-neon-cat.gif",
+                    "watermarkedImageUrl": "https://cdn.lumintra.shop/commissions/999/drafts/v1-neon-cat-watermark.gif",
                     "characterVersionId": 25
                 }
                 """;
@@ -1321,6 +1328,7 @@ class CommissionManagementControllerTest {
         String requestBody = """
                 {
                     "imageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat.gif",
+                    "watermarkedImageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat-watermark.gif",
                     "characterVersionId": 25
                 }
                 """;
@@ -1366,6 +1374,7 @@ class CommissionManagementControllerTest {
         String requestBody = """
                 {
                     "imageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat.gif",
+                    "watermarkedImageUrl": "https://cdn.lumintra.shop/commissions/105/drafts/v1-neon-cat-watermark.gif",
                     "characterVersionId": 25
                 }
                 """;
@@ -1745,33 +1754,22 @@ class CommissionManagementControllerTest {
     }
 
     @Test
-    @DisplayName("Designer list [N]: STAFF filters by skill and sees each designer's skills")
-    void listDesigners_withSkill_returnsSkills() throws Exception {
-        var minh = new com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot(5L, "Minh", "minh@example.com");
-        var lan = new com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot(6L, "Lan", "lan@example.com");
-        when(employeeLookupService.findActiveDesigners(any(), eq("Anime"), any()))
-                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(minh, lan)));
-        when(designerSkillLookupService.findSkillNamesByEmployeeIds(List.of(5L, 6L)))
-                .thenReturn(java.util.Map.of(5L, List.of("Anime", "Logo")));
+    @DisplayName("Designer list [N/A]: criteria and page are passed on; DESIGNER is refused")
+    void listDesigners_byCriteria() throws Exception {
+        var anime = new com.lumintra.backend.iam.domain.model.DesignCriterionSnapshot(1L, "Anime");
+        var minh = new com.lumintra.backend.commission.api.response.DesignerOptionResponse(5L, "Minh", List.of(anime), 1, 2);
+        when(rankDesignersUseCase.execute(null, List.of(1L, 4L), org.springframework.data.domain.PageRequest.of(0, 3)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(minh)));
 
-        mockMvc.perform(get("/api/management/commissions/designers").param("skill", "Anime")
+        mockMvc.perform(get("/api/management/commissions/designers")
+                        .param("criterionIds", "1,4").param("page", "0").param("size", "3")
                         .with(SecurityMockMvcRequestPostProcessors.user("3").roles("STAFF")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].skills[1]").value("Logo"))
-                .andExpect(jsonPath("$.data[1].skills").isEmpty())
-                .andExpect(jsonPath("$.meta.totalElements").value(2));
-    }
-
-    @Test
-    @DisplayName("Designer skills [N/A]: STAFF lists distinct skills; DESIGNER is refused")
-    void listDesignerSkills_staffOnly() throws Exception {
-        when(designerSkillLookupService.findActiveDesignerSkillNames()).thenReturn(List.of("Anime", "Logo"));
-
-        mockMvc.perform(get("/api/management/commissions/designers/skills")
-                        .with(SecurityMockMvcRequestPostProcessors.user("3").roles("STAFF")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0]").value("Anime"));
-        mockMvc.perform(get("/api/management/commissions/designers/skills")
+                .andExpect(jsonPath("$.data[0].criteria[0].name").value("Anime"))
+                .andExpect(jsonPath("$.data[0].matchedCriteria").value(1))
+                .andExpect(jsonPath("$.data[0].activeCommissions").value(2))
+                .andExpect(jsonPath("$.meta.totalElements").value(1));
+        mockMvc.perform(get("/api/management/commissions/designers")
                         .with(SecurityMockMvcRequestPostProcessors.user("5").roles("DESIGNER")))
                 .andExpect(status().isForbidden());
     }

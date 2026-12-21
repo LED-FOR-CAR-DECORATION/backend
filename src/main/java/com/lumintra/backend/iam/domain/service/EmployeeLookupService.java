@@ -26,7 +26,4 @@ public interface EmployeeLookupService {
     java.util.List<EmployeeProfileSnapshot> findActiveDesigners();
 
     Page<EmployeeProfileSnapshot> findActiveDesigners(String search, Pageable pageable);
-
-    /** @param skill exact skill name, ignoring case and extra spaces; {@code null} or blank for any skill */
-    Page<EmployeeProfileSnapshot> findActiveDesigners(String search, String skill, Pageable pageable);
 }

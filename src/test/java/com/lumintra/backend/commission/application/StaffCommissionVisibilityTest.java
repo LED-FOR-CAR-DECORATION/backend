@@ -87,7 +87,9 @@ class StaffCommissionVisibilityTest {
     private GetManagementCommissionDetailUseCase detailUseCase() {
         return new GetManagementCommissionDetailUseCase(
                 commissionRepository, attachmentRepository, submissionRepository, new RevisionRequestFakes().repository,
-                new CommissionRequestMapper(), customerLookupService, employeeLookupService);
+                new CommissionRequestMapper(), customerLookupService, employeeLookupService,
+                org.mockito.Mockito.mock(com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionCriterionRepository.class),
+                org.mockito.Mockito.mock(com.lumintra.backend.iam.domain.service.DesignCriterionLookupService.class));
     }
 
     @Test

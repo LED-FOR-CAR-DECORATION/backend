@@ -15,6 +15,7 @@ import com.lumintra.backend.commission.infrastructure.persistence.repository.Com
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionSubmissionRepository;
 import com.lumintra.backend.media.domain.model.MediaPurpose;
 import com.lumintra.backend.media.domain.service.PrivateMediaReferenceValidator;
+import com.lumintra.backend.shared.exception.media.InvalidMediaUrlException;
 import com.lumintra.backend.shared.exception.character.CharacterVersionNotFoundException;
 import com.lumintra.backend.shared.exception.commission.CommissionNotFoundException;
 import com.lumintra.backend.shared.exception.commission.CommissionOwnershipMismatchException;
@@ -81,6 +82,11 @@ public class UploadCommissionDraftUseCase {
         // AC02: Must be a COMMISSION_DRAFT upload for this commission; the object key is persisted
         String draftObjectKey = privateMediaReferenceValidator.requireOwnedObjectKey(
                 request.imageUrl(), MediaPurpose.COMMISSION_DRAFT, commissionId);
+        String watermarkedObjectKey = privateMediaReferenceValidator.requireOwnedObjectKey(
+                request.watermarkedImageUrl(), MediaPurpose.COMMISSION_DRAFT, commissionId);
+        if (watermarkedObjectKey.equals(draftObjectKey)) {
+            throw new InvalidMediaUrlException("The watermarked copy must be a different file from the original artwork.");
+        }
 
         if (target.commissionId() == null && target.characterId() != null) {
             characterLookupService.bindCommissionIfUnbound(target.characterId(), commissionId);
@@ -100,6 +106,7 @@ public class UploadCommissionDraftUseCase {
                 request.designerNote(),
                 validatedVersionId
         );
+        draft.setWatermarkedImageUrl(watermarkedObjectKey);
         commissionRevisionRequestRepository
                 .findFirstByCommissionIdAndStatusInOrderByRevisionRequestIdDesc(
                         commissionId, CommissionRevisionRequestStatus.designerActiveStatuses())

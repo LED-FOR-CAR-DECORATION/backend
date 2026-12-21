@@ -82,11 +82,7 @@ public interface EmployeeRepository
                    or lower(e.fullName) like lower(concat('%', :search, '%'))
                    or lower(e.account.email) like lower(concat('%', :search, '%'))
                    or cast(e.employeeId as string) like concat('%', :search, '%'))
-              and (:skill is null or exists (
-                   select 1 from DesignerSkillEntity s
-                   where s.employeeId = e.employeeId and s.normalizedName = :skill))
             order by e.fullName asc, e.employeeId asc
             """)
-    Page<EmployeeProfileSnapshot> findActiveDesigners(
-            @Param("search") String search, @Param("skill") String skill, Pageable pageable);
+    Page<EmployeeProfileSnapshot> findActiveDesigners(@Param("search") String search, Pageable pageable);
 }

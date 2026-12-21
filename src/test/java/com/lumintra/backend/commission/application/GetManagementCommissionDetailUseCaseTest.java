@@ -55,6 +55,12 @@ class GetManagementCommissionDetailUseCaseTest {
     @Mock
     private EmployeeLookupService employeeLookupService;
 
+    @Mock
+    private com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionCriterionRepository commissionCriterionRepository;
+
+    @Mock
+    private com.lumintra.backend.iam.domain.service.DesignCriterionLookupService designCriterionLookupService;
+
     private CommissionRequestMapper commissionRequestMapper;
     private GetManagementCommissionDetailUseCase useCase;
     private final com.lumintra.backend.commission.RevisionRequestFakes revisions =
@@ -70,7 +76,9 @@ class GetManagementCommissionDetailUseCaseTest {
                 revisions.repository,
                 commissionRequestMapper,
                 customerLookupService,
-                employeeLookupService
+                employeeLookupService,
+                commissionCriterionRepository,
+                designCriterionLookupService
         );
     }
 
