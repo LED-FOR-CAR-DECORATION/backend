@@ -1,5 +1,6 @@
 package com.lumintra.backend.commerce.infrastructure.persistence.repository;
 
+import com.lumintra.backend.commerce.domain.model.OrderStatus;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -29,6 +30,9 @@ public interface OrderItemRepository extends JpaRepository<OrderItemEntity, Long
     List<OrderItemEntity> findAllByOrder_OrderIdInOrderByOrderItemIdAsc(Collection<Long> orderIds);
 
     boolean existsByProductId(Long productId);
+
+    boolean existsByOrder_CustomerIdAndOrder_StatusAndProductId(Long customerId, OrderStatus status, Long productId);
+
     @Query("SELECT oi FROM OrderItemEntity oi JOIN FETCH oi.order WHERE oi.orderItemId IN :orderItemIds")
     List<OrderItemEntity> findWithOrderByOrderItemIdIn(@Param("orderItemIds") Collection<Long> orderItemIds);
 }

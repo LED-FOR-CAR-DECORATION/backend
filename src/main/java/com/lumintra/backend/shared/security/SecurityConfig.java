@@ -64,6 +64,7 @@ public class SecurityConfig {
                                 "/api/auth/refresh"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/store/products/recommendations/cart").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.GET, "/api/store/products/*/reviews/me").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/store/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/commissions/pricing",
