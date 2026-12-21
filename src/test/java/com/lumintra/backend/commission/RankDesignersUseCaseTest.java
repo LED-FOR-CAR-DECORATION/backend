@@ -3,11 +3,12 @@ package com.lumintra.backend.commission;
 import com.lumintra.backend.commission.api.response.DesignerOptionResponse;
 import com.lumintra.backend.commission.application.RankDesignersUseCase;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
+import com.lumintra.backend.commission.infrastructure.adapter.DesignerCompletedWorkLookupAdapter;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionCriterionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionCriterionRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionRequestRepository;
-import com.lumintra.backend.iam.domain.model.DesignCriterionSnapshot;
+import com.lumintra.backend.iam.domain.model.DesignerCriterionSnapshot;
 import com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot;
 import com.lumintra.backend.iam.domain.service.DesignCriterionLookupService;
 import com.lumintra.backend.iam.domain.service.EmployeeLookupService;
@@ -44,8 +45,13 @@ import static org.mockito.Mockito.when;
 @ContextConfiguration(classes = RankDesignersUseCaseTest.Config.class)
 class RankDesignersUseCaseTest {
 
-    private static final DesignCriterionSnapshot ANIME = new DesignCriterionSnapshot(1L, "Anime");
-    private static final DesignCriterionSnapshot LOGO = new DesignCriterionSnapshot(2L, "Logo");
+    private static DesignerCriterionSnapshot anime(int points) {
+        return new DesignerCriterionSnapshot(1L, "Anime", points);
+    }
+
+    private static DesignerCriterionSnapshot logo(int points) {
+        return new DesignerCriterionSnapshot(2L, "Logo", points);
+    }
 
     @Configuration(proxyBeanMethods = false)
     @EntityScan(basePackageClasses = CommissionRequestEntity.class)
@@ -68,7 +74,7 @@ class RankDesignersUseCaseTest {
                 new EmployeeProfileSnapshot(7L, "Chi", "chi@example.com"),
                 new EmployeeProfileSnapshot(8L, "Dung", "dung@example.com"))));
         when(criteria.findByDesignerIds(any())).thenReturn(Map.of(
-                6L, List.of(ANIME), 7L, List.of(ANIME, LOGO), 8L, List.of(ANIME)));
+                6L, List.of(anime(3)), 7L, List.of(anime(1), logo(1)), 8L, List.of(anime(3))));
         assign(6L, CommissionStatus.IN_PROGRESS);
         assign(6L, CommissionStatus.PREVIEW_DELIVERED);
         assign(8L, CommissionStatus.INTERNAL_REVIEW);
@@ -86,13 +92,26 @@ class RankDesignersUseCaseTest {
     }
 
     @Test
-    @DisplayName("N: most matches first, then the least busy; designers without a match come last")
+    @DisplayName("N: most points in the requested criteria first, then the least busy; designers without a match come last")
     void ranksByMatchThenWorkload() {
         var ranked = useCase.execute(null, List.of(1L, 2L), Pageable.unpaged()).getContent();
 
-        assertThat(ranked).extracting(DesignerOptionResponse::fullName).containsExactly("Chi", "Dung", "Binh", "An");
-        assertThat(ranked).extracting(DesignerOptionResponse::matchedCriteria).containsExactly(2, 1, 1, 0);
-        assertThat(ranked).extracting(DesignerOptionResponse::activeCommissions).containsExactly(0L, 1L, 2L, 0L);
+        assertThat(ranked).extracting(DesignerOptionResponse::fullName).containsExactly("Dung", "Binh", "Chi", "An");
+        assertThat(ranked).extracting(DesignerOptionResponse::matchedPoints).containsExactly(3, 3, 2, 0);
+        assertThat(ranked).extracting(DesignerOptionResponse::matchedCriteria).containsExactly(1, 1, 2, 0);
+        assertThat(ranked).extracting(DesignerOptionResponse::activeCommissions).containsExactly(1L, 2L, 0L, 0L);
+    }
+
+    @Test
+    @DisplayName("N/B: only completed commissions add a skill point to the starting 10")
+    void completedCommissionsAddPoints() {
+        assertThat(useCase.execute(null, null, Pageable.unpaged()).getContent())
+                .filteredOn(option -> option.designerId() == 5L || option.designerId() == 6L)
+                .extracting(DesignerOptionResponse::totalPoints).containsExactly(11L, 10L);
+
+        var completed = new DesignerCompletedWorkLookupAdapter(commissions);
+        assertThat(completed.countCompletedCommissions(5L)).isEqualTo(1);
+        assertThat(completed.countCompletedCommissions(6L)).isZero();
     }
 
     @Test

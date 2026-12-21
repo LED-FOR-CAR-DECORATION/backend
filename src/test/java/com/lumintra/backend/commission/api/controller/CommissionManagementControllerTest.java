@@ -1756,8 +1756,8 @@ class CommissionManagementControllerTest {
     @Test
     @DisplayName("Designer list [N/A]: criteria and page are passed on; DESIGNER is refused")
     void listDesigners_byCriteria() throws Exception {
-        var anime = new com.lumintra.backend.iam.domain.model.DesignCriterionSnapshot(1L, "Anime");
-        var minh = new com.lumintra.backend.commission.api.response.DesignerOptionResponse(5L, "Minh", List.of(anime), 1, 2);
+        var anime = new com.lumintra.backend.iam.domain.model.DesignerCriterionSnapshot(1L, "Anime", 4);
+        var minh = new com.lumintra.backend.commission.api.response.DesignerOptionResponse(5L, "Minh", List.of(anime), 1, 4, 13, 2);
         when(rankDesignersUseCase.execute(null, List.of(1L, 4L), org.springframework.data.domain.PageRequest.of(0, 3)))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(minh)));
 
@@ -1766,7 +1766,10 @@ class CommissionManagementControllerTest {
                         .with(SecurityMockMvcRequestPostProcessors.user("3").roles("STAFF")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].criteria[0].name").value("Anime"))
+                .andExpect(jsonPath("$.data[0].criteria[0].points").value(4))
                 .andExpect(jsonPath("$.data[0].matchedCriteria").value(1))
+                .andExpect(jsonPath("$.data[0].matchedPoints").value(4))
+                .andExpect(jsonPath("$.data[0].totalPoints").value(13))
                 .andExpect(jsonPath("$.data[0].activeCommissions").value(2))
                 .andExpect(jsonPath("$.meta.totalElements").value(1));
         mockMvc.perform(get("/api/management/commissions/designers")

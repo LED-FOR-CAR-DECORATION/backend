@@ -439,6 +439,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse("DESIGN_CRITERION_ALREADY_EXISTS", ex.getMessage(), HttpStatus.CONFLICT);
     }
 
+    @ExceptionHandler(SkillPointsExceededException.class)
+    public ResponseEntity<ErrorResponse> handleSkillPointsExceeded(SkillPointsExceededException ex) {
+        return buildErrorResponse("SKILL_POINTS_EXCEEDED", ex.getMessage(), HttpStatus.CONFLICT);
+    }
+
     // Product review exceptions
     @ExceptionHandler(ProductNotPurchasedException.class)
     public ResponseEntity<ErrorResponse> handleProductNotPurchased(ProductNotPurchasedException ex) {

@@ -1,13 +1,16 @@
 package com.lumintra.backend.iam.api.controller;
 
+import com.lumintra.backend.iam.api.response.DesignerSkillsResponse;
 import com.lumintra.backend.iam.application.ManageDesignCriteriaUseCase;
 import com.lumintra.backend.iam.application.ManageDesignerCriteriaUseCase;
 import com.lumintra.backend.iam.domain.model.DesignCriterionSnapshot;
+import com.lumintra.backend.iam.domain.model.DesignerCriterionSnapshot;
 import com.lumintra.backend.iam.domain.service.TokenBlacklistService;
 import com.lumintra.backend.iam.infrastructure.security.JwtTokenProvider;
 import com.lumintra.backend.shared.exception.GlobalExceptionHandler;
 import com.lumintra.backend.shared.exception.iam.DesignCriterionConflictException;
 import com.lumintra.backend.shared.exception.iam.DesignCriterionNotFoundException;
+import com.lumintra.backend.shared.exception.iam.SkillPointsExceededException;
 import com.lumintra.backend.shared.security.JwtAuthenticationFilter;
 import com.lumintra.backend.shared.security.SecurityConfig;
 import io.micrometer.tracing.Tracer;
@@ -21,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -41,6 +45,9 @@ class DesignCriterionControllerTest {
     private static final String OWN = "/api/management/designer/criteria";
     private static final String FOR_DESIGNER = "/api/management/designers/5/criteria";
     private static final DesignCriterionSnapshot ANIME = new DesignCriterionSnapshot(1L, "Anime");
+    private static final String THREE_POINTS = "{\"criteria\":[{\"criterionId\":1,\"points\":3}]}";
+    private static final DesignerSkillsResponse SKILLS =
+            new DesignerSkillsResponse(12, 9, 2, List.of(new DesignerCriterionSnapshot(1L, "Anime", 3)));
 
     @Autowired MockMvc mvc;
     @MockitoBean ManageDesignCriteriaUseCase catalogue;
@@ -59,8 +66,8 @@ class DesignCriterionControllerTest {
         when(catalogue.list()).thenReturn(List.of(ANIME));
         when(catalogue.create("Anime")).thenReturn(ANIME);
         when(catalogue.rename(1L, "Anime")).thenReturn(ANIME);
-        when(designerCriteria.replaceOwn("5", List.of(1L))).thenReturn(List.of(ANIME));
-        when(designerCriteria.replaceFor(5L, List.of(1L))).thenReturn(List.of(ANIME));
+        when(designerCriteria.replaceOwn("5", Map.of(1L, 3))).thenReturn(SKILLS);
+        when(designerCriteria.replaceFor(5L, Map.of(1L, 3))).thenReturn(SKILLS);
 
         for (String role : List.of("DESIGNER", "STAFF", "MANAGER", "ADMIN")) {
             mvc.perform(get(LIST).with(user("5").roles(role)))
@@ -71,11 +78,13 @@ class DesignCriterionControllerTest {
                     .andExpect(status().isCreated()).andExpect(jsonPath("$.data.criterionId").value(1));
             mvc.perform(body(put(LIST + "/1"), "{\"name\":\"Anime\"}").with(user("1").roles(role))).andExpect(status().isOk());
             mvc.perform(delete(LIST + "/1").with(user("1").roles(role))).andExpect(status().isNoContent());
-            mvc.perform(body(put(FOR_DESIGNER), "{\"criterionIds\":[1]}").with(user("1").roles(role)))
+            mvc.perform(body(put(FOR_DESIGNER), THREE_POINTS).with(user("1").roles(role)))
                     .andExpect(status().isOk());
         }
-        mvc.perform(body(put(OWN), "{\"criterionIds\":[1]}").with(user("5").roles("DESIGNER")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].criterionId").value(1));
+        mvc.perform(body(put(OWN), THREE_POINTS).with(user("5").roles("DESIGNER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.criteria[0].points").value(3))
+                .andExpect(jsonPath("$.data.totalPoints").value(12))
+                .andExpect(jsonPath("$.data.remainingPoints").value(9));
     }
 
     @Test
@@ -84,11 +93,11 @@ class DesignCriterionControllerTest {
         for (String role : List.of("CUSTOMER", "DESIGNER", "STAFF")) {
             mvc.perform(body(post(LIST), "{\"name\":\"X\"}").with(user("5").roles(role))).andExpect(status().isForbidden());
             mvc.perform(delete(LIST + "/1").with(user("5").roles(role))).andExpect(status().isForbidden());
-            mvc.perform(body(put(FOR_DESIGNER), "{\"criterionIds\":[1]}").with(user("5").roles(role)))
+            mvc.perform(body(put(FOR_DESIGNER), THREE_POINTS).with(user("5").roles(role)))
                     .andExpect(status().isForbidden());
         }
         mvc.perform(get(LIST).with(user("9").roles("CUSTOMER"))).andExpect(status().isForbidden());
-        mvc.perform(body(put(OWN), "{\"criterionIds\":[1]}").with(user("3").roles("STAFF"))).andExpect(status().isForbidden());
+        mvc.perform(body(put(OWN), THREE_POINTS).with(user("3").roles("STAFF"))).andExpect(status().isForbidden());
         mvc.perform(get(LIST)).andExpect(status().isUnauthorized());
         verifyNoInteractions(catalogue, designerCriteria);
     }
@@ -99,9 +108,15 @@ class DesignCriterionControllerTest {
         for (String json : List.of("{\"name\":\"  \"}", "{\"name\":\"" + "x".repeat(51) + "\"}")) {
             mvc.perform(body(post(LIST), json).with(user("1").roles("MANAGER"))).andExpect(status().isBadRequest());
         }
-        for (String json : List.of("{}", "{\"criterionIds\":[0]}", "{\"criterionIds\":[null]}")) {
+        for (String json : List.of("{}", "{\"criteria\":[null]}", "{\"criteria\":[{\"criterionId\":1}]}",
+                "{\"criteria\":[{\"criterionId\":0,\"points\":1}]}",
+                "{\"criteria\":[{\"criterionId\":1,\"points\":0}]}",
+                "{\"criteria\":[{\"criterionId\":1,\"points\":11}]}")) {
             mvc.perform(body(put(OWN), json).with(user("5").roles("DESIGNER"))).andExpect(status().isBadRequest());
         }
+        when(designerCriteria.replaceOwn("5", Map.of(1L, 3))).thenThrow(new SkillPointsExceededException(13, 12));
+        mvc.perform(body(put(OWN), THREE_POINTS).with(user("5").roles("DESIGNER")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SKILL_POINTS_EXCEEDED"));
         when(catalogue.create("Anime")).thenThrow(new DesignCriterionConflictException("Anime"));
         mvc.perform(body(post(LIST), "{\"name\":\"Anime\"}").with(user("1").roles("MANAGER")))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DESIGN_CRITERION_ALREADY_EXISTS"));

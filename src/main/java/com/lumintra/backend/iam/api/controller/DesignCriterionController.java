@@ -2,6 +2,7 @@ package com.lumintra.backend.iam.api.controller;
 
 import com.lumintra.backend.iam.api.request.SaveDesignCriterionRequest;
 import com.lumintra.backend.iam.api.request.SetDesignerCriteriaRequest;
+import com.lumintra.backend.iam.api.response.DesignerSkillsResponse;
 import com.lumintra.backend.iam.application.ManageDesignCriteriaUseCase;
 import com.lumintra.backend.iam.application.ManageDesignerCriteriaUseCase;
 import com.lumintra.backend.iam.domain.model.DesignCriterionSnapshot;
@@ -26,6 +27,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/management")
@@ -75,27 +78,37 @@ public class DesignCriterionController {
 
     @GetMapping("/designer/criteria")
     @PreAuthorize("hasRole('DESIGNER')")
-    @Operation(summary = "List the current designer's criteria")
-    public ResponseEntity<ApiResponse<List<DesignCriterionSnapshot>>> listOwn(Authentication authentication) {
+    @Operation(summary = "Show the current designer's skill points and criteria")
+    public ResponseEntity<ApiResponse<DesignerSkillsResponse>> listOwn(Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.success(designerCriteria.listOwn(authentication.getName())));
     }
 
     @PutMapping("/designer/criteria")
     @PreAuthorize("hasRole('DESIGNER')")
-    @Operation(summary = "Replace the current designer's criteria")
-    public ResponseEntity<ApiResponse<List<DesignCriterionSnapshot>>> replaceOwn(
+    @Operation(
+            summary = "Spend the current designer's skill points",
+            description = "Replaces the previous allocation. 409 SKILL_POINTS_EXCEEDED when it uses more points than the designer has.")
+    public ResponseEntity<ApiResponse<DesignerSkillsResponse>> replaceOwn(
             Authentication authentication, @Valid @RequestBody SetDesignerCriteriaRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
-                designerCriteria.replaceOwn(authentication.getName(), request.criterionIds())));
+                designerCriteria.replaceOwn(authentication.getName(), toPoints(request))));
     }
 
     @PutMapping("/designers/{designerId}/criteria")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
-    @Operation(summary = "Replace a designer's criteria")
-    public ResponseEntity<ApiResponse<List<DesignCriterionSnapshot>>> replaceForDesigner(
+    @Operation(summary = "Spend a designer's skill points", description = "Same rules as for the designer.")
+    public ResponseEntity<ApiResponse<DesignerSkillsResponse>> replaceForDesigner(
             @PathVariable @Positive(message = "designerId must be greater than 0") Long designerId,
             @Valid @RequestBody SetDesignerCriteriaRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
-                designerCriteria.replaceFor(designerId, request.criterionIds())));
+                designerCriteria.replaceFor(designerId, toPoints(request))));
+    }
+
+    /** When a criterion is sent twice the last value counts. */
+    private static Map<Long, Integer> toPoints(SetDesignerCriteriaRequest request) {
+        return request.criteria().stream().collect(Collectors.toMap(
+                SetDesignerCriteriaRequest.Allocation::criterionId,
+                SetDesignerCriteriaRequest.Allocation::points,
+                (first, last) -> last));
     }
 }
