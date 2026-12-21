@@ -175,6 +175,31 @@ class UploadFirmwareUseCaseTest {
     }
 
     @Test
+    @DisplayName("DEV-12 [N/A]: The active version without a binary accepts its file once; a deprecated one does not")
+    void execute_activeReleaseWithoutBinary_attachesFile() {
+        FirmwareVersionEntity seeded = FirmwareVersionEntity.create(3L, "1.0.0", "seed", "firmware/3/1.0.0.bin",
+                0L, "e".repeat(64), FirmwareStatus.ACTIVE, null, Instant.parse("2026-11-01T00:00:00Z"));
+        when(firmwareVersionRepository.findByModelId(3L)).thenReturn(List.of(seeded));
+
+        UploadFirmwareResponse response = useCase.execute("7", request(image(512), "1.0.0"));
+
+        verify(firmwareVersionRepository).saveAndFlush(seeded);
+        assertThat(seeded.getStatus()).isEqualTo(FirmwareStatus.ACTIVE);
+        assertThat(seeded.getFileSizeBytes()).isEqualTo(512L);
+        assertThat(seeded.getSha256()).isEqualTo(UploadFirmwareUseCase.sha256Hex(image(512)));
+        assertThat(seeded.getUploadedByEmployeeId()).isEqualTo(70L);
+        assertThat(response.supersededFirmwareId()).isNull();
+        assertThatThrownBy(() -> useCase.execute("7", request(image(512), "1.0.0")))
+                .isInstanceOf(FirmwareVersionConflictException.class);
+
+        FirmwareVersionEntity deprecated = FirmwareVersionEntity.create(3L, "1.0.0", "seed", "firmware/3/1.0.0.bin",
+                0L, "e".repeat(64), FirmwareStatus.DEPRECATED, null, Instant.parse("2026-11-01T00:00:00Z"));
+        when(firmwareVersionRepository.findByModelId(3L)).thenReturn(List.of(deprecated));
+        assertThatThrownBy(() -> useCase.execute("7", request(image(512), "1.0.0")))
+                .isInstanceOf(FirmwareVersionConflictException.class);
+    }
+
+    @Test
     @DisplayName("DEV-12 UTCID06 [A]: Empty, too small, oversized or non-0xE9 files return INVALID_FIRMWARE_BINARY")
     void execute_invalidBinary_throwsInvalidBinary() {
         byte[] wrongMagic = image(512);

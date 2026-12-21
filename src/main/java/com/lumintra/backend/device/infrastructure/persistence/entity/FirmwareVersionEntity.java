@@ -107,6 +107,17 @@ public class FirmwareVersionEntity {
         return fileSizeBytes != null && fileSizeBytes > 0L;
     }
 
+    /** Adds the binary to a release that was only recorded as a version number. */
+    public void attachBinary(
+            String changelog, String storageObjectKey, long fileSizeBytes, String sha256, Long employeeId, Instant at) {
+        this.changelog = changelog;
+        this.storageObjectKey = storageObjectKey;
+        this.fileSizeBytes = fileSizeBytes;
+        this.sha256 = sha256;
+        this.uploadedByEmployeeId = employeeId;
+        this.uploadedAt = at;
+    }
+
     /** Moves a previously ACTIVE release aside when a newer one is uploaded. */
     public void supersede() {
         this.status = FirmwareStatus.SUPERSEDED;

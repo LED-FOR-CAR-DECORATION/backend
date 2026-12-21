@@ -145,7 +145,8 @@ public class ManagedFirmwareController {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "409",
-                    description = "FIRMWARE_VERSION_CONFLICT: version exists or is not higher than every existing version of the model",
+                    description = "FIRMWARE_VERSION_CONFLICT: version exists or is not higher than every existing version of the model "
+                            + "(the active version is accepted while it has no binary)",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "413",
                     description = "PAYLOAD_TOO_LARGE: request exceeds the server multipart limit",
