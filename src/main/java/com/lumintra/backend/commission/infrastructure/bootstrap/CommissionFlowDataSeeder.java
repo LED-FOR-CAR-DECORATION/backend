@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lumintra.backend.commission.application.ApproveCommissionRequestUseCase;
 import com.lumintra.backend.commission.domain.model.CommissionMessageSenderRole;
+import com.lumintra.backend.commission.domain.service.CommissionPaymentMessages;
 import com.lumintra.backend.commission.domain.model.CommissionMessageType;
 import com.lumintra.backend.commission.domain.model.CommissionPriceBreakdownSnapshot;
 import com.lumintra.backend.commission.domain.model.CommissionPriceBreakdownSnapshot.OptionSnapshot;
@@ -459,7 +460,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         );
         addSystemUnlockMessage(paidUnassigned);
         addChatMessage(paidUnassigned.getCommissionId(), customerId, CommissionMessageSenderRole.CUSTOMER,
-                CommissionMessageType.TEXT, "Mình đã thanh toán đặt cọc xong! Khi nào có họa sĩ nhận yêu cầu thì báo mình nhé.", null, null);
+                CommissionMessageType.TEXT, "Mình đã thanh toán xong! Khi nào có họa sĩ nhận yêu cầu thì báo mình nhé.", null, null);
 
         // 5. IN_PROGRESS — active designer assignment + rich Customer/Staff/Image chat history
         CommissionRequestEntity inProgress = saveCommission(
@@ -989,10 +990,9 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
     }
 
     private void addSystemUnlockMessage(CommissionRequestEntity commission) {
-        String amountDisplay = commission.getInitialPrice().stripTrailingZeros().toPlainString() + " VNĐ";
         CommissionMessageEntity msg = CommissionMessageEntity.createSystemMessage(
                 commission.getCommissionId(),
-                "Đã xác nhận thanh toán. Đã nhận khoản cọc ban đầu " + amountDisplay + ". Quy trình thiết kế và phòng trò chuyện hiện đã được mở khóa."
+                CommissionPaymentMessages.paymentConfirmed(commission.getInitialPrice())
         );
         messageRepository.saveAndFlush(msg);
     }

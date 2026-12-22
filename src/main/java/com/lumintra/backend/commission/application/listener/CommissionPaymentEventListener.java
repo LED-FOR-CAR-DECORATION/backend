@@ -1,6 +1,7 @@
 package com.lumintra.backend.commission.application.listener;
 
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
+import com.lumintra.backend.commission.domain.service.CommissionPaymentMessages;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionMessageEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionMessageRepository;
@@ -79,11 +80,7 @@ public class CommissionPaymentEventListener {
                 commissionId, event.paymentId());
 
         // AC03: Insert a SYSTEM message into COMMISSION_MESSAGE
-        String messageContent = event.amount() != null
-                ? "Đã xác nhận thanh toán. Đã nhận khoản cọc ban đầu "
-                        + event.amount().stripTrailingZeros().toPlainString()
-                        + " VNĐ. Quy trình thiết kế và phòng trò chuyện hiện đã được mở khóa."
-                : "Đã xác nhận thanh toán. Đã nhận khoản cọc theo yêu cầu. Quy trình thiết kế và phòng trò chuyện hiện đã được mở khóa.";
+        String messageContent = CommissionPaymentMessages.paymentConfirmed(event.amount());
 
         CommissionMessageEntity systemMessage = CommissionMessageEntity.createSystemMessage(commissionId,
                 messageContent);

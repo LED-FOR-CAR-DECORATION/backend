@@ -32,7 +32,7 @@ public record ApproveCommissionResponse(
         @Schema(description = "Initial payable amount in VND", example = "420000.00", requiredMode = Schema.RequiredMode.REQUIRED)
         BigDecimal payableAmount,
 
-        @Schema(description = "SePay VietQR payment session details for initial commission deposit", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "SePay VietQR payment session details for initial commission payment", requiredMode = Schema.RequiredMode.REQUIRED)
         PaymentSessionResponse paymentSession,
 
         @Schema(description = "ISO-8601 UTC timestamp when the commission request was updated", example = "2026-11-17T11:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
