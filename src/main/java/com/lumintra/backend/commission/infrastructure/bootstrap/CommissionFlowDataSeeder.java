@@ -2,9 +2,9 @@ package com.lumintra.backend.commission.infrastructure.bootstrap;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.lumintra.backend.commission.application.listener.CommissionPaymentEventListener;
 import com.lumintra.backend.commission.application.ApproveCommissionRequestUseCase;
 import com.lumintra.backend.commission.domain.model.CommissionMessageSenderRole;
+import com.lumintra.backend.commission.domain.service.CommissionPaymentMessages;
 import com.lumintra.backend.commission.domain.model.CommissionMessageType;
 import com.lumintra.backend.commission.domain.model.CommissionPriceBreakdownSnapshot;
 import com.lumintra.backend.commission.domain.model.CommissionPriceBreakdownSnapshot.OptionSnapshot;
@@ -992,7 +992,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
     private void addSystemUnlockMessage(CommissionRequestEntity commission) {
         CommissionMessageEntity msg = CommissionMessageEntity.createSystemMessage(
                 commission.getCommissionId(),
-                CommissionPaymentEventListener.buildPaymentConfirmedMessage(commission.getInitialPrice())
+                CommissionPaymentMessages.paymentConfirmed(commission.getInitialPrice())
         );
         messageRepository.saveAndFlush(msg);
     }

@@ -23,7 +23,9 @@ import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -237,5 +239,28 @@ class CommissionPaymentEventListenerTest {
         assertThat(capturedMessage.getContent()).contains("Đã thanh toán thành công.");
         assertThat(capturedMessage.getContent()).doesNotContain("cọc");
         assertThat(capturedMessage.getContent()).contains("đã được mở.");
+    }
+
+    @Test
+    @DisplayName("UTCID07 [A]: When saving the SYSTEM message fails, the error propagates so the transaction rolls back")
+    void onPaymentSucceeded_WhenMessageSaveFails_PropagatesException() {
+        // Given
+        PaymentSucceededEvent event = new PaymentSucceededEvent(
+                7L,
+                "CMS-101-ABCD",
+                PaymentTargetType.COMMISSION_INITIAL,
+                101L,
+                501L,
+                BigDecimal.valueOf(500000),
+                99993L,
+                "REF-101",
+                Instant.now()
+        );
+        when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
+        RuntimeException failure = new org.springframework.dao.DataAccessResourceFailureException("database unavailable");
+        doThrow(failure).when(commissionMessageRepository).save(any(CommissionMessageEntity.class));
+
+        // When / Then
+        assertThatThrownBy(() -> eventListener.onPaymentSucceeded(event)).isSameAs(failure);
     }
 }
