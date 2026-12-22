@@ -14,6 +14,10 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -79,11 +83,7 @@ public class CommissionPaymentEventListener {
                 commissionId, event.paymentId());
 
         // AC03: Insert a SYSTEM message into COMMISSION_MESSAGE
-        String messageContent = event.amount() != null
-                ? "Đã xác nhận thanh toán. Đã nhận khoản cọc ban đầu "
-                        + event.amount().stripTrailingZeros().toPlainString()
-                        + " VNĐ. Quy trình thiết kế và phòng trò chuyện hiện đã được mở khóa."
-                : "Đã xác nhận thanh toán. Đã nhận khoản cọc theo yêu cầu. Quy trình thiết kế và phòng trò chuyện hiện đã được mở khóa.";
+        String messageContent = buildPaymentConfirmedMessage(event.amount());
 
         CommissionMessageEntity systemMessage = CommissionMessageEntity.createSystemMessage(commissionId,
                 messageContent);
@@ -91,5 +91,25 @@ public class CommissionPaymentEventListener {
 
         log.info("Commission system message created for initial payment [commissionId={}] [messageId={}]",
                 commissionId, systemMessage.getMessageId());
+    }
+
+    /**
+     * Nội dung tin nhắn hệ thống khi commission được thanh toán toàn bộ (không phải đặt cọc).
+     * Số tiền hiển thị theo định dạng Việt Nam, ví dụ "11.500 VND".
+     */
+    public static String buildPaymentConfirmedMessage(BigDecimal amount) {
+        if (amount == null) {
+            return "Đã thanh toán thành công. Quy trình thiết kế và phòng trò chuyện đã được mở.";
+        }
+        return "Đã thanh toán thành công " + formatVnd(amount)
+                + ". Quy trình thiết kế và phòng trò chuyện đã được mở.";
+    }
+
+    static String formatVnd(BigDecimal amount) {
+        DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.ROOT);
+        symbols.setGroupingSeparator('.');
+        symbols.setDecimalSeparator(',');
+        DecimalFormat format = new DecimalFormat("#,##0.##", symbols);
+        return format.format(amount) + " VND";
     }
 }

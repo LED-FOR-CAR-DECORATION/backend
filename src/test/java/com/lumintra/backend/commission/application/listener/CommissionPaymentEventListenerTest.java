@@ -91,8 +91,9 @@ class CommissionPaymentEventListenerTest {
         assertThat(capturedMessage.getSenderId()).isNull();
         assertThat(capturedMessage.getSenderRole()).isEqualTo(CommissionMessageSenderRole.SYSTEM);
         assertThat(capturedMessage.getMessageType()).isEqualTo(CommissionMessageType.SYSTEM);
-        assertThat(capturedMessage.getContent()).contains("500000 VNĐ");
-        assertThat(capturedMessage.getContent()).contains("đã được mở khóa");
+        assertThat(capturedMessage.getContent()).contains("Đã thanh toán thành công 500.000 VND");
+        assertThat(capturedMessage.getContent()).doesNotContain("cọc");
+        assertThat(capturedMessage.getContent()).contains("đã được mở.");
     }
 
     @Test
@@ -233,7 +234,8 @@ class CommissionPaymentEventListenerTest {
         verify(commissionMessageRepository).save(messageCaptor.capture());
 
         CommissionMessageEntity capturedMessage = messageCaptor.getValue();
-        assertThat(capturedMessage.getContent()).contains("khoản cọc theo yêu cầu");
-        assertThat(capturedMessage.getContent()).contains("đã được mở khóa");
+        assertThat(capturedMessage.getContent()).contains("Đã thanh toán thành công.");
+        assertThat(capturedMessage.getContent()).doesNotContain("cọc");
+        assertThat(capturedMessage.getContent()).contains("đã được mở.");
     }
 }
