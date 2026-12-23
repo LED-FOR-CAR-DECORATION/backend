@@ -4,10 +4,13 @@ import com.lumintra.backend.device.api.controller.ManagedLedModelController;
 import com.lumintra.backend.device.api.request.LedModelFilterRequest;
 import com.lumintra.backend.device.api.request.UpdateLedModelRequest;
 import com.lumintra.backend.device.api.response.LedModelListResponse;
+import com.lumintra.backend.device.api.response.SelectableFirmwareOptionResponse;
 import com.lumintra.backend.device.application.CreateLedModelUseCase;
 import com.lumintra.backend.device.application.DeprecateLedModelUseCase;
 import com.lumintra.backend.device.application.ListLedModelsUseCase;
+import com.lumintra.backend.device.application.ListSelectableFirmwareOptionsUseCase;
 import com.lumintra.backend.device.application.UpdateLedModelUseCase;
+import com.lumintra.backend.device.domain.model.FirmwareStatus;
 import com.lumintra.backend.device.domain.model.LedModelStatus;
 import com.lumintra.backend.iam.domain.service.TokenBlacklistService;
 import com.lumintra.backend.iam.infrastructure.security.JwtTokenProvider;
@@ -65,6 +68,9 @@ class ManagedLedModelControllerTest {
 
     @MockitoBean
     private DeprecateLedModelUseCase deprecateLedModelUseCase;
+
+    @MockitoBean
+    private ListSelectableFirmwareOptionsUseCase listSelectableFirmwareOptionsUseCase;
 
     @MockitoBean
     private JwtTokenProvider jwtTokenProvider;
@@ -920,5 +926,46 @@ class ManagedLedModelControllerTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
         verifyNoInteractions(deprecateLedModelUseCase);
+    }
+
+    @Test
+    @DisplayName("DEV-02 Firmware Options: ADMIN and MANAGER retrieve selectable firmware versions")
+    void listSelectableFirmwareOptions_adminAndManager_returns200() throws Exception {
+        SelectableFirmwareOptionResponse option = SelectableFirmwareOptionResponse.builder()
+                .firmwareId(12L)
+                .version("1.2.0")
+                .status(FirmwareStatus.ACTIVE)
+                .sourceModelId(1L)
+                .sourceModelName("Lumintra 64x64")
+                .widthPx(64)
+                .heightPx(64)
+                .changelog("Fix BLE")
+                .fileSizeBytes(512000L)
+                .uploadedAt(java.time.Instant.parse("2026-11-20T10:00:00Z"))
+                .build();
+        when(listSelectableFirmwareOptionsUseCase.execute()).thenReturn(List.of(option));
+
+        for (String role : new String[]{"ADMIN", "MANAGER"}) {
+            mockMvc.perform(get(PATH + "/firmware-options")
+                            .with(SecurityMockMvcRequestPostProcessors.user("7").roles(role)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].firmwareId").value(12))
+                    .andExpect(jsonPath("$.data[0].version").value("1.2.0"))
+                    .andExpect(jsonPath("$.data[0].sourceModelName").value("Lumintra 64x64"))
+                    .andExpect(jsonPath("$.data[0].widthPx").value(64))
+                    .andExpect(jsonPath("$.data[0].heightPx").value(64));
+        }
+    }
+
+    @Test
+    @DisplayName("DEV-02 Firmware Options: STAFF, CUSTOMER, DESIGNER get 403 and anonymous gets 401")
+    void listSelectableFirmwareOptions_unauthorized_rejected() throws Exception {
+        for (String role : new String[]{"STAFF", "CUSTOMER", "DESIGNER"}) {
+            mockMvc.perform(get(PATH + "/firmware-options")
+                            .with(SecurityMockMvcRequestPostProcessors.user("7").roles(role)))
+                    .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(get(PATH + "/firmware-options")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(listSelectableFirmwareOptionsUseCase);
     }
 }

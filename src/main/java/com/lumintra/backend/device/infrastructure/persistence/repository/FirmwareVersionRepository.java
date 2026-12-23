@@ -19,6 +19,9 @@ public interface FirmwareVersionRepository extends JpaRepository<FirmwareVersion
     /** Batch lookup for a page of models; one query regardless of page size. */
     List<FirmwareVersionEntity> findByModelIdInAndStatus(Collection<Long> modelIds, FirmwareStatus status);
 
+    /** Non-deprecated firmware catalog ordered newest first for assigning initial firmware on new LED models. */
+    List<FirmwareVersionEntity> findByStatusInOrderByUploadedAtDescFirmwareIdDesc(Collection<FirmwareStatus> statuses);
+
     /** Every release of a model, any status; used to keep versions unique and increasing. */
     List<FirmwareVersionEntity> findByModelId(Long modelId);
 

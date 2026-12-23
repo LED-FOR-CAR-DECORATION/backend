@@ -4,9 +4,11 @@ import com.lumintra.backend.device.api.request.CreateLedModelRequest;
 import com.lumintra.backend.device.api.request.LedModelFilterRequest;
 import com.lumintra.backend.device.api.request.UpdateLedModelRequest;
 import com.lumintra.backend.device.api.response.LedModelListResponse;
+import com.lumintra.backend.device.api.response.SelectableFirmwareOptionResponse;
 import com.lumintra.backend.device.application.CreateLedModelUseCase;
 import com.lumintra.backend.device.application.DeprecateLedModelUseCase;
 import com.lumintra.backend.device.application.ListLedModelsUseCase;
+import com.lumintra.backend.device.application.ListSelectableFirmwareOptionsUseCase;
 import com.lumintra.backend.device.application.UpdateLedModelUseCase;
 import com.lumintra.backend.shared.exception.ErrorResponse;
 import com.lumintra.backend.shared.response.ApiResponse;
@@ -52,6 +54,7 @@ public class ManagedLedModelController {
     private final CreateLedModelUseCase createLedModelUseCase;
     private final UpdateLedModelUseCase updateLedModelUseCase;
     private final DeprecateLedModelUseCase deprecateLedModelUseCase;
+    private final ListSelectableFirmwareOptionsUseCase listSelectableFirmwareOptionsUseCase;
 
     @Operation(
             summary = "List LED hardware models",
@@ -165,6 +168,39 @@ public class ManagedLedModelController {
         }
         LedModelListResponse result = listLedModelsUseCase.execute(filter);
         return ResponseEntity.ok(ApiResponse.success(result.items(), result.meta()));
+    }
+
+    @Operation(
+            summary = "List selectable firmware options for new LED models",
+            description = "Retrieves all non-deprecated firmware releases (ACTIVE and SUPERSEDED) so ADMIN and MANAGER users can assign an initial firmware version when creating a new LED hardware model."
+    )
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "Selectable firmware options retrieved successfully"
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized: missing or expired authentication token",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "403",
+                    description = "Forbidden: caller lacks MANAGER or ADMIN role",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))
+            )
+    })
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @GetMapping("/firmware-options")
+    public ResponseEntity<ApiResponse<List<SelectableFirmwareOptionResponse>>> listSelectableFirmwareOptions(
+            Authentication authentication) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            throw new AuthenticationCredentialsNotFoundException("Authentication is required.");
+        }
+        return ResponseEntity.ok(ApiResponse.success(listSelectableFirmwareOptionsUseCase.execute()));
     }
 
     @Operation(

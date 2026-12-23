@@ -25,8 +25,16 @@ public record CreateLedModelRequest(
         @Schema(description = "Structured technical specifications", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull(message = "spec is required")
         @Valid
-        LedSpecRequest spec
+        LedSpecRequest spec,
+
+        @Schema(description = "Optional existing non-deprecated firmware release ID to assign as the initial ACTIVE firmware of the newly created LED model", example = "12", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        @Positive(message = "initialFirmwareId must be greater than 0")
+        Long initialFirmwareId
 ) {
+    public CreateLedModelRequest(String modelName, Long stockQuantity, LedSpecRequest spec) {
+        this(modelName, stockQuantity, spec, null);
+    }
+
     public CreateLedModelRequest {
         if (modelName != null) {
             modelName = modelName.strip();
