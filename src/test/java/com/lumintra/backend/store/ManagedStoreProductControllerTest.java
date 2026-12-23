@@ -178,6 +178,15 @@ class ManagedStoreProductControllerTest {
     }
 
     @Test
+    void rejectsCreatingAnLedModelWithoutFirmwareThroughTheStore() throws Exception {
+        String body = BODY.replace(":0}", ":0,\"ledDetails\":{\"modelName\":\"LED\",\"stockQuantity\":1}}");
+        mvc.perform(post(PATH).with(user("1").roles("ADMIN")).contentType("application/json").content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        verifyNoInteractions(useCase);
+    }
+
+    @Test
     void translatesReferenceFailures() throws Exception {
         for (Reason reason : Reason.values()) {
             doThrow(new StoreProductReferenceException(reason, "Invalid reference"))

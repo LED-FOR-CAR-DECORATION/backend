@@ -58,8 +58,7 @@ public record CreateStoreProductRequest(
     @AssertTrue(
             message =
                     "CHARACTER requires characterVersionId and excludes ledDetails/ledModelId. LED"
-                        + " excludes characterVersionId and cannot specify both ledDetails and"
-                        + " ledModelId.")
+                        + " excludes characterVersionId.")
     public boolean isLinkValid() {
         return productType == null
                 || (productType == ProductType.CHARACTER
@@ -67,11 +66,19 @@ public record CreateStoreProductRequest(
                         && ledDetails == null
                         && ledModelId == null)
                 || (productType == ProductType.LED
-                        && characterVersionId == null
-                        && !(ledDetails != null && ledModelId != null));
+                        && characterVersionId == null);
     }
 
-    @Schema(description = "Optional LED model to create with the product")
+    @JsonIgnore
+    @AssertTrue(
+            message =
+                    "ledDetails is no longer accepted: create the LED model with its firmware first,"
+                        + " then link it with ledModelId.")
+    public boolean isLedModelCreatedWithFirmware() {
+        return productType != ProductType.LED || ledDetails == null;
+    }
+
+    @Schema(description = "No longer accepted; use ledModelId", deprecated = true)
     public record LedDetails(
             @NotBlank @Size(max = 255) String modelName,
             Map<String, Object> spec,

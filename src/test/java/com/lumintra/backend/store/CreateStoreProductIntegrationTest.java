@@ -126,22 +126,19 @@ class CreateStoreProductIntegrationTest {
     }
 
     @Test
-    void createsUnpublishedLedWithExistingTagsAndSharedModelId() {
+    void createsUnpublishedLedWithExistingTagsAndLinkedModel() {
         new TransactionTemplate(transactions)
                 .executeWithoutResult(
                         tx -> {
                             var tag = TagEntity.create("Hardware", null);
                             em.persist(tag);
-                            var details =
-                                    new CreateStoreProductRequest.LedDetails(
-                                            "LED board", Map.of("width", 32), 10L);
+                            var existing = ledModels.saveAndFlush(LedModelEntity.createStandalone(
+                                    "LED board", 32, 32, Map.of("widthPx", 32, "heightPx", 32), 10L));
                             var result =
-                                    useCase.execute(
-                                            request(
-                                                    ProductType.LED,
-                                                    List.of(tag.getTagId(), tag.getTagId()),
-                                                    null,
-                                                    details));
+                                    useCase.execute(new CreateStoreProductRequest(
+                                            "Product", ProductType.LED, BigDecimal.ZERO, null, null, null,
+                                            List.of(tag.getTagId(), tag.getTagId()), null, null,
+                                            existing.getModelId()));
 
                             em.flush();
                             em.clear();

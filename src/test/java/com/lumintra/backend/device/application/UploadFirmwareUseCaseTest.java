@@ -62,7 +62,7 @@ class UploadFirmwareUseCaseTest {
     @BeforeEach
     void setUp() {
         useCase = new UploadFirmwareUseCase(ledModelRepository, firmwareVersionRepository, binaryStorage,
-                new FirmwareReleaseMapper(), employeeAccess, employeeLookup, MAX_SIZE);
+                new FirmwareReleaseMapper(), employeeAccess, employeeLookup, new FirmwareImageReader(MAX_SIZE));
         model = LedModelEntity.createCatalogModel(3L, null, "Matrix 64x64", 64, 64,
                 Map.of("widthPx", 64, "heightPx", 64), 10L, LedModelStatus.ACTIVE);
         when(employeeAccess.requireActiveEmployeeId("7", Set.of("ADMIN"))).thenReturn(70L);
@@ -111,7 +111,7 @@ class UploadFirmwareUseCaseTest {
         assertThat(saved.getStorageObjectKey()).isEqualTo("firmware/3/1.0.0.bin");
         assertThat(saved.getUploadedByEmployeeId()).isEqualTo(70L);
         assertThat(saved.getChangelog()).isEqualTo("Fix BLE");
-        assertThat(saved.getSha256()).isEqualTo(UploadFirmwareUseCase.sha256Hex(binary)).hasSize(64);
+        assertThat(saved.getSha256()).isEqualTo(FirmwareImageReader.sha256Hex(binary)).hasSize(64);
 
         assertThat(response.firmwareId()).isEqualTo(99L);
         assertThat(response.modelName()).isEqualTo("Matrix 64x64");
@@ -186,7 +186,7 @@ class UploadFirmwareUseCaseTest {
         verify(firmwareVersionRepository).saveAndFlush(seeded);
         assertThat(seeded.getStatus()).isEqualTo(FirmwareStatus.ACTIVE);
         assertThat(seeded.getFileSizeBytes()).isEqualTo(512L);
-        assertThat(seeded.getSha256()).isEqualTo(UploadFirmwareUseCase.sha256Hex(image(512)));
+        assertThat(seeded.getSha256()).isEqualTo(FirmwareImageReader.sha256Hex(image(512)));
         assertThat(seeded.getUploadedByEmployeeId()).isEqualTo(70L);
         assertThat(response.supersededFirmwareId()).isNull();
         assertThatThrownBy(() -> useCase.execute("7", request(image(512), "1.0.0")))

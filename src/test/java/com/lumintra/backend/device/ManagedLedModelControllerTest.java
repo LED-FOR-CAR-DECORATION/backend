@@ -1,6 +1,7 @@
 package com.lumintra.backend.device;
 
 import com.lumintra.backend.device.api.controller.ManagedLedModelController;
+import com.lumintra.backend.device.api.request.InitialFirmwareRequest;
 import com.lumintra.backend.device.api.request.LedModelFilterRequest;
 import com.lumintra.backend.device.api.request.UpdateLedModelRequest;
 import com.lumintra.backend.device.api.response.LedModelListResponse;
@@ -13,6 +14,7 @@ import com.lumintra.backend.iam.domain.service.TokenBlacklistService;
 import com.lumintra.backend.iam.infrastructure.security.JwtTokenProvider;
 import com.lumintra.backend.shared.exception.GlobalExceptionHandler;
 import com.lumintra.backend.shared.exception.device.DuplicateLedModelNameException;
+import com.lumintra.backend.shared.exception.device.InvalidFirmwareBinaryException;
 import com.lumintra.backend.shared.exception.device.LedModelDimensionsLockedException;
 import com.lumintra.backend.shared.exception.device.LedModelNotFoundException;
 import com.lumintra.backend.shared.response.PaginationMeta;
@@ -21,18 +23,25 @@ import com.lumintra.backend.shared.security.SecurityConfig;
 import io.micrometer.tracing.Tracer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -40,6 +49,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -288,6 +298,95 @@ class ManagedLedModelControllerTest {
                 .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"));
     }
 
+    private static final String VALID_MODEL = """
+            {
+              "modelName": "Lumintra Matrix 64x64",
+              "stockQuantity": 0,
+              "spec": { "widthPx": 64, "heightPx": 64 }
+            }
+            """;
+
+    private static MockMultipartFile modelPart(String json) {
+        return new MockMultipartFile("model", "", MediaType.APPLICATION_JSON_VALUE, json.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static MockMultipartFile firmwareFile() {
+        return new MockMultipartFile("file", "app.bin", "application/octet-stream", new byte[]{(byte) 0xE9});
+    }
+
+    private static MockMultipartHttpServletRequestBuilder createRequest(String modelJson) {
+        MockMultipartHttpServletRequestBuilder builder = multipart(PATH);
+        builder.file(modelPart(modelJson)).file(firmwareFile());
+        builder.param("version", "1.0.0").param("changelog", "First release");
+        return builder;
+    }
+
+    @Test
+    @DisplayName("DEV-02 [N]: The caller, model part and firmware fields reach the use case")
+    void createLedModel_passesFirmwareToUseCase() throws Exception {
+        mockMvc.perform(createRequest(VALID_MODEL)
+                        .with(SecurityMockMvcRequestPostProcessors.user("8").roles("MANAGER")))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<InitialFirmwareRequest> captor = ArgumentCaptor.forClass(InitialFirmwareRequest.class);
+        verify(createLedModelUseCase).execute(eq("8"),
+                argThat(model -> model.modelName().equals("Lumintra Matrix 64x64")), captor.capture());
+        assertThat(captor.getValue().version()).isEqualTo("1.0.0");
+        assertThat(captor.getValue().changelog()).isEqualTo("First release");
+        assertThat(captor.getValue().file().getSize()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("DEV-02 [A]: Missing firmware file, version, changelog or model part returns 400 VALIDATION_FAILED")
+    void createLedModel_missingPart_returns400() throws Exception {
+        MockMultipartHttpServletRequestBuilder noFile = multipart(PATH).file(modelPart(VALID_MODEL));
+        noFile.param("version", "1.0.0").param("changelog", "First release");
+        MockMultipartHttpServletRequestBuilder noVersion = multipart(PATH).file(modelPart(VALID_MODEL)).file(firmwareFile());
+        noVersion.param("changelog", "First release");
+        MockMultipartHttpServletRequestBuilder badVersion = multipart(PATH).file(modelPart(VALID_MODEL)).file(firmwareFile());
+        badVersion.param("version", "v1").param("changelog", "First release");
+        MockMultipartHttpServletRequestBuilder noChangelog = multipart(PATH).file(modelPart(VALID_MODEL)).file(firmwareFile());
+        noChangelog.param("version", "1.0.0").param("changelog", "  ");
+        MockMultipartHttpServletRequestBuilder noModel = multipart(PATH).file(firmwareFile());
+        noModel.param("version", "1.0.0").param("changelog", "First release");
+
+        Map<String, MockMultipartHttpServletRequestBuilder> requestsByField = Map.of(
+                "file", noFile, "version", noVersion, "changelog", noChangelog, "model", noModel);
+        for (Map.Entry<String, MockMultipartHttpServletRequestBuilder> entry : requestsByField.entrySet()) {
+            mockMvc.perform(entry.getValue().with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.details[0].field").value(entry.getKey()));
+        }
+        mockMvc.perform(badVersion.with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN")))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(createLedModelUseCase);
+    }
+
+    @Test
+    @DisplayName("DEV-02 [A]: The former JSON-only request returns 415 UNSUPPORTED_MEDIA_TYPE")
+    void createLedModel_jsonBody_returns415() throws Exception {
+        mockMvc.perform(post(PATH)
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_MODEL))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+        verifyNoInteractions(createLedModelUseCase);
+    }
+
+    @Test
+    @DisplayName("DEV-02 [A]: An invalid ESP32 image returns 400 INVALID_FIRMWARE_BINARY")
+    void createLedModel_invalidBinary_returns400() throws Exception {
+        when(createLedModelUseCase.execute(any(), any(), any()))
+                .thenThrow(new InvalidFirmwareBinaryException("Firmware file is not an ESP32 image."));
+
+        mockMvc.perform(createRequest(VALID_MODEL)
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_FIRMWARE_BINARY"));
+    }
+
     @Test
     @DisplayName("DEV-02 UTCID01 [N]: ADMIN role creates LED model successfully (201 Created)")
     void createLedModel_asAdmin_returns201() throws Exception {
@@ -308,7 +407,7 @@ class ManagedLedModelControllerTest {
                         .build())
                 .build();
 
-        when(createLedModelUseCase.execute(any())).thenReturn(createdItem);
+        when(createLedModelUseCase.execute(any(), any(), any())).thenReturn(createdItem);
 
         String requestBody = """
                 {
@@ -331,10 +430,8 @@ class ManagedLedModelControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post(PATH)
-                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody))
+        mockMvc.perform(createRequest(requestBody)
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.modelId").value(101))
                 .andExpect(jsonPath("$.data.productId").value(nullValue()))
@@ -347,7 +444,7 @@ class ManagedLedModelControllerTest {
                 .andExpect(jsonPath("$.data.spec.attributes[0].label").value("Điện áp"))
                 .andExpect(jsonPath("$.data.spec.attributes[0].value").value("5V USB-C"));
 
-        verify(createLedModelUseCase, times(1)).execute(any());
+        verify(createLedModelUseCase, times(1)).execute(any(), any(), any());
     }
 
     @Test
@@ -367,7 +464,7 @@ class ManagedLedModelControllerTest {
                         .build())
                 .build();
 
-        when(createLedModelUseCase.execute(any())).thenReturn(createdItem);
+        when(createLedModelUseCase.execute(any(), any(), any())).thenReturn(createdItem);
 
         String requestBody = """
                 {
@@ -381,17 +478,15 @@ class ManagedLedModelControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post(PATH)
-                        .with(SecurityMockMvcRequestPostProcessors.user("8").roles("MANAGER"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody))
+        mockMvc.perform(createRequest(requestBody)
+                        .with(SecurityMockMvcRequestPostProcessors.user("8").roles("MANAGER")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.modelId").value(102))
                 .andExpect(jsonPath("$.data.status").value("OUT_OF_STOCK"))
                 .andExpect(jsonPath("$.data.stockQuantity").value(0))
                 .andExpect(jsonPath("$.data.isLowStock").value(true));
 
-        verify(createLedModelUseCase, times(1)).execute(any());
+        verify(createLedModelUseCase, times(1)).execute(any(), any(), any());
     }
 
     @Test
@@ -405,9 +500,7 @@ class ManagedLedModelControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post(PATH)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody))
+        mockMvc.perform(createRequest(requestBody))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
@@ -426,10 +519,8 @@ class ManagedLedModelControllerTest {
                 """;
 
         for (String role : new String[]{"STAFF", "CUSTOMER", "DESIGNER"}) {
-            mockMvc.perform(post(PATH)
-                            .with(SecurityMockMvcRequestPostProcessors.user("12").roles(role))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(requestBody))
+            mockMvc.perform(createRequest(requestBody)
+                            .with(SecurityMockMvcRequestPostProcessors.user("12").roles(role)))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         }
@@ -448,10 +539,8 @@ class ManagedLedModelControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post(PATH)
-                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody))
+        mockMvc.perform(createRequest(requestBody)
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
@@ -469,10 +558,8 @@ class ManagedLedModelControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post(PATH)
-                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody))
+        mockMvc.perform(createRequest(requestBody)
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
@@ -490,10 +577,8 @@ class ManagedLedModelControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post(PATH)
-                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(invalidWidth))
+        mockMvc.perform(createRequest(invalidWidth)
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
@@ -505,10 +590,8 @@ class ManagedLedModelControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post(PATH)
-                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(invalidHeight))
+        mockMvc.perform(createRequest(invalidHeight)
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
@@ -518,7 +601,7 @@ class ManagedLedModelControllerTest {
     @Test
     @DisplayName("DEV-02 UTCID08 [A]: Duplicate modelName returns 409 CONFLICT with DUPLICATE_LED_MODEL_NAME")
     void createLedModel_duplicateName_returns409() throws Exception {
-        when(createLedModelUseCase.execute(any()))
+        when(createLedModelUseCase.execute(any(), any(), any()))
                 .thenThrow(new DuplicateLedModelNameException("Lumintra Matrix 64x64 Pro"));
 
         String requestBody = """
@@ -529,15 +612,13 @@ class ManagedLedModelControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post(PATH)
-                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody))
+        mockMvc.perform(createRequest(requestBody)
+                        .with(SecurityMockMvcRequestPostProcessors.user("7").roles("ADMIN")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DUPLICATE_LED_MODEL_NAME"))
                 .andExpect(jsonPath("$.message").value("LED model with name 'Lumintra Matrix 64x64 Pro' already exists."));
 
-        verify(createLedModelUseCase, times(1)).execute(any());
+        verify(createLedModelUseCase, times(1)).execute(any(), any(), any());
     }
 
     // =========================================================================

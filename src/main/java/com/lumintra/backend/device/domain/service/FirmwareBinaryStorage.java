@@ -1,6 +1,7 @@
 package com.lumintra.backend.device.domain.service;
 
 import java.io.InputStream;
+import java.util.UUID;
 
 /**
  * Private storage for firmware binaries. Implementations must not expose public URLs.
@@ -25,5 +26,10 @@ public interface FirmwareBinaryStorage {
 
     static String objectKey(Long modelId, String version) {
         return "firmware/" + modelId + "/" + version + ".bin";
+    }
+
+    /** Unique key for the first release of a model that has no id yet, so it can be stored before the model is saved. */
+    static String newModelObjectKey(String version) {
+        return "firmware/new-models/" + UUID.randomUUID() + "/" + version + ".bin";
     }
 }
