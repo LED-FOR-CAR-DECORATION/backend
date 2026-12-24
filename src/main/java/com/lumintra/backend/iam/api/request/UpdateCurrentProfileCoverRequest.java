@@ -14,7 +14,7 @@ public record UpdateCurrentProfileCoverRequest(
                                 "Absolute HTTP(S) cover image URL, maximum 255 characters, usually the"
                                         + " publicUrl of a PROFILE_COVER upload. Null or blank removes"
                                         + " the cover.",
-                        example = "https://storage.googleapis.com/bucket/users/42/cover/cover.png",
+                        example = "https://storage.googleapis.com/bucket/store/users/42/cover/cover.png",
                         requiredMode = Schema.RequiredMode.NOT_REQUIRED)
                 @Size(max = 255, message = "Cover URL must not exceed 255 characters")
                 @Pattern(regexp = "^https?://\\S+$", message = "Cover must be an HTTP or HTTPS URL")

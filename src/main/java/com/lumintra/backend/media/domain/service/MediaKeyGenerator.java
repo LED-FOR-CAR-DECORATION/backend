@@ -47,8 +47,9 @@ public class MediaKeyGenerator {
             case PRODUCT_LED -> "store/products/led/";
             case PRODUCT_BUNDLE -> "store/products/bundle/";
             case PRODUCT_SUBSCRIPTION -> "store/products/subscription/";
-            case PROFILE_AVATAR -> "users/" + userId + "/avatar/";
-            case PROFILE_COVER -> "users/" + userId + "/cover/";
+            // The CDN only serves store/ and characters/; anything else is a 404 there.
+            case PROFILE_AVATAR -> "store/users/" + userId + "/avatar/";
+            case PROFILE_COVER -> "store/users/" + userId + "/cover/";
         };
     }
 
