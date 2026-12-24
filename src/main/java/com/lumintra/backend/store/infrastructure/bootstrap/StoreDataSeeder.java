@@ -309,7 +309,13 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 new BigDecimal("190000.00"),
                                 "Tấm LED ma trận khung ngang 64×32 điểm ảnh (tỷ lệ 2:1) tối ưu cho kính hậu ô tô sedan, hatchback và crossover, thiết kế mảnh gọn không cản tầm nhìn gương chiếu hậu. Hiển thị mượt mà cả hoạt ảnh pixel, biểu cảm tương tác lẫn các dòng chữ chạy dài như lời cảm ơn hoặc xin nhường đường. Điều khiển trực tiếp qua Bluetooth & Wi-Fi trên ứng dụng Lumintra, cấp nguồn 5V USB-C tiện lợi từ cổng sạc trên xe và dán chắc chắn mặt trong kính bằng silicon chịu nhiệt.",
                                 "https://cdn.lumintra.shop/store/products/led/Led_64_32.webp",
-                                List.of("https://cdn.lumintra.shop/store/products/led/Led_64_32.webp"),
+                                List.of(
+                                                "https://cdn.lumintra.shop/store/products/led/64x32-anh1.jpg",
+                                                "https://cdn.lumintra.shop/store/products/led/64x32-anh2.jpg",
+                                                "https://cdn.lumintra.shop/store/products/led/64x32-anh3.jpg",
+                                                "https://cdn.lumintra.shop/store/products/led/64x32-anh4.jpg",
+                                                "https://cdn.lumintra.shop/store/products/led/64x32-anh5.jpg",
+                                                "https://cdn.lumintra.shop/store/products/led/64x32-anh6.jpg"),
                                 ProductStatus.PUBLISHED,
                                 Set.of(matrixTag),
                                 buildLedSpec(
@@ -518,6 +524,14 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 status,
                                 tags,
                                 seededAny);
+
+                if (galleryUrls != null && !galleryUrls.isEmpty()
+                                && List.of(thumbnailUrl).equals(product.getGalleryUrls())
+                                && !galleryUrls.equals(product.getGalleryUrls())) {
+                        product.setGalleryUrls(galleryUrls);
+                        productRepository.save(product);
+                        seededAny.set(true);
+                }
 
                 return ledModelLookupService.findByProductId(product.getProductId())
                                 .map(snapshot -> snapshot.modelId())
