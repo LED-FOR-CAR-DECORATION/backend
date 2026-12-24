@@ -18,5 +18,14 @@ public record DesignerOptionResponse(
         @Schema(description = "Skill points the designer can spend in total", example = "13")
         long totalPoints,
         @Schema(description = "Unfinished commissions the designer currently has", example = "3")
-        long activeCommissions
+        long activeCommissions,
+        @Schema(description = "Commissions with a drawing handed in or a missed deadline", example = "8")
+        long ratedCommissions,
+        @Schema(description = "Rated commissions without a missed deadline", example = "7")
+        long onTimeCommissions,
+        @Schema(description = "onTimeCommissions / ratedCommissions in whole percent, rounded down; null without rated "
+                + "commissions, which ranks like 100", example = "87", nullable = true)
+        Integer onTimeRate,
+        @Schema(description = "Missed drawing deadlines", example = "1")
+        long lateFlags
 ) {}

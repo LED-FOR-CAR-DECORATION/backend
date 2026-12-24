@@ -41,8 +41,8 @@ public class CommissionReassignmentController {
             summary = "Manually reassign a commission ticket (CMS-25)",
             description = "MANAGER/ADMIN override of the assigned staff member and/or designer; the status never changes. "
                     + "Staff can be reassigned in any non-terminal status; a designer only once one is assigned "
-                    + "(IN_PROGRESS through AWAITING_ESTIMATE). A new designer gets a fresh deadline (now + 72h while "
-                    + "drafting, now + 24h while AWAITING_ESTIMATE) and the overdue flag is cleared. A SYSTEM chat message "
+                    + "(IN_PROGRESS through AWAITING_ESTIMATE). A new designer gets a fresh deadline (now + 2 days while "
+                    + "drawing, now + 24h while fixing a rejected draft or AWAITING_ESTIMATE) and the overdue flag is cleared. A SYSTEM chat message "
                     + "without names or reason is posted when the chat is open; the reason is only logged.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({

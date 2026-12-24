@@ -1,5 +1,8 @@
 package com.lumintra.backend.commission.application;
 
+import org.mockito.Spy;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
+import com.lumintra.backend.commission.application.service.CommissionDrawingDeadlineService;
 import com.lumintra.backend.commission.api.request.AssignCommissionRequest;
 import com.lumintra.backend.commission.api.response.AssignCommissionResponse;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
@@ -47,6 +50,10 @@ class AssignCommissionToDesignerUseCaseTest {
     @Mock
     private com.lumintra.backend.iam.domain.service.DesignCriterionLookupService designCriterionLookupService;
 
+    @Spy
+    private CommissionDrawingDeadlineService drawingDeadlines = new CommissionDrawingDeadlineService(
+            org.mockito.Mockito.mock(CommissionDrawingDeadlineRepository.class), null, null, null);
+
     @InjectMocks
     private AssignCommissionToDesignerUseCase useCase;
 
@@ -68,7 +75,7 @@ class AssignCommissionToDesignerUseCaseTest {
     @Test
     @DisplayName("Criteria [N/A]: the picked criteria are kept; an unknown one stops the assignment")
     void execute_withCriteria() {
-        when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(sampleCommission));
         when(employeeDirectoryService.isDesigner(5L)).thenReturn(true);
         when(designCriterionLookupService.requireActiveIds(java.util.List.of(1L, 4L))).thenReturn(java.util.List.of(1L, 4L));
         when(designCriterionLookupService.requireActiveIds(java.util.List.of(99L)))
@@ -89,11 +96,11 @@ class AssignCommissionToDesignerUseCaseTest {
     }
 
     @Test
-    @DisplayName("UTCID01 [N]: Staff assigns PAID commission to active DESIGNER -> transitions to IN_PROGRESS and sets sla_due_at +72h")
+    @DisplayName("UTCID01 [N]: Staff assigns PAID commission to active DESIGNER -> transitions to IN_PROGRESS and sets sla_due_at +2 days")
     void execute_WhenValidStaffAndPaidCommissionAndActiveDesigner_AssignsSuccessfully() {
         // Given
         AssignCommissionRequest request = new AssignCommissionRequest(5L);
-        when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(sampleCommission));
         when(employeeDirectoryService.isDesigner(5L)).thenReturn(true);
         when(commissionRequestRepository.save(any(CommissionRequestEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -109,9 +116,9 @@ class AssignCommissionToDesignerUseCaseTest {
         assertThat(response.assignedStaffId()).isEqualTo(3L);
         assertThat(response.assignedDesignerId()).isEqualTo(5L);
 
-        // Verify SLA is set to approximately +72h
-        assertThat(response.slaDueAt()).isAfterOrEqualTo(before.plus(71, ChronoUnit.HOURS));
-        assertThat(response.slaDueAt()).isBeforeOrEqualTo(Instant.now().plus(73, ChronoUnit.HOURS));
+        // Verify SLA is set to approximately +2 days
+        assertThat(response.slaDueAt()).isAfterOrEqualTo(before.plus(48, ChronoUnit.HOURS));
+        assertThat(response.slaDueAt()).isBeforeOrEqualTo(Instant.now().plus(48, ChronoUnit.HOURS));
 
         ArgumentCaptor<CommissionRequestEntity> captor = ArgumentCaptor.forClass(CommissionRequestEntity.class);
         verify(commissionRequestRepository).save(captor.capture());
@@ -119,6 +126,7 @@ class AssignCommissionToDesignerUseCaseTest {
         assertThat(saved.getStatus()).isEqualTo(CommissionStatus.IN_PROGRESS);
         assertThat(saved.getAssignedDesignerId()).isEqualTo(5L);
         assertThat(saved.getSlaDueAt()).isNotNull();
+        verify(drawingDeadlines).open(saved, saved.getSlaDueAt());
     }
 
     @Test
@@ -126,7 +134,7 @@ class AssignCommissionToDesignerUseCaseTest {
     void execute_WhenManagerOrAdminAndCommissionLockedByAnotherStaff_BypassesLockAndAssignsSuccessfully() {
         // Given - commission locked by staff 3, caller is manager 99
         AssignCommissionRequest request = new AssignCommissionRequest(7L);
-        when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(sampleCommission));
         when(employeeDirectoryService.isDesigner(7L)).thenReturn(true);
         when(commissionRequestRepository.save(any(CommissionRequestEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -145,7 +153,7 @@ class AssignCommissionToDesignerUseCaseTest {
     void execute_WhenStaffLockedByAnotherStaff_ThrowsCommissionStaffLockException() {
         // Given - commission locked by staff 3, caller is staff 4 (not privileged)
         AssignCommissionRequest request = new AssignCommissionRequest(5L);
-        when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(sampleCommission));
 
         // When & Then
         assertThatThrownBy(() -> useCase.execute(101L, request, 4L, false))
@@ -160,7 +168,7 @@ class AssignCommissionToDesignerUseCaseTest {
     void execute_WhenCommissionNotFound_ThrowsCommissionNotFoundException() {
         // Given
         AssignCommissionRequest request = new AssignCommissionRequest(5L);
-        when(commissionRequestRepository.findById(999L)).thenReturn(Optional.empty());
+        when(commissionRequestRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> useCase.execute(999L, request, 3L, false))
@@ -176,7 +184,7 @@ class AssignCommissionToDesignerUseCaseTest {
         // Given
         sampleCommission.setStatus(CommissionStatus.PENDING_PAYMENT);
         AssignCommissionRequest request = new AssignCommissionRequest(5L);
-        when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(sampleCommission));
 
         // When & Then
         assertThatThrownBy(() -> useCase.execute(101L, request, 3L, false))
@@ -191,7 +199,7 @@ class AssignCommissionToDesignerUseCaseTest {
     void execute_WhenTargetEmployeeNotActiveDesigner_ThrowsInvalidDesignerAssignmentException() {
         // Given
         AssignCommissionRequest request = new AssignCommissionRequest(88L);
-        when(commissionRequestRepository.findById(101L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(sampleCommission));
         when(employeeDirectoryService.isDesigner(88L)).thenReturn(false);
 
         // When & Then

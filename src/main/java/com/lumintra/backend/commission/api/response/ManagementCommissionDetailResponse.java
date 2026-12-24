@@ -60,6 +60,9 @@ public record ManagementCommissionDetailResponse(
         @Schema(description = "Maximum free revisions included in the commission", example = "2", requiredMode = Schema.RequiredMode.REQUIRED)
         int maxRevisions,
 
+        @Schema(description = "Free revisions granted because a drawing was late; already included in maxRevisions", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+        int lateBonusRevisions,
+
         @Schema(description = "Current commission lifecycle status across 13 states", example = "INTERNAL_REVIEW", requiredMode = Schema.RequiredMode.REQUIRED)
         CommissionStatus status,
 

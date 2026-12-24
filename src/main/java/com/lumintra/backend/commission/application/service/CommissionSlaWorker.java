@@ -1,5 +1,6 @@
 package com.lumintra.backend.commission.application.service;
 
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
 import com.lumintra.backend.commission.domain.model.CommissionCompletionSource;
 import com.lumintra.backend.commission.domain.model.CommissionRevisionEstimatePolicy;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
@@ -35,6 +36,8 @@ public class CommissionSlaWorker {
     private final CommissionRequestRepository commissions;
     private final CommissionRevisionEstimateService estimates;
     private final CommissionCompletionService completions;
+    private final CommissionDrawingDeadlineRepository deadlines;
+    private final CommissionDrawingDeadlineService drawingDeadlines;
 
     /** CMS-27 AC01: PREVIEW_DELIVERED commissions whose auto-complete deadline has passed, oldest first. */
     @Transactional(readOnly = true)
@@ -91,6 +94,30 @@ public class CommissionSlaWorker {
                 RevisionEstimateSource.SYSTEM_DEFAULT, now);
         log.info("Default revision estimate applied [commissionId={}] [estimatedHours={}] [estimateWindowClosedAt={}]",
                 commissionId, CommissionRevisionEstimatePolicy.DEFAULT_ESTIMATE_HOURS, commission.getSlaDueAt());
+        return true;
+    }
+
+    /** Commissions still being drawn past the designer's deadline, oldest first. */
+    @Transactional(readOnly = true)
+    public List<Long> findMissedDrawingDeadlines(Instant now) {
+        return deadlines.findCommissionIdsWithMissedDeadline(now);
+    }
+
+    /**
+     * Flags the designer and grants the customer one free revision. The row lock and the check after it keep a
+     * repeated or parallel run, or a drawing handed in at the same moment, from settling the deadline twice.
+     *
+     * @return {@code true} when the deadline was settled, {@code false} when nothing was left to settle
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean settleMissedDrawing(Long commissionId, Instant now) {
+        CommissionRequestEntity commission = commissions.findByIdForUpdate(commissionId).orElse(null);
+        if (commission == null
+                || commission.getStatus() != CommissionStatus.IN_PROGRESS
+                || !drawingDeadlines.settleIfMissed(commission, now)) {
+            return false;
+        }
+        commissions.save(commission);
         return true;
     }
 

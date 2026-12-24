@@ -1,5 +1,6 @@
 package com.lumintra.backend.commission.application.service;
 
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
 import com.lumintra.backend.commission.domain.model.CommissionCompletionSource;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
 import com.lumintra.backend.commission.domain.model.RevisionEstimateSource;
@@ -39,7 +40,8 @@ class CommissionSlaWorkerTest {
         commissions = mock(CommissionRequestRepository.class);
         estimates = mock(CommissionRevisionEstimateService.class);
         completions = mock(CommissionCompletionService.class);
-        worker = new CommissionSlaWorker(commissions, estimates, completions);
+        worker = new CommissionSlaWorker(commissions, estimates, completions,
+                mock(CommissionDrawingDeadlineRepository.class), mock(CommissionDrawingDeadlineService.class));
     }
 
     private CommissionRequestEntity commission(CommissionStatus status, Instant slaDueAt) {

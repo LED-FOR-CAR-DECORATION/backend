@@ -1,5 +1,6 @@
 package com.lumintra.backend.commission.application;
 
+import com.lumintra.backend.commission.application.service.CommissionDrawingDeadlineService;
 import com.lumintra.backend.commission.api.request.SubmitCommissionDraftRequest;
 import com.lumintra.backend.commission.api.response.CommissionSubmissionResponse;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
@@ -17,6 +18,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -28,12 +30,13 @@ public class SubmitCommissionDraftUseCase {
     private final CommissionRequestRepository commissionRequestRepository;
     private final CommissionSubmissionRepository commissionSubmissionRepository;
     private final EmployeeLookupService employeeLookupService;
+    private final CommissionDrawingDeadlineService drawingDeadlines;
 
     @Transactional
     public CommissionSubmissionResponse execute(Long commissionId, SubmitCommissionDraftRequest request, Long callerDesignerId) {
         log.info("Processing designer draft submission [commissionId={}] [callerDesignerId={}]", commissionId, callerDesignerId);
 
-        CommissionRequestEntity commission = commissionRequestRepository.findById(commissionId)
+        CommissionRequestEntity commission = commissionRequestRepository.findByIdForUpdate(commissionId)
                 .orElseThrow(() -> new CommissionNotFoundException("Commission request not found with id: " + commissionId));
 
         if (commission.getAssignedDesignerId() == null || !commission.getAssignedDesignerId().equals(callerDesignerId)) {
@@ -68,6 +71,7 @@ public class SubmitCommissionDraftUseCase {
 
         CommissionSubmissionEntity savedSubmission = commissionSubmissionRepository.save(submission);
 
+        drawingDeadlines.submit(commission, Instant.now());
         commission.setStatus(CommissionStatus.INTERNAL_REVIEW);
         commissionRequestRepository.save(commission);
 

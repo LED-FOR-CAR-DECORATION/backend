@@ -21,7 +21,7 @@ public record AssignCommissionResponse(
         @Schema(description = "Assigned designer employee ID", example = "5", requiredMode = Schema.RequiredMode.REQUIRED)
         Long assignedDesignerId,
 
-        @Schema(description = "SLA deadline for the first draft submission (+72h)", example = "2026-11-20T12:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "Designer's deadline for the first drawing (+2 days)", example = "2026-11-20T12:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
         Instant slaDueAt,
 
         @Schema(description = "Timestamp of the update", example = "2026-11-17T12:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)

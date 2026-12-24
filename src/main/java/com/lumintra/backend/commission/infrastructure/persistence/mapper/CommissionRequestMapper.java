@@ -260,6 +260,7 @@ public class CommissionRequestMapper {
                 .totalPrice(entity.getTotalPrice())
                 .revisionsUsed(entity.getRevisionsUsed())
                 .maxRevisions(entity.getMaxRevisions())
+                .lateBonusRevisions(entity.getLateBonusRevisions())
                 .status(entity.getStatus())
                 .activePaymentCode(entity.resolveActivePaymentCode())
                 .approvedSubmissionId(entity.getApprovedSubmissionId())
@@ -276,17 +277,17 @@ public class CommissionRequestMapper {
     }
 
     /**
-     * The customer never sees the designer's internal sla_due_at: while a draft or revision is being
-     * worked on they see it plus the 24h buffer (BR-FL3-14). In AWAITING_ESTIMATE sla_due_at is only
-     * the estimate deadline, so nothing is promised yet.
+     * The customer never sees the designer's own deadline: while a draft or revision is being drawn they see it
+     * plus the review day (BR-FL3-14). During the review sla_due_at already is that later deadline. In
+     * AWAITING_ESTIMATE it is only the estimate deadline, so nothing is promised yet.
      */
     private Instant customerEstimatedDeliveryAt(CommissionRequestEntity entity) {
         if (entity.getStatus() == null) {
             return null;
         }
         return switch (entity.getStatus()) {
-            case IN_PROGRESS, INTERNAL_REVIEW, INTERNAL_REVISION_REQUIRED ->
-                    CommissionRevisionEstimatePolicy.customerDueAt(entity.getSlaDueAt());
+            case IN_PROGRESS -> CommissionRevisionEstimatePolicy.customerDueAt(entity.getSlaDueAt());
+            case INTERNAL_REVIEW, INTERNAL_REVISION_REQUIRED -> entity.getSlaDueAt();
             default -> null;
         };
     }
@@ -380,6 +381,7 @@ public class CommissionRequestMapper {
                 .totalPrice(entity.getTotalPrice())
                 .revisionsUsed(entity.getRevisionsUsed())
                 .maxRevisions(entity.getMaxRevisions())
+                .lateBonusRevisions(entity.getLateBonusRevisions())
                 .status(entity.getStatus())
                 .assignedStaffId(entity.getAssignedStaffId())
                 .assignedStaffName(staff != null ? staff.fullName() : null)

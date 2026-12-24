@@ -88,6 +88,11 @@ public class CommissionRequestEntity {
     @Builder.Default
     private int maxRevisions = 1;
 
+    /** Free revisions granted because a drawing was late; already included in {@code maxRevisions}. */
+    @Column(name = "late_bonus_revisions", nullable = false)
+    @Builder.Default
+    private int lateBonusRevisions = 0;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 40)
     @Builder.Default
@@ -238,6 +243,18 @@ public class CommissionRequestEntity {
         this.slaDueAt = designerDueAt;
         this.isSlaOverdue = false;
         this.status = CommissionStatus.IN_PROGRESS;
+    }
+
+    /** A new phase starts with its own deadline, so the previous overdue mark no longer applies. */
+    public void moveDeadline(Instant dueAt) {
+        this.slaDueAt = dueAt;
+        this.isSlaOverdue = false;
+    }
+
+    /** One free revision for the customer because the designer missed a drawing deadline. */
+    public void grantLateRevision() {
+        this.maxRevisions++;
+        this.lateBonusRevisions++;
     }
 
     public String resolveActivePaymentCode() {

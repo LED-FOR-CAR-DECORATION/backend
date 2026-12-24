@@ -17,11 +17,13 @@ import java.util.function.BiPredicate;
  *       default 24h estimate ({@code SYSTEM_DEFAULT}) and moves to IN_PROGRESS.</li>
  *   <li>CMS-27 (#132): a PREVIEW_DELIVERED commission past {@code auto_complete_at} is completed as
  *       {@code AUTO_COMPLETED}, exactly as if the customer had approved the delivered preview.</li>
+ *   <li>A drawing not handed in by the designer's deadline gives the designer one flag and the customer one free
+ *       revision.</li>
  *   <li>CMS-28 (#133) AC02: commissions in IN_PROGRESS, INTERNAL_REVIEW or INTERNAL_REVISION_REQUIRED past
  *       {@code sla_due_at} get {@code is_sla_overdue = true}.</li>
  * </ul>
  *
- * Each default estimate and each auto-completion runs in its own transaction, so one failing commission
+ * Each default estimate, auto-completion and missed drawing runs in its own transaction, so one failing commission
  * does not block the rest.
  */
 @Slf4j
@@ -42,8 +44,11 @@ public class CommissionSlaScheduler {
                 worker::applyDefaultEstimate, evaluationTime);
         Tally completions = process("Auto-completion", worker.findDueAutoCompletions(evaluationTime),
                 worker::autoComplete, evaluationTime);
+        Tally missed = process("Missed drawing deadline", worker.findMissedDrawingDeadlines(evaluationTime),
+                worker::settleMissedDrawing, evaluationTime);
         int flagged = worker.flagOverdue(evaluationTime);
-        return new RunResult(estimates.done(), estimates.failed(), completions.done(), completions.failed(), flagged);
+        return new RunResult(estimates.done(), estimates.failed(), completions.done(), completions.failed(),
+                missed.done(), missed.failed(), flagged);
     }
 
     private Tally process(String step, Iterable<Long> commissionIds, BiPredicate<Long, Instant> action, Instant now) {
@@ -56,7 +61,7 @@ public class CommissionSlaScheduler {
                 }
             } catch (RuntimeException ex) {
                 failed++;
-                log.warn("{} failed [commissionId={}] [reason={}]", step, commissionId, ex.getMessage());
+                log.error("{} failed [commissionId={}]", step, commissionId, ex);
             }
         }
         return new Tally(done, failed);
@@ -70,6 +75,8 @@ public class CommissionSlaScheduler {
             int defaultEstimatesFailed,
             int autoCompleted,
             int autoCompletionsFailed,
+            int missedDrawingsSettled,
+            int missedDrawingsFailed,
             int slaOverdueFlagged) {
     }
 }
