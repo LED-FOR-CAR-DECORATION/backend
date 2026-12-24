@@ -214,6 +214,21 @@ class StoreDataSeederTest {
                 .extracting(ProductEntity::getStatus)
                 .containsOnly(ProductStatus.PUBLISHED);
         assertThat(savedProducts)
+                .filteredOn(p -> StoreDataSeeder.PRODUCT_LED_COMPACT.equals(p.getProductName()))
+                .singleElement()
+                .satisfies(led64x32 -> {
+                    assertThat(led64x32.getThumbnailUrl())
+                            .isEqualTo("https://cdn.lumintra.shop/store/products/led/Led_64_32.webp");
+                    assertThat(led64x32.getGalleryUrls()).containsExactly(
+                            "https://cdn.lumintra.shop/store/products/led/64x32-anh1.jpg",
+                            "https://cdn.lumintra.shop/store/products/led/64x32-anh2.jpg",
+                            "https://cdn.lumintra.shop/store/products/led/64x32-anh3.jpg",
+                            "https://cdn.lumintra.shop/store/products/led/64x32-anh4.jpg",
+                            "https://cdn.lumintra.shop/store/products/led/64x32-anh5.jpg",
+                            "https://cdn.lumintra.shop/store/products/led/64x32-anh6.jpg"
+                    );
+                });
+        assertThat(savedProducts)
                 .filteredOn(p -> p.getProductType() == ProductType.CHARACTER || p.getProductType() == ProductType.SUBSCRIPTION)
                 .allSatisfy(p -> {
                     assertThat(p.getThumbnailUrl()).isNotBlank();
