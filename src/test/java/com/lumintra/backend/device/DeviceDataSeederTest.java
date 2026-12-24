@@ -99,8 +99,8 @@ class DeviceDataSeederTest {
 
         seeder.run(applicationArguments);
 
-        // 9 base + warranty instances for primary customer + 8 more IN_STOCK for pro + 9 more IN_STOCK for compact = 26
-        verify(ledInstanceRepository, times(26)).save(instanceCaptor.capture());
+        // 10 base + warranty instances for primary customer + 8 more IN_STOCK for pro + 9 more IN_STOCK for compact = 27
+        verify(ledInstanceRepository, times(27)).save(instanceCaptor.capture());
         List<LedInstanceEntity> saved = instanceCaptor.getAllValues();
 
         LedInstanceEntity demoUnit = saved.stream()
@@ -146,7 +146,7 @@ class DeviceDataSeederTest {
     }
 
     @Test
-    @DisplayName("N: Seeds 31 LED instances (10 IN_STOCK per model + 11 lifecycle/multi-customer warranty units) when extra customer profiles exist")
+    @DisplayName("N: Seeds 33 LED instances (10 IN_STOCK per model + 13 lifecycle/multi-customer warranty units) when extra customer profiles exist")
     void run_withExtraCustomerProfiles_seedsAll13Instances() {
         LedModelEntity pro = LedModelEntity.createForProduct(
                 101L, "Tấm LED Lumintra 64x64 Cao Cấp", Map.of("resolution", "64x64"), 10L);
@@ -175,8 +175,8 @@ class DeviceDataSeederTest {
 
         seeder.run(applicationArguments);
 
-        // 14 base + multi-customer warranty instances + 8 more IN_STOCK for pro + 9 more IN_STOCK for compact = 31
-        verify(ledInstanceRepository, times(31)).save(instanceCaptor.capture());
+        // 16 base + multi-customer warranty instances + 8 more IN_STOCK for pro + 9 more IN_STOCK for compact = 33
+        verify(ledInstanceRepository, times(33)).save(instanceCaptor.capture());
         List<LedInstanceEntity> allSaved = instanceCaptor.getAllValues();
         assertThat(allSaved.stream()
                 .filter(instance -> instance.getStatus() == LedInstanceStatus.BOUND)

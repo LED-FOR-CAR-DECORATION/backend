@@ -72,8 +72,14 @@ public class DeviceDataSeeder implements ApplicationRunner {
     public static final String SEED_SERIAL_CUST4_REJECTED = "LMT-64X32-SEED-0012";
     public static final String SEED_SERIAL_CUST4_PENDING = "LMT-64X64-SEED-0013";
 
+    /** On its way to the customer with the SHIPPING order. */
+    public static final String SEED_SERIAL_SHIPPING = "LMT-64X64-SEED-0015";
+    /** Second unit of customer 3's order for two LEDs. */
+    public static final String SEED_SERIAL_CUST3_SECOND = "LMT-64X64-SEED-0016";
+
     private static final String SEED_ORDER_SHIPPING_SUFFIX = "SEED0004";
     private static final String SEED_ORDER_DELIVERED_SUFFIX = "SEED0005";
+    private static final String SEED_ORDER_DELIVERY_FAILED_SUFFIX = "SEED0006";
     private static final String SEED_ORDER_COMPLETED_SUFFIX = "SEED0007";
     private static final String SEED_ORDER_WARRANTY_CLEAN_SUFFIX = "SEED0012";
     private static final String SEED_ORDER_WARRANTY_EXPIRED_SUFFIX = "SEED0013";
@@ -128,7 +134,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
         Instant now = Instant.now();
         Instant manufacturedAt = now.minus(30, ChronoUnit.DAYS);
 
-        Map<Long, Long> firmwareIdByModel = seedModelFirmware(models, manufacturedAt);
+        // Released before the oldest seeded unit was made, as every unit leaves the factory with it.
+        Map<Long, Long> firmwareIdByModel = seedModelFirmware(models, now.minus(240, ChronoUnit.DAYS));
 
         int seededCount = 0;
 
@@ -163,7 +170,8 @@ public class DeviceDataSeeder implements ApplicationRunner {
         ), SEED_ORDER_DELIVERED_SUFFIX, firmwareIdByModel);
 
         if (customer != null) {
-            Instant boundAt = now.minus(5, ChronoUnit.DAYS);
+            // Bound on the day its order (SEED0007) was delivered
+            Instant boundAt = now.minus(2, ChronoUnit.DAYS);
             Instant warrantyExpiresAt = boundAt.plus(180, ChronoUnit.DAYS);
             seededCount += seedIfAbsent(LedInstanceEntity.createWithState(
                     primaryModel.getModelId(),
@@ -188,7 +196,7 @@ public class DeviceDataSeeder implements ApplicationRunner {
                 manufacturedAt,
                 null,
                 null
-        ), SEED_ORDER_SHIPPING_SUFFIX, firmwareIdByModel);
+        ), SEED_ORDER_DELIVERY_FAILED_SUFFIX, firmwareIdByModel);
         seededCount += seedIfAbsent(LedInstanceEntity.createWithState(
                 primaryModel.getModelId(),
                 SEED_SERIAL_DECOMMISSIONED,
@@ -203,6 +211,17 @@ public class DeviceDataSeeder implements ApplicationRunner {
 
         seededCount += seedWarrantyBoundDevices(
                 primaryModel, secondaryModel, customer, now, firmwareIdByModel);
+        seededCount += seedIfAbsent(LedInstanceEntity.createWithState(
+                primaryModel.getModelId(),
+                SEED_SERIAL_SHIPPING,
+                "AA:BB:CC:11:22:15",
+                null,
+                null,
+                LedInstanceStatus.IN_TRANSIT,
+                manufacturedAt,
+                null,
+                null
+        ), SEED_ORDER_SHIPPING_SUFFIX, firmwareIdByModel);
         seededCount += seedModelWarehouseStockInstances(models, manufacturedAt, firmwareIdByModel);
         syncModelStocksWithInStockInstances(models);
 
@@ -393,6 +412,17 @@ public class DeviceDataSeeder implements ApplicationRunner {
                     primaryModel.getModelId(),
                     SEED_SERIAL_CUST3_COMPLETED,
                     "AA:BB:CC:11:22:11",
+                    customer3.customerId(),
+                    primaryModel.getModelName(),
+                    now.minus(65, ChronoUnit.DAYS),
+                    now.minus(40, ChronoUnit.DAYS),
+                    SEED_ORDER_CUST3_COMPLETED_SUFFIX,
+                    firmwareIdByModel
+            );
+            seeded += seedBoundDevice(
+                    primaryModel.getModelId(),
+                    SEED_SERIAL_CUST3_SECOND,
+                    "AA:BB:CC:11:22:16",
                     customer3.customerId(),
                     primaryModel.getModelName(),
                     now.minus(65, ChronoUnit.DAYS),

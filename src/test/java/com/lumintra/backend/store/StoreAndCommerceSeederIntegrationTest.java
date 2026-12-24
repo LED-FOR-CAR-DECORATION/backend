@@ -10,9 +10,16 @@ import com.lumintra.backend.commerce.infrastructure.persistence.entity.CustomerS
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OwnedCharacterEntity;
+import com.lumintra.backend.commerce.domain.model.PaymentStatus;
+import com.lumintra.backend.commerce.domain.model.OrderType;
+import com.lumintra.backend.store.domain.model.BundleItemType;
+import com.lumintra.backend.store.domain.model.ProductType;
+import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderDeliveryEntity;
+import com.lumintra.backend.commerce.infrastructure.persistence.entity.PaymentTransactionEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.CartItemRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.CartRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.CustomerSubscriptionRepository;
+import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderDeliveryRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderItemRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OrderRepository;
 import com.lumintra.backend.commerce.infrastructure.persistence.repository.OwnedCharacterRepository;
@@ -28,6 +35,7 @@ import com.lumintra.backend.store.infrastructure.bootstrap.StoreDataSeeder;
 import com.lumintra.backend.store.infrastructure.caching.StoreCacheEvictor;
 import com.lumintra.backend.store.infrastructure.persistence.BundleLookupServiceImpl;
 import com.lumintra.backend.store.infrastructure.persistence.ProductLookupServiceImpl;
+import com.lumintra.backend.store.infrastructure.persistence.SubscriptionLookupServiceImpl;
 import com.lumintra.backend.store.infrastructure.persistence.entity.ProductEntity;
 import com.lumintra.backend.store.infrastructure.persistence.repository.BundleItemRepository;
 import com.lumintra.backend.store.infrastructure.persistence.repository.BundleRepository;
@@ -45,6 +53,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -65,6 +75,7 @@ import static org.mockito.BDDMockito.given;
         NoOpCacheManager.class,
         BundleLookupServiceImpl.class,
         ProductLookupServiceImpl.class,
+        SubscriptionLookupServiceImpl.class,
         LedModelCreationServiceImpl.class,
         LedModelLookupServiceImpl.class,
         CharacterCreationServiceImpl.class,
@@ -125,6 +136,12 @@ class StoreAndCommerceSeederIntegrationTest {
 
     @Autowired
     private OwnedCharacterRepository ownedCharacterRepository;
+
+    @Autowired
+    private OrderDeliveryRepository orderDeliveryRepository;
+
+    @Autowired
+    private jakarta.persistence.EntityManager entityManager;
 
     @MockitoBean
     private CustomerLookupService customerLookupService;
@@ -241,5 +258,91 @@ class StoreAndCommerceSeederIntegrationTest {
         assertThat(paymentTransactionRepository.count()).isEqualTo(expectedOrders);
         assertThat(customerSubscriptionRepository.count()).isEqualTo(1);
         assertThat(ownedCharacterRepository.count()).isEqualTo(expectedOwnedCount);
+    }
+
+    @Test
+    @DisplayName("N: Seeded orders of every customer follow the checkout, payment, delivery and ownership rules")
+    void seededOrders_areBelievable() {
+        given(employeeLookupService.findActiveDesigners())
+                .willReturn(List.of(new EmployeeProfileSnapshot(77L, "Nhà thiết kế", "designer@lumintra.com")));
+        List<String> emails = List.of("customer123@gmail.com", "minhanh.nguyen@gmail.com",
+                "quocbao.tran@gmail.com", "thaovy.le@gmail.com");
+        for (int i = 0; i < emails.size(); i++) {
+            given(customerLookupService.findProfileByEmail(emails.get(i))).willReturn(Optional.of(
+                    new CustomerProfileSnapshot(42L + i, "Khách " + i, "090123456" + i, emails.get(i))));
+        }
+        DefaultApplicationArguments args = new DefaultApplicationArguments();
+        storeDataSeeder.run(args);
+        commerceDataSeeder.run(args);
+        entityManager.flush();
+        entityManager.clear();
+
+        java.time.Instant now = java.time.Instant.now();
+        Map<Long, ProductEntity> products = productRepository.findAll().stream()
+                .collect(Collectors.toMap(ProductEntity::getProductId, product -> product));
+        Map<Long, OrderDeliveryEntity> deliveries = orderDeliveryRepository.findAll().stream()
+                .collect(Collectors.toMap(delivery -> delivery.getOrder().getOrderId(), delivery -> delivery));
+        Map<Long, PaymentTransactionEntity> payments = paymentTransactionRepository.findAll().stream()
+                .collect(Collectors.toMap(PaymentTransactionEntity::getOrderId, payment -> payment));
+        Map<Long, List<OrderItemEntity>> items = orderItemRepository.findAll().stream()
+                .collect(Collectors.groupingBy(item -> item.getOrder().getOrderId()));
+        Set<Long> productsOfLedBundles = bundleItemRepository.findAll().stream()
+                .filter(item -> item.getItemType() == BundleItemType.LED)
+                .map(item -> item.getBundle().getProductId())
+                .collect(Collectors.toSet());
+        Set<String> digitalPurchases = new java.util.HashSet<>();
+
+        for (OrderEntity order : orderRepository.findAll()) {
+            Long id = order.getOrderId();
+            PaymentTransactionEntity payment = payments.get(id);
+            assertThat(order.getCreatedAt()).as("order %d", id).isBefore(now);
+            assertThat(payment.getAmount()).as("order %d", id).isEqualByComparingTo(order.getTotalAmount());
+            assertThat(payment.getCreatedAt()).as("order %d", id).isBetween(order.getCreatedAt(), now);
+            boolean paid = payment.getStatus() == PaymentStatus.SUCCESS;
+            if (paid) {
+                assertThat(payment.getPaidAt()).as("order %d", id).isBetween(payment.getCreatedAt(), now);
+            } else {
+                assertThat(payment.getPaidAt()).as("order %d", id).isNull();
+            }
+
+            Set<ProductType> types = items.get(id).stream()
+                    .map(item -> products.get(item.getProductId()).getProductType())
+                    .collect(Collectors.toSet());
+            OrderType expectedType = types.size() > 1 ? OrderType.MIXED : switch (types.iterator().next()) {
+                case LED -> OrderType.PHYSICAL;
+                case CHARACTER -> OrderType.DIGITAL;
+                case BUNDLE -> OrderType.BUNDLE;
+                case SUBSCRIPTION -> OrderType.SUBSCRIPTION;
+            };
+            assertThat(order.getOrderType()).as("order %d", id).isEqualTo(expectedType);
+
+            OrderDeliveryEntity delivery = deliveries.get(id);
+            boolean hasLed = types.contains(ProductType.LED) || items.get(id).stream()
+                    .anyMatch(item -> productsOfLedBundles.contains(item.getProductId()));
+            assertThat(delivery != null).as("order %d is delivered only with an LED", id).isEqualTo(hasLed);
+            if (delivery != null && delivery.getDeliveredAt() != null) {
+                assertThat(delivery.getDeliveredAt()).as("order %d", id).isBetween(payment.getPaidAt(), now);
+            }
+            if (paid) {
+                for (OrderItemEntity item : items.get(id)) {
+                    ProductType type = products.get(item.getProductId()).getProductType();
+                    if (type == ProductType.CHARACTER || type == ProductType.BUNDLE) {
+                        assertThat(digitalPurchases.add(order.getCustomerId() + ":" + item.getProductId()))
+                                .as("customer %d buys product %d once", order.getCustomerId(), item.getProductId())
+                                .isTrue();
+                    }
+                }
+            }
+        }
+
+        assertThat(ownedCharacterRepository.findAll())
+                .extracting(owned -> owned.getCustomerId() + ":" + owned.getVersionId())
+                .doesNotHaveDuplicates();
+        assertThat(customerSubscriptionRepository.findAll()).isNotEmpty().allSatisfy(subscription -> {
+            assertThat(products.get(subscription.getProductId()).getProductType()).isEqualTo(ProductType.SUBSCRIPTION);
+            assertThat(subscription.getActivatedAt()).isBefore(now);
+        });
+        assertThat(products.values()).allSatisfy(product -> assertThat(product.getReviewVideoUrl() != null)
+                .isEqualTo(product.getProductType() == ProductType.LED));
     }
 }

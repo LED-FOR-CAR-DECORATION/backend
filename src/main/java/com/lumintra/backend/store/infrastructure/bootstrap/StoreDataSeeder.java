@@ -68,6 +68,9 @@ public class StoreDataSeeder implements ApplicationRunner {
         public static final String PRODUCT_LED_COMPACT = "Tấm LED Lumintra 64x32 Gọn Nhẹ";
         public static final String PRODUCT_LED_MINI = "Tấm LED Lumintra 32x16 Nhỏ Gọn";
 
+        /** Placeholder until Lumintra has its own LED review; managers change it per product. */
+        public static final String TEMPORARY_LED_REVIEW_VIDEO_URL = "https://www.youtube.com/watch?v=3AVt0jK6KXk";
+
         public static final String PRODUCT_CHAR_01 = "Heo Hồng Cổ Điển";
         public static final String PRODUCT_CHAR_02 = "Capybara Ôm Táo Đỏ";
         public static final String PRODUCT_CHAR_03 = "Mèo Tím Huyền Bí";
@@ -522,6 +525,8 @@ public class StoreDataSeeder implements ApplicationRunner {
                 return ledModelLookupService.findByProductId(product.getProductId())
                                 .map(snapshot -> snapshot.modelId())
                                 .orElseGet(() -> {
+                                        // Only for a product just created, so a link a manager removed never comes back.
+                                        product.setReviewVideoUrl(TEMPORARY_LED_REVIEW_VIDEO_URL);
                                         long modelId = ledModelCreationService.createForProduct(
                                                         product.getProductId(), productName, spec, stockQuantity);
                                         seededAny.set(true);
@@ -873,7 +878,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 Map.of("label", "Khả năng hiển thị", "value", displayPerformance),
                                 Map.of("label", "Kháng ẩm & nhiệt độ", "value", environmentResistance),
                                 Map.of("label", "Bộ sản phẩm gồm", "value", packageContents),
-                                Map.of("label", "Bảo hành", "value", "12 tháng chính hãng Lumintra")
+                                Map.of("label", "Bảo hành", "value", "180 ngày chính hãng Lumintra")
                 ));
                 return spec;
         }

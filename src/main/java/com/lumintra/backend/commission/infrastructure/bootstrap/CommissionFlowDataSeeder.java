@@ -3,7 +3,10 @@ package com.lumintra.backend.commission.infrastructure.bootstrap;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lumintra.backend.commission.application.ApproveCommissionRequestUseCase;
+import com.lumintra.backend.commission.application.PostDeliverableCardUseCase;
+import com.lumintra.backend.commission.domain.model.CommissionDeadlinePolicy;
 import com.lumintra.backend.commission.domain.model.CommissionMessageSenderRole;
+import com.lumintra.backend.commission.domain.service.CommissionDeadlineMessages;
 import com.lumintra.backend.commission.domain.service.CommissionPaymentMessages;
 import com.lumintra.backend.commission.domain.model.CommissionMessageType;
 import com.lumintra.backend.commission.domain.model.CommissionPriceBreakdownSnapshot;
@@ -19,6 +22,7 @@ import com.lumintra.backend.commission.domain.service.PricingInvariantValidator;
 import com.lumintra.backend.commission.domain.service.PricingInvariantValidator.ModifierCalculationResult;
 import com.lumintra.backend.commission.domain.service.PricingInvariantValidator.ModifierLineInput;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionAttachmentEntity;
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionDrawingDeadlineEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionMessageEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceConfigEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionPriceOptionEntity;
@@ -26,6 +30,7 @@ import com.lumintra.backend.commission.infrastructure.persistence.entity.Commiss
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionSubmissionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionAttachmentRepository;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionMessageRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPriceConfigRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPricingTierRepository;
@@ -51,6 +56,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -108,6 +114,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
     private final CommissionAttachmentRepository attachmentRepository;
     private final CommissionSubmissionRepository submissionRepository;
     private final CommissionMessageRepository messageRepository;
+    private final CommissionDrawingDeadlineRepository drawingDeadlineRepository;
     private final PricingInvariantValidator invariantValidator;
     private final CustomerLookupService customerLookupService;
     private final EmployeeLookupService employeeLookupService;
@@ -398,6 +405,8 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 new AttachmentSeed(PRIVATE_SEED_PREFIX + "cyber-palette.webp", "Bảng màu tâm trạng xanh ngọc và hồng rực")
         ));
 
+        commissionRequestRepository.updateTimestampsForSeed(pendingForApprove.getCommissionId(), now.minus(5, ChronoUnit.HOURS), now.minus(5, ChronoUnit.HOURS));
+
         // 2. PENDING_REVIEW (Reject candidate) — separate ticket so staff can test both /approve and /reject
         CommissionRequestEntity pendingForReject = saveCommission(
                 customerId,
@@ -416,6 +425,8 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         attachReferences(pendingForReject.getCommissionId(), List.of(
                 new AttachmentSeed(PRIVATE_SEED_PREFIX + "rx7-tail-lights.webp", "Ảnh tham khảo dải đèn hậu phát sáng")
         ));
+
+        commissionRequestRepository.updateTimestampsForSeed(pendingForReject.getCommissionId(), now.minus(2, ChronoUnit.HOURS), now.minus(2, ChronoUnit.HOURS));
 
         // 3. PENDING_PAYMENT — creates a real PaymentSessionPort transaction for payment polling & webhook tests
         CommissionRequestEntity pendingPayment = saveCommission(
@@ -450,6 +461,8 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 : now.plus(ApproveCommissionRequestUseCase.DEFAULT_QUOTE_EXPIRATION));
         commissionRequestRepository.save(pendingPayment);
 
+        commissionRequestRepository.updateTimestampsForSeed(pendingPayment.getCommissionId(), now.minus(6, ChronoUnit.HOURS), now);
+
         // 4. PAID — ready for POST /api/management/commissions/{id}/assign + active chat room
         CommissionRequestEntity paidUnassigned = saveCommission(
                 customerId,
@@ -466,9 +479,11 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                         ctx.quantity(RULE_FRAME_COUNT, 4)
                 )
         );
-        addSystemUnlockMessage(paidUnassigned);
+        addSystemUnlockMessage(paidUnassigned, now.minus(4, ChronoUnit.HOURS));
         addChatMessage(paidUnassigned.getCommissionId(), customerId, CommissionMessageSenderRole.CUSTOMER,
-                CommissionMessageType.TEXT, "Mình đã thanh toán xong! Khi nào có họa sĩ nhận yêu cầu thì báo mình nhé.", null, null);
+                CommissionMessageType.TEXT, "Mình đã thanh toán xong! Khi nào có họa sĩ nhận yêu cầu thì báo mình nhé.", null, null, now.minus(3, ChronoUnit.HOURS));
+
+        commissionRequestRepository.updateTimestampsForSeed(paidUnassigned.getCommissionId(), now.minus(6, ChronoUnit.HOURS), now.minus(4, ChronoUnit.HOURS));
 
         // 5. IN_PROGRESS — active designer assignment + rich Customer/Staff/Image chat history
         Long inProgressDesignerId = nextDesignerId(designerEmployeeIds, designerCursor);
@@ -488,21 +503,22 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                         ctx.text(RULE_PALETTE_NOTES, "Đỏ thẫm #E11D48 và Tím điện #7C3AED")
                 )
         );
-        inProgress.setSlaDueAt(now.plus(48, ChronoUnit.HOURS));
-        commissionRequestRepository.save(inProgress);
+        startDrawing(inProgress, now.minus(12, ChronoUnit.HOURS), null);
         attachReferences(inProgress.getCommissionId(), List.of(
                 new AttachmentSeed(PRIVATE_SEED_PREFIX + "oni-front.webp", "Dáng sừng và phần hàm của mặt nạ"),
                 new AttachmentSeed(PRIVATE_SEED_PREFIX + "oni-glow.webp", "Cường độ ánh sáng phát ra ở phần mắt")
         ));
-        addSystemUnlockMessage(inProgress);
+        addSystemUnlockMessage(inProgress, now.minus(14, ChronoUnit.HOURS));
         addChatMessage(inProgress.getCommissionId(), customerId, CommissionMessageSenderRole.CUSTOMER,
-                CommissionMessageType.TEXT, "Nhờ họa sĩ làm phần sừng sáng dịu hơn đôi mắt một chút để tạo độ tương phản tốt hơn nhé?", null, null);
+                CommissionMessageType.TEXT, "Nhờ họa sĩ làm phần sừng sáng dịu hơn đôi mắt một chút để tạo độ tương phản tốt hơn nhé?", null, null, now.minus(11, ChronoUnit.HOURS));
         if (staffEmployeeId != null) {
             addChatMessage(inProgress.getCommissionId(), staffEmployeeId, CommissionMessageSenderRole.STAFF,
-                    CommissionMessageType.TEXT, "Đã ghi nhận! Họa sĩ pixel bên mình đang dựng khung hình chuyển động 64x64 rồi ạ.", null, null);
+                    CommissionMessageType.TEXT, "Đã ghi nhận! Họa sĩ pixel bên mình đang dựng khung hình chuyển động 64x64 rồi ạ.", null, null, now.minus(10, ChronoUnit.HOURS));
         }
         addChatMessage(inProgress.getCommissionId(), customerId, CommissionMessageSenderRole.CUSTOMER,
-                CommissionMessageType.IMAGE, "Mình gửi kèm bảng dải màu chính xác.", PRIVATE_SEED_PREFIX + "oni-swatch.webp", null);
+                CommissionMessageType.IMAGE, "Mình gửi kèm bảng dải màu chính xác.", PRIVATE_SEED_PREFIX + "oni-swatch.webp", null, now.minus(9, ChronoUnit.HOURS));
+
+        commissionRequestRepository.updateTimestampsForSeed(inProgress.getCommissionId(), now.minus(20, ChronoUnit.HOURS), now.minus(12, ChronoUnit.HOURS));
 
         // 6. INTERNAL_REVIEW — contains PENDING_STAFF_REVIEW draft (hidden from customer GET /{id}, visible in management)
         Long internalReviewDesignerId = nextDesignerId(designerEmployeeIds, designerCursor);
@@ -520,19 +536,21 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                         ctx.single("MATRIX_SIZE", "64x32")
                 )
         );
-        internalReview.setSlaDueAt(now.plus(24, ChronoUnit.HOURS));
-        commissionRequestRepository.save(internalReview);
-        addSystemUnlockMessage(internalReview);
+        startDrawing(internalReview, now.minus(60, ChronoUnit.HOURS), now.minus(14, ChronoUnit.HOURS));
+        addSystemUnlockMessage(internalReview, now.minus(62, ChronoUnit.HOURS));
         if (staffEmployeeId != null) {
             addChatMessage(internalReview.getCommissionId(), staffEmployeeId, CommissionMessageSenderRole.STAFF,
-                    CommissionMessageType.TEXT, "Bản nháp tác phẩm của bạn hiện đang được kiểm duyệt chất lượng nội bộ.", null, null);
+                    CommissionMessageType.TEXT, "Bản nháp tác phẩm của bạn hiện đang được kiểm duyệt chất lượng nội bộ.", null, null, now.minus(13, ChronoUnit.HOURS));
         }
         if (internalReviewDesignerId != null) {
             saveSubmission(internalReview.getCommissionId(), internalReviewDesignerId, 1,
                     PRIVATE_SEED_PREFIX + "ghost-chaser-v1.webp",
                     "Bản dựng dáng pixel sạch đầu tiên căn lề an toàn 64x32.",
-                    CommissionSubmissionStatus.PENDING_STAFF_REVIEW, null, null, null, null);
+                    CommissionSubmissionStatus.PENDING_STAFF_REVIEW, null, null, null, null,
+                    now.minus(14, ChronoUnit.HOURS));
         }
+
+        commissionRequestRepository.updateTimestampsForSeed(internalReview.getCommissionId(), now.minus(70, ChronoUnit.HOURS), now.minus(14, ChronoUnit.HOURS));
 
         // 7. INTERNAL_REVISION_REQUIRED — designer queue visibility + internal STAFF_REJECTED draft note
         Long internalRevisionDesignerId = nextDesignerId(designerEmployeeIds, designerCursor);
@@ -550,11 +568,13 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                         ctx.single("MATRIX_SIZE", "32x32")
                 )
         );
-        internalRevision.setSlaDueAt(now.plus(18, ChronoUnit.HOURS));
+        startDrawing(internalRevision, now.minus(66, ChronoUnit.HOURS), now.minus(20, ChronoUnit.HOURS));
+        // Sent back two hours ago: the designer's deadline is earlier than the one the customer sees
+        internalRevision.requestInternalRevision(now.minus(2, ChronoUnit.HOURS));
         commissionRequestRepository.save(internalRevision);
-        addSystemUnlockMessage(internalRevision);
+        addSystemUnlockMessage(internalRevision, now.minus(68, ChronoUnit.HOURS));
         addChatMessage(internalRevision.getCommissionId(), customerId, CommissionMessageSenderRole.CUSTOMER,
-                CommissionMessageType.TEXT, "Nhờ giữ phần lõi ở giữa thật trắng sáng để nổi bật vào ban đêm nhé.", null, null);
+                CommissionMessageType.TEXT, "Nhờ giữ phần lõi ở giữa thật trắng sáng để nổi bật vào ban đêm nhé.", null, null, now.minus(67, ChronoUnit.HOURS));
         if (internalRevisionDesignerId != null) {
             saveSubmission(internalRevision.getCommissionId(), internalRevisionDesignerId, 1,
                     PRIVATE_SEED_PREFIX + "mecha-core.webp",
@@ -563,8 +583,11 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                     staffEmployeeId,
                     "Viền ngoài hơi mờ trên trình mô phỏng tấm LED; cần tăng độ sáng thêm 20% và làm dày nét viền.",
                     now.minus(2, ChronoUnit.HOURS),
-                    null);
+                    null,
+                    now.minus(20, ChronoUnit.HOURS));
         }
+
+        commissionRequestRepository.updateTimestampsForSeed(internalRevision.getCommissionId(), now.minus(76, ChronoUnit.HOURS), now.minus(2, ChronoUnit.HOURS));
 
         // 8. PREVIEW_DELIVERED — customer sees v2 STAFF_APPROVED + DELIVERABLE_CARD; management sees both v1 & v2
         Long previewDeliveredDesignerId = nextDesignerId(designerEmployeeIds, designerCursor);
@@ -584,28 +607,33 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                         ctx.single(RULE_GIF_EXPORT_PROFILE, "HIGH_LOOP_SMOOTH")
                 )
         );
-        previewDelivered.setAutoCompleteAt(now.plus(5, ChronoUnit.DAYS));
+        startDrawing(previewDelivered, now.minus(80, ChronoUnit.HOURS), now.minus(40, ChronoUnit.HOURS));
+        previewDelivered.setAutoCompleteAt(now.minus(9, ChronoUnit.HOURS).plus(PostDeliverableCardUseCase.AUTO_COMPLETE_WINDOW));
         commissionRequestRepository.save(previewDelivered);
-        addSystemUnlockMessage(previewDelivered);
+        addSystemUnlockMessage(previewDelivered, now.minus(82, ChronoUnit.HOURS));
         addChatMessage(previewDelivered.getCommissionId(), customerId, CommissionMessageSenderRole.CUSTOMER,
-                CommissionMessageType.TEXT, "Rất mong chờ được xem tốc độ quét kim của bản thiết kế!", null, null);
+                CommissionMessageType.TEXT, "Rất mong chờ được xem tốc độ quét kim của bản thiết kế!", null, null, now.minus(81, ChronoUnit.HOURS));
         if (previewDeliveredDesignerId != null) {
             saveSubmission(previewDelivered.getCommissionId(), previewDeliveredDesignerId, 1,
                     PRIVATE_SEED_PREFIX + "turbo-gauges-v1.webp",
-                    "Bản nháp phiên bản 1 gồm 10 khung hình.",
+                    "Bản nháp phiên bản 1 đủ 4 khung hình.",
                     CommissionSubmissionStatus.STAFF_REJECTED,
                     staffEmployeeId,
-                    "Kim đồng hồ bị khựng giữa khung hình 6 và 7; cần làm mượt chuyển động hơn.",
+                    "Kim đồng hồ bị khựng giữa khung hình 2 và 3; cần làm mượt chuyển động hơn.",
                     now.minus(1, ChronoUnit.DAYS),
-                    null);
+                    null,
+                    now.minus(40, ChronoUnit.HOURS));
             CommissionSubmissionEntity approvedV2 = saveSubmission(previewDelivered.getCommissionId(), previewDeliveredDesignerId, 2,
                     PRIVATE_SEED_PREFIX + "turbo-gauges-v2.webp",
-                    "Đã làm mượt chuyển động quét 14 khung hình ở 30 FPS với vùng cảnh báo đỏ/cam sắc nét.",
+                    "Đã làm mượt chuyển động quét 4 khung hình ở 30 FPS với vùng cảnh báo đỏ/cam sắc nét.",
                     CommissionSubmissionStatus.STAFF_APPROVED,
                     staffEmployeeId,
                     "Đạt kiểm duyệt chất lượng — vòng lặp mượt mà không bị khựng.",
-                    now.minus(6, ChronoUnit.HOURS),
-                    now.minus(6, ChronoUnit.HOURS));
+                    now.minus(9, ChronoUnit.HOURS),
+                    now.minus(9, ChronoUnit.HOURS),
+                    now.minus(12, ChronoUnit.HOURS));
+            previewDelivered.setApprovedSubmissionId(approvedV2.getSubmissionId());
+            commissionRequestRepository.save(previewDelivered);
             addChatMessage(
                     previewDelivered.getCommissionId(),
                     staffEmployeeId != null ? staffEmployeeId : previewDeliveredDesignerId,
@@ -613,9 +641,12 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                     CommissionMessageType.DELIVERABLE_CARD,
                     "Bản xem trước phiên bản 2 đã vượt qua kiểm duyệt chất lượng và sẵn sàng chờ bạn phê duyệt.",
                     approvedV2.getImageUrl(),
-                    deliverableMetadataJson(approvedV2)
+                    deliverableMetadataJson(approvedV2),
+                    now.minus(9, ChronoUnit.HOURS)
             );
         }
+
+        commissionRequestRepository.updateTimestampsForSeed(previewDelivered.getCommissionId(), now.minus(92, ChronoUnit.HOURS), now.minus(9, ChronoUnit.HOURS));
 
         // 9. COMPLETED — final approved submission linked via approvedSubmissionId, closed chat
         Long completedDesignerId = nextDesignerId(designerEmployeeIds, designerCursor);
@@ -627,14 +658,15 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 CommissionStatus.COMPLETED,
                 staffEmployeeId,
                 completedDesignerId,
-                1,
+                0,
                 ctx.buildBreakdown(
                         ctx.single("FORMAT_TYPE", "STATIC_IMAGE"),
                         ctx.single("MATRIX_SIZE", "64x32"),
                         ctx.multi(RULE_ADDON_EXTRAS, List.of(ADDON_PARALLAX_EFFECT))
                 )
         );
-        addSystemUnlockMessage(completed);
+        startDrawing(completed, now.minus(168, ChronoUnit.HOURS), now.minus(126, ChronoUnit.HOURS));
+        addSystemUnlockMessage(completed, now.minus(171, ChronoUnit.HOURS));
         if (completedDesignerId != null) {
             CommissionSubmissionEntity accepted = saveSubmission(completed.getCommissionId(), completedDesignerId, 1,
                     PRIVATE_SEED_PREFIX + "hologram-fox-final.webp",
@@ -642,8 +674,9 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                     CommissionSubmissionStatus.CUSTOMER_ACCEPTED,
                     staffEmployeeId,
                     "Đã duyệt để bàn giao cho khách hàng.",
-                    now.minus(4, ChronoUnit.DAYS),
-                    now.minus(4, ChronoUnit.DAYS));
+                    now.minus(108, ChronoUnit.HOURS),
+                    now.minus(108, ChronoUnit.HOURS),
+                    now.minus(126, ChronoUnit.HOURS));
             completed.setApprovedSubmissionId(accepted.getSubmissionId());
             commissionRequestRepository.save(completed);
             addChatMessage(
@@ -653,9 +686,12 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                     CommissionMessageType.DELIVERABLE_CARD,
                     "Tác phẩm hoàn thiện đã được bàn giao và khách hàng đã nghiệm thu.",
                     accepted.getImageUrl(),
-                    deliverableMetadataJson(accepted)
+                    deliverableMetadataJson(accepted),
+                    now.minus(96, ChronoUnit.HOURS)
             );
         }
+
+        commissionRequestRepository.updateTimestampsForSeed(completed.getCommissionId(), now.minus(192, ChronoUnit.HOURS), now.minus(96, ChronoUnit.HOURS));
 
         // 10. CANCELLED — rejected during initial intake with rejectionReason populated
         CommissionRequestEntity cancelled = saveCommission(
@@ -677,17 +713,25 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         attachReferences(cancelled.getCommissionId(), List.of(
                 new AttachmentSeed(PRIVATE_SEED_PREFIX + "rejected-logo.webp", "Ảnh tham khảo logo có bản quyền")
         ));
+        commissionRequestRepository.updateTimestampsForSeed(cancelled.getCommissionId(), now.minus(48, ChronoUnit.HOURS), now.minus(45, ChronoUnit.HOURS));
     }
 
+    /**
+     * One commission per December day. Each one follows the real deadlines (2 days to draw, 1 day to review) and stops
+     * at the step it would have reached by now, so only the last few days are still being worked on.
+     */
     private void seedDecemberDailyCommissions(
             CustomerProfileSnapshot primaryCustomer,
             Long staffEmployeeId,
             List<Long> designerEmployeeIds,
             AtomicInteger designerCursor,
             PricingContext ctx) {
-        LocalDate todayVn = LocalDate.now(REPORTING_ZONE);
-        YearMonth decYm = YearMonth.of(todayVn.getYear(), 12);
-        int maxDay = todayVn.getMonthValue() == 12 ? todayVn.getDayOfMonth() : decYm.lengthOfMonth();
+        Instant now = Instant.now();
+        LocalDate todayVn = LocalDate.ofInstant(now, REPORTING_ZONE);
+        // Outside December the latest December is last year's; this year's would lie in the future.
+        boolean isDecember = todayVn.getMonthValue() == 12;
+        YearMonth decYm = YearMonth.of(isDecember ? todayVn.getYear() : todayVn.getYear() - 1, 12);
+        int maxDay = isDecember ? todayVn.getDayOfMonth() : decYm.lengthOfMonth();
 
         List<CustomerProfileSnapshot> customerPool = resolveCustomerPool(primaryCustomer);
         List<DecemberCommissionSpec> specs = buildDecemberCommissionSpecs();
@@ -697,10 +741,9 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
             String title = day <= specs.size()
                     ? spec.title()
                     : spec.title() + " (Ngày " + day + ")";
-
             CustomerProfileSnapshot targetCustomer = customerPool.get((day - 1) % customerPool.size());
-            Instant createdAt = decYm.atDay(day).atTime(11, 30).atZone(REPORTING_ZONE).toInstant();
-            Instant updatedAt = createdAt.plus(3, ChronoUnit.HOURS);
+            DailyTimeline timeline = DailyTimeline.of(
+                    decYm.atDay(day).atStartOfDay(REPORTING_ZONE).toInstant(), spec, now);
 
             ComputedBreakdown breakdown = spec.animated()
                     ? ctx.buildBreakdown(
@@ -713,7 +756,7 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                             ctx.single("MATRIX_SIZE", spec.matrixSize()),
                             ctx.multi(RULE_ADDON_EXTRAS, spec.addons()));
 
-            Long assignedDesigner = spec.status() == CommissionStatus.PAID
+            Long designerId = timeline.status() == CommissionStatus.PAID
                     ? null
                     : nextDesignerId(designerEmployeeIds, designerCursor);
             CommissionRequestEntity saved = saveCommission(
@@ -721,79 +764,128 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                     title,
                     spec.description(),
                     spec.matrixSize(),
-                    spec.status(),
+                    timeline.status(),
                     staffEmployeeId,
-                    assignedDesigner,
-                    spec.revisionsUsed(),
+                    designerId,
+                    timeline.revisionRounds(),
                     breakdown
             );
-
-            if (spec.extraRevisionFee().compareTo(BigDecimal.ZERO) > 0) {
-                saved.setExtraRevisionFee(spec.extraRevisionFee());
-                saved.setTotalPrice(saved.getInitialPrice().add(spec.extraRevisionFee()));
-                saved = commissionRequestRepository.save(saved);
+            addSystemUnlockMessage(saved, timeline.paidAt());
+            if (designerId != null) {
+                seedDrawingRounds(saved, designerId, staffEmployeeId, spec, timeline, now);
             }
-
-            addSystemUnlockMessage(saved);
-            if (spec.status() == CommissionStatus.PREVIEW_DELIVERED && assignedDesigner != null) {
-                saved.setAutoCompleteAt(updatedAt.plus(5, ChronoUnit.DAYS));
-                CommissionSubmissionEntity approved = saveSubmission(
-                        saved.getCommissionId(),
-                        assignedDesigner,
-                        1,
-                        spec.submissionImageUrl(),
-                        "Bản hoàn thiện bước xem trước phục vụ kiểm tra hiển thị LED.",
-                        CommissionSubmissionStatus.STAFF_APPROVED,
-                        staffEmployeeId,
-                        "Đạt kiểm duyệt nội bộ.",
-                        updatedAt.minus(30, ChronoUnit.MINUTES),
-                        updatedAt
-                );
-                addChatMessage(
-                        saved.getCommissionId(),
-                        staffEmployeeId != null ? staffEmployeeId : assignedDesigner,
-                        CommissionMessageSenderRole.STAFF,
-                        CommissionMessageType.DELIVERABLE_CARD,
-                        "Bản xem trước đã vượt qua kiểm duyệt chất lượng.",
-                        approved.getImageUrl(),
-                        deliverableMetadataJson(approved)
-                );
-                saved = commissionRequestRepository.save(saved);
-            } else if (spec.status() == CommissionStatus.COMPLETED && assignedDesigner != null) {
-                CommissionSubmissionEntity accepted = saveSubmission(
-                        saved.getCommissionId(),
-                        assignedDesigner,
-                        1,
-                        spec.submissionImageUrl(),
-                        "Tác phẩm pixel hoàn thiện theo kích thước " + spec.matrixSize() + ".",
-                        CommissionSubmissionStatus.CUSTOMER_ACCEPTED,
-                        staffEmployeeId,
-                        "Đã duyệt và bàn giao.",
-                        updatedAt.minus(1, ChronoUnit.HOURS),
-                        updatedAt
-                );
-                saved.setApprovedSubmissionId(accepted.getSubmissionId());
-                saved = commissionRequestRepository.save(saved);
-            } else if (spec.status() == CommissionStatus.INTERNAL_REVIEW && assignedDesigner != null) {
-                saveSubmission(
-                        saved.getCommissionId(),
-                        assignedDesigner,
-                        1,
-                        spec.submissionImageUrl(),
-                        "Bản dựng nháp chờ duyệt nội bộ.",
-                        CommissionSubmissionStatus.PENDING_STAFF_REVIEW,
-                        null,
-                        null,
-                        null,
-                        null
-                );
-            }
-
-            commissionRequestRepository.updateTimestampsForSeed(saved.getCommissionId(), createdAt, updatedAt);
+            commissionRequestRepository.updateTimestampsForSeed(
+                    saved.getCommissionId(), timeline.createdAt(), timeline.lastEventAt(now));
         }
 
         log.info("Seeded {} December daily commissions evenly across days 1..{} of {} (designers={}).",
                 maxDay, maxDay, decYm, designerEmployeeIds.size());
+    }
+
+    /** The first drawing, then one more version per customer revision. */
+    private void seedDrawingRounds(
+            CommissionRequestEntity commission,
+            Long designerId,
+            Long staffEmployeeId,
+            DecemberCommissionSpec spec,
+            DailyTimeline timeline,
+            Instant now) {
+        boolean submitted = !timeline.submittedAt().isAfter(now);
+        startDrawing(commission, timeline.assignedAt(), submitted ? timeline.submittedAt() : null);
+        if (!submitted) {
+            return;
+        }
+
+        CommissionSubmissionEntity latest = null;
+        for (int round = 0; round <= timeline.revisionRounds(); round++) {
+            Instant submittedAt = timeline.submittedAt().plus(DailyTimeline.REVISION_ROUND.multipliedBy(round));
+            Instant reviewedAt = submittedAt.plus(DailyTimeline.REVIEW);
+            boolean reviewed = !reviewedAt.isAfter(now);
+            boolean last = round == timeline.revisionRounds();
+            if (round > 0) {
+                saveDrawingDeadline(commission, submittedAt.plus(2, ChronoUnit.HOURS), submittedAt);
+            }
+            CommissionSubmissionStatus submissionStatus = !reviewed
+                    ? CommissionSubmissionStatus.PENDING_STAFF_REVIEW
+                    : last && timeline.status() == CommissionStatus.COMPLETED
+                            ? CommissionSubmissionStatus.CUSTOMER_ACCEPTED
+                            : CommissionSubmissionStatus.STAFF_APPROVED;
+            latest = saveSubmission(
+                    commission.getCommissionId(),
+                    designerId,
+                    round + 1,
+                    spec.submissionImageUrl(),
+                    round == 0
+                            ? "Bản vẽ theo kích thước " + spec.matrixSize() + "."
+                            : "Đã chỉnh theo góp ý lần " + round + " của khách.",
+                    submissionStatus,
+                    reviewed ? staffEmployeeId : null,
+                    reviewed ? "Đạt kiểm duyệt nội bộ." : null,
+                    reviewed ? reviewedAt : null,
+                    reviewed ? reviewedAt : null,
+                    submittedAt
+            );
+            if (reviewed) {
+                addChatMessage(
+                        commission.getCommissionId(),
+                        staffEmployeeId != null ? staffEmployeeId : designerId,
+                        CommissionMessageSenderRole.STAFF,
+                        CommissionMessageType.DELIVERABLE_CARD,
+                        "Bản xem trước phiên bản " + (round + 1) + " đã vượt qua kiểm duyệt chất lượng.",
+                        latest.getImageUrl(),
+                        deliverableMetadataJson(latest),
+                        reviewedAt
+                );
+            }
+        }
+
+        if (timeline.status() == CommissionStatus.INTERNAL_REVIEW) {
+            return;
+        }
+        commission.setApprovedSubmissionId(latest.getSubmissionId());
+        if (timeline.status() == CommissionStatus.PREVIEW_DELIVERED) {
+            commission.setAutoCompleteAt(
+                    timeline.deliveredAt().plus(PostDeliverableCardUseCase.AUTO_COMPLETE_WINDOW));
+        }
+        // Revisions beyond the free ones cost 10% of the initial price each, as when a customer confirms them.
+        int paidRounds = timeline.revisionRounds() - commission.getMaxRevisions();
+        if (paidRounds > 0) {
+            BigDecimal fee = commission.getInitialPrice()
+                    .multiply(new BigDecimal("0.10"))
+                    .setScale(2, RoundingMode.HALF_UP)
+                    .multiply(BigDecimal.valueOf(paidRounds));
+            commission.setExtraRevisionFee(fee);
+            commission.setTotalPrice(commission.getInitialPrice().add(fee));
+        }
+        commissionRequestRepository.save(commission);
+    }
+
+    /**
+     * Assigns the designer at {@code assignedAt} with the usual 2 days to draw. A drawing already handed in moves the
+     * commission to its review deadline; a late one flags the designer and gives the customer a free revision.
+     */
+    private void startDrawing(CommissionRequestEntity commission, Instant assignedAt, Instant submittedAt) {
+        Instant dueAt = CommissionDeadlinePolicy.drawingDueAt(assignedAt);
+        commission.setSlaDueAt(submittedAt == null
+                ? dueAt : CommissionDeadlinePolicy.reviewDueAt(dueAt, submittedAt));
+        if (commission.getAssignedDesignerId() != null && saveDrawingDeadline(commission, dueAt, submittedAt)) {
+            commission.grantLateRevision();
+            saveMessage(CommissionMessageEntity.createSystemMessage(
+                    commission.getCommissionId(), CommissionDeadlineMessages.LATE_DRAWING_COMPENSATION), dueAt);
+        }
+        commissionRequestRepository.save(commission);
+    }
+
+    /** @return {@code true} when the drawing was handed in after {@code dueAt} */
+    private boolean saveDrawingDeadline(CommissionRequestEntity commission, Instant dueAt, Instant submittedAt) {
+        CommissionDrawingDeadlineEntity deadline = CommissionDrawingDeadlineEntity.open(
+                commission.getCommissionId(), commission.getAssignedDesignerId(), dueAt);
+        boolean late = submittedAt != null && deadline.markLateIfMissed(submittedAt);
+        if (submittedAt != null) {
+            deadline.submit(submittedAt);
+        }
+        drawingDeadlineRepository.save(deadline);
+        return late;
     }
 
     private List<CustomerProfileSnapshot> resolveCustomerPool(CustomerProfileSnapshot primaryCustomer) {
@@ -810,63 +902,63 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
                 new DecemberCommissionSpec(
                         DEC_DAILY_SENTINEL_TITLE,
                         "Đôi cá Koi bơi vòng tròn ánh bạc trên nền xanh đêm dùng cho LED kính hậu.",
-                        "64x32", true, 4, List.of(), 1,
-                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "koi-moonlight-final.webp"),
+                        "64x32", true, 4, List.of(),
+                        false, false, 0, PRIVATE_SEED_PREFIX + "koi-moonlight-final.webp"),
                 new DecemberCommissionSpec(
                         "Đèn Lồng Phố Cổ Lung Linh",
                         "Chuỗi đèn lồng đỏ vàng nhấp nháy nhẹ nhàng phong cách lễ hội cuối năm.",
-                        "32x32", true, 3, List.of(ADDON_PARALLAX_EFFECT), 0,
-                        CommissionStatus.COMPLETED, 1, new BigDecimal("5000.00"), PRIVATE_SEED_PREFIX + "lantern-street-final.webp"),
+                        "32x32", true, 3, List.of(ADDON_PARALLAX_EFFECT),
+                        false, false, 1, PRIVATE_SEED_PREFIX + "lantern-street-final.webp"),
                 new DecemberCommissionSpec(
                         "Tia Chớp Tím Cyberpunk",
                         "Hiệu ứng tia sét neon tím chạy dọc khung viền ma trận 64x64.",
-                        "64x64", true, 6, List.of(ADDON_PARALLAX_EFFECT), 1,
-                        CommissionStatus.PREVIEW_DELIVERED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "cyber-lightning-final.webp"),
+                        "64x64", true, 6, List.of(ADDON_PARALLAX_EFFECT),
+                        true, false, 0, PRIVATE_SEED_PREFIX + "cyber-lightning-final.webp"),
                 new DecemberCommissionSpec(
                         "Mèo Thần Tài Vẫy Tay",
                         "Biểu tượng mèo may mắn phong cách pixel sắc nét gắn kính hậu ô tô.",
-                        "64x32", true, 4, List.of(), 0,
-                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "lucky-cat-final.webp"),
+                        "64x32", true, 4, List.of(),
+                        false, false, 0, PRIVATE_SEED_PREFIX + "lucky-cat-final.webp"),
                 new DecemberCommissionSpec(
                         "Cánh Quạt Turbo Phát Sáng",
                         "Cánh quạt tua-bin xoay đều kèm vệt sáng xanh ngọc cho màn hình kính xe.",
-                        "64x64", true, 4, List.of(), 1,
-                        CommissionStatus.IN_PROGRESS, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "turbo-gauges-v2.webp"),
+                        "64x64", true, 4, List.of(),
+                        false, false, 0, PRIVATE_SEED_PREFIX + "turbo-gauges-v2.webp"),
                 new DecemberCommissionSpec(
                         "Bảng Tên Quán Cà Phê Đêm",
                         "Ly cà phê bốc khói phong cách tối giản có viền chữ phát sáng.",
-                        "64x32", false, 0, List.of(), 0,
-                        CommissionStatus.COMPLETED, 1, new BigDecimal("5000.00"), PRIVATE_SEED_PREFIX + "night-cafe-sign-final.webp"),
+                        "64x32", false, 0, List.of(),
+                        false, false, 2, PRIVATE_SEED_PREFIX + "night-cafe-sign-final.webp"),
                 new DecemberCommissionSpec(
                         "Rồng Lửa Pixel Cuộn Tròn",
                         "Linh vật rồng phong cách arcade chuyển động rực lửa 64x64.",
-                        "64x64", true, 6, List.of(ADDON_PARALLAX_EFFECT), 2,
-                        CommissionStatus.INTERNAL_REVIEW, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "fire-dragon-v1.webp"),
+                        "64x64", true, 6, List.of(ADDON_PARALLAX_EFFECT),
+                        true, false, 0, PRIVATE_SEED_PREFIX + "fire-dragon-v1.webp"),
                 new DecemberCommissionSpec(
                         "Đuôi Xe Đua Drift Ban Đêm",
                         "Hoạt ảnh dải đèn hậu đỏ chạy vệt tốc độ dùng cho LED sau kính xe.",
-                        "64x32", true, 4, List.of(), 0,
-                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "rx7-drift-pixel-final.webp"),
+                        "64x32", true, 4, List.of(),
+                        false, false, 0, PRIVATE_SEED_PREFIX + "rx7-drift-pixel-final.webp"),
                 new DecemberCommissionSpec(
                         "Bầu Trời Sao Băng Mùa Đông",
                         "Khung cảnh sao băng lướt qua dãy núi tuyết tối giản tông xanh lạnh.",
-                        "32x32", true, 4, List.of(ADDON_PARALLAX_EFFECT), 0,
-                        CommissionStatus.PAID, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "sakura-mood.webp"),
+                        "32x32", true, 4, List.of(ADDON_PARALLAX_EFFECT),
+                        false, false, 0, PRIVATE_SEED_PREFIX + "sakura-mood.webp"),
                 new DecemberCommissionSpec(
                         "Huy Hiệu Mecha Khiên Năng Lượng",
                         "Huy hiệu giáp chiến cơ với viền sáng tương phản cao.",
-                        "64x64", false, 0, List.of(), 1,
-                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "mecha-core.webp"),
+                        "64x64", false, 0, List.of(),
+                        false, true, 0, PRIVATE_SEED_PREFIX + "mecha-core.webp"),
                 new DecemberCommissionSpec(
                         "Đồng Hồ Đếm Ngược Năm Mới",
                         "Hiệu ứng pháo hoa pixel kết hợp khung số đếm ngược rực rỡ.",
-                        "64x32", true, 6, List.of(), 0,
-                        CommissionStatus.IN_PROGRESS, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "turbo-gauges-v1.webp"),
+                        "64x32", true, 6, List.of(),
+                        true, false, 0, PRIVATE_SEED_PREFIX + "turbo-gauges-v1.webp"),
                 new DecemberCommissionSpec(
                         "Sóng Âm Nhạc Sàn Disco",
                         "Cột sóng âm thanh nhảy nhịp theo phong cách điện tử retro.",
-                        "32x32", true, 4, List.of(ADDON_PARALLAX_EFFECT), 0,
-                        CommissionStatus.COMPLETED, 0, BigDecimal.ZERO, PRIVATE_SEED_PREFIX + "disco-equalizer-final.webp")
+                        "32x32", true, 4, List.of(ADDON_PARALLAX_EFFECT),
+                        false, false, 0, PRIVATE_SEED_PREFIX + "disco-equalizer-final.webp")
         );
     }
 
@@ -997,7 +1089,8 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
             Long reviewerStaffId,
             String staffReviewNote,
             Instant reviewedAt,
-            Instant deliveredAt) {
+            Instant deliveredAt,
+            Instant submittedAt) {
         CommissionSubmissionEntity submission = CommissionSubmissionEntity.createDraft(
                 commissionId, designerId, versionNumber, imageUrl, designerNote
         );
@@ -1006,15 +1099,21 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
         submission.setStaffReviewNote(staffReviewNote);
         submission.setReviewedAt(reviewedAt);
         submission.setDeliveredAt(deliveredAt);
-        return submissionRepository.saveAndFlush(submission);
+        CommissionSubmissionEntity saved = submissionRepository.saveAndFlush(submission);
+        submissionRepository.updateCreatedAtForSeed(saved.getSubmissionId(), submittedAt);
+        return saved;
     }
 
-    private void addSystemUnlockMessage(CommissionRequestEntity commission) {
-        CommissionMessageEntity msg = CommissionMessageEntity.createSystemMessage(
+    private void addSystemUnlockMessage(CommissionRequestEntity commission, Instant paidAt) {
+        saveMessage(CommissionMessageEntity.createSystemMessage(
                 commission.getCommissionId(),
                 CommissionPaymentMessages.paymentConfirmed(commission.getInitialPrice())
-        );
-        messageRepository.saveAndFlush(msg);
+        ), paidAt);
+    }
+
+    private void saveMessage(CommissionMessageEntity message, Instant sentAt) {
+        messageRepository.saveAndFlush(message);
+        messageRepository.updateCreatedAtForSeed(message.getMessageId(), sentAt);
     }
 
     private void addChatMessage(
@@ -1024,11 +1123,11 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
             CommissionMessageType messageType,
             String content,
             String mediaUrl,
-            String metadataJson) {
-        CommissionMessageEntity msg = CommissionMessageEntity.create(
+            String metadataJson,
+            Instant sentAt) {
+        saveMessage(CommissionMessageEntity.create(
                 commissionId, senderId, senderRole, messageType, content, mediaUrl, metadataJson
-        );
-        messageRepository.saveAndFlush(msg);
+        ), sentAt);
     }
 
     private String deliverableMetadataJson(CommissionSubmissionEntity submission) {
@@ -1273,10 +1372,75 @@ public class CommissionFlowDataSeeder implements ApplicationRunner {
             boolean animated,
             int frameCount,
             List<String> addons,
-            int extraVariants,
-            CommissionStatus status,
-            int revisionsUsed,
-            BigDecimal extraRevisionFee,
+            boolean waitsForAutoComplete,
+            boolean drawnLate,
+            int revisionRounds,
             String submissionImageUrl
     ) {}
+
+    /** When each step of a daily commission happened, or will happen. */
+    private record DailyTimeline(
+            Instant createdAt,
+            Instant paidAt,
+            Instant assignedAt,
+            Instant submittedAt,
+            Instant deliveredAt,
+            Instant completedAt,
+            int revisionRounds,
+            CommissionStatus status
+    ) {
+        private static final Duration DRAWING = Duration.ofHours(40);
+        private static final Duration LATE_DRAWING = CommissionDeadlinePolicy.DRAWING_WINDOW.plusHours(5);
+        private static final Duration REVIEW = Duration.ofHours(8);
+        /** From one delivered version to the next: the customer's feedback, the estimate and the redraw. */
+        private static final Duration REVISION_ROUND = Duration.ofHours(48);
+        private static final Duration ACCEPTANCE = Duration.ofHours(20);
+
+        private static DailyTimeline of(Instant dayStart, DecemberCommissionSpec spec, Instant now) {
+            Instant createdAt = dayStart.plus(Duration.ofMinutes(11 * 60 + 30));
+            if (createdAt.isAfter(now)) {
+                // Today, before 11:30: halfway through the part of the day that has passed
+                createdAt = dayStart.plus(Duration.between(dayStart, now).dividedBy(2));
+            }
+            Instant paidAt = createdAt.plus(2, ChronoUnit.HOURS);
+            Instant assignedAt = createdAt.plus(3, ChronoUnit.HOURS);
+            Instant submittedAt = assignedAt.plus(spec.drawnLate() ? LATE_DRAWING : DRAWING);
+            Instant firstDeliveredAt = submittedAt.plus(REVIEW);
+
+            // Revisions are only told as finished ones: until then the commission counts as not revised yet.
+            Instant lastDeliveredAt = firstDeliveredAt.plus(REVISION_ROUND.multipliedBy(spec.revisionRounds()));
+            boolean revised = !lastDeliveredAt.plus(ACCEPTANCE).isAfter(now);
+            int rounds = revised ? spec.revisionRounds() : 0;
+            Instant deliveredAt = revised ? lastDeliveredAt : firstDeliveredAt;
+            boolean waits = spec.waitsForAutoComplete() || rounds < spec.revisionRounds();
+            Instant completedAt = deliveredAt.plus(
+                    waits ? PostDeliverableCardUseCase.AUTO_COMPLETE_WINDOW : ACCEPTANCE);
+
+            CommissionStatus status;
+            if (now.isBefore(assignedAt)) {
+                status = CommissionStatus.PAID;
+            } else if (now.isBefore(submittedAt)) {
+                status = CommissionStatus.IN_PROGRESS;
+            } else if (now.isBefore(deliveredAt)) {
+                status = CommissionStatus.INTERNAL_REVIEW;
+            } else if (now.isBefore(completedAt)) {
+                status = CommissionStatus.PREVIEW_DELIVERED;
+            } else {
+                status = CommissionStatus.COMPLETED;
+            }
+            return new DailyTimeline(createdAt, paidAt.isAfter(now) ? now : paidAt, assignedAt, submittedAt,
+                    deliveredAt, completedAt, rounds, status);
+        }
+
+        private Instant lastEventAt(Instant now) {
+            return switch (status) {
+                case PAID -> paidAt;
+                case IN_PROGRESS -> assignedAt;
+                case INTERNAL_REVIEW -> submittedAt;
+                case PREVIEW_DELIVERED -> deliveredAt;
+                case COMPLETED -> completedAt;
+                default -> now;
+            };
+        }
+    }
 }
