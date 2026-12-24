@@ -132,7 +132,7 @@ class CommissionFlowDataSeederTest {
         matrixSizeConfig.addOption(CommissionPriceOptionEntity.builder()
                 .optionId(3L).optionCode("32x32").optionLabel("32x32").modifierType(ModifierType.FLAT_ADD).basePrice(BigDecimal.ZERO).isDefault(true).isActive(true).build());
         matrixSizeConfig.addOption(CommissionPriceOptionEntity.builder()
-                .optionId(4L).optionCode("32x64").optionLabel("32x64").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("10000.00")).isActive(true).build());
+                .optionId(4L).optionCode("64x32").optionLabel("64x32").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("10000.00")).isActive(true).build());
         matrixSizeConfig.addOption(CommissionPriceOptionEntity.builder()
                 .optionId(5L).optionCode("64x64").optionLabel("64x64").modifierType(ModifierType.FLAT_ADD).basePrice(new BigDecimal("20000.00")).isActive(true).build());
 
@@ -186,7 +186,12 @@ class CommissionFlowDataSeederTest {
         when(employeeLookupService.findProfilesByEmployeeIds(List.of(12L)))
                 .thenReturn(Map.of(12L, new EmployeeProfileSnapshot(12L, "Test Staff", "staff@lumintra.com")));
         when(employeeLookupService.findActiveDesigners())
-                .thenReturn(List.of(new EmployeeProfileSnapshot(15L, "Test Designer", "designer@lumintra.com")));
+                .thenReturn(List.of(
+                        new EmployeeProfileSnapshot(15L, "Phạm Minh Khôi", "designer@lumintra.com"),
+                        new EmployeeProfileSnapshot(16L, "Lê Hoàng Nam", "hoangnam.le@gmail.com"),
+                        new EmployeeProfileSnapshot(17L, "Trần Khánh Linh", "khanhlinh.tran@gmail.com"),
+                        new EmployeeProfileSnapshot(18L, "Vũ Đức Anh", "ducanh.vu@gmail.com")
+                ));
 
         AtomicLong nextCommissionId = new AtomicLong(200L);
         List<CommissionRequestEntity> createdCommissions = new ArrayList<>();
@@ -262,9 +267,15 @@ class CommissionFlowDataSeederTest {
                 );
 
         // Verify computed 4-stage pipeline price & snapshot JSON for PENDING_REVIEW (#1):
-        // Base = 10k + 10k (32x64) = 20k; +50% BASE (10k) + 15% BASE (3k) + 4 frames x 5k (20k) = 53,000.00
+        // Base = 10k + 10k (64x32) = 20k; +50% BASE (10k) + 15% BASE (3k) + 4 frames x 5k (20k) = 53,000.00
         CommissionRequestEntity shiba = createdCommissions.get(0);
+        assertThat(shiba.getTargetMatrixDimensions()).isEqualTo("64x32");
         assertThat(shiba.getInitialPrice()).isEqualByComparingTo("53000.00");
+
+        // Verify designer-assigned base commissions (#5..#9) are evenly distributed round-robin across the 4 designers
+        assertThat(createdCommissions.subList(4, 9))
+                .extracting(CommissionRequestEntity::getAssignedDesignerId)
+                .containsExactly(15L, 16L, 17L, 18L, 15L);
         assertThat(shiba.getAssignedStaffId()).isEqualTo(12L);
         JsonNode shibaJson = objectMapper.readTree(shiba.getPriceBreakdownJson());
         assertThat(shibaJson.get("computedBaseBucket").decimalValue()).isEqualByComparingTo("20000.00");
@@ -418,7 +429,12 @@ class CommissionFlowDataSeederTest {
         when(employeeLookupService.findProfilesByEmployeeIds(List.of(12L)))
                 .thenReturn(Map.of(12L, new EmployeeProfileSnapshot(12L, "Test Staff", "staff@lumintra.com")));
         when(employeeLookupService.findActiveDesigners())
-                .thenReturn(List.of(new EmployeeProfileSnapshot(15L, "Test Designer", "designer@lumintra.com")));
+                .thenReturn(List.of(
+                        new EmployeeProfileSnapshot(15L, "Phạm Minh Khôi", "designer@lumintra.com"),
+                        new EmployeeProfileSnapshot(16L, "Lê Hoàng Nam", "hoangnam.le@gmail.com"),
+                        new EmployeeProfileSnapshot(17L, "Trần Khánh Linh", "khanhlinh.tran@gmail.com"),
+                        new EmployeeProfileSnapshot(18L, "Vũ Đức Anh", "ducanh.vu@gmail.com")
+                ));
 
         AtomicLong nextCommissionId = new AtomicLong(500L);
         List<CommissionRequestEntity> createdCommissions = new ArrayList<>();

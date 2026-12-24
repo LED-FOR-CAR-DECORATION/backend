@@ -111,7 +111,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_01,
                                         new BigDecimal("25000.00"),
-                                        "Tranh pixel chú heo hồng má phấn đáng yêu phong cách cổ điển trên nền trời xanh cỏ non.",
+                                        "Tranh pixel chú heo hồng má phấn cổ điển trên nền trời xanh cỏ non, đường nét rõ ràng và gam màu tươi sáng giúp hiển thị nổi bật trên tấm LED gắn kính sau ô tô cả ban ngày lẫn ban đêm. Đồng bộ nhanh qua ứng dụng Lumintra và tương thích mọi kích thước tấm LED kính xe.",
                                         "https://cdn.lumintra.shop/characters/seed/Con_lon.jpg",
                                         null,
                                         1,
@@ -122,7 +122,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_02,
                                         new BigDecimal("30000.00"),
-                                        "Chú Capybara thư giãn ôm trái táo đỏ rực rỡ, hiển thị sắc nét trên tấm LED ô tô.",
+                                        "Nhân vật pixel chú Capybara thư thái ôm trái táo đỏ rực rỡ, được cân chỉnh độ tương phản tối ưu để chiếu rõ nét xuyên qua phim cách nhiệt trên kính hậu ô tô. Mang lại cảm giác thân thiện, hài hước cho xe phía sau khi di chuyển trong phố đông.",
                                         "https://cdn.lumintra.shop/characters/seed/Capypara.jpg",
                                         null,
                                         1,
@@ -133,7 +133,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_03,
                                         new BigDecimal("35000.00"),
-                                        "Chú mèo tím huyền bí phong cách pixel nổi bật với ánh mắt sắc sảo trên nền tối.",
+                                        "Tranh pixel chú mèo tím huyền bí với đôi mắt phát sáng sắc sảo trên nền đen sâu, hạn chế lóa nền và cực kỳ cuốn hút khi trình chiếu trên kính sau ô tô vào buổi tối. Cài đặt tức thì từ Thư viện Lumintra lên tấm LED qua Bluetooth.",
                                         "https://cdn.lumintra.shop/characters/seed/CON%20M%C3%88O%20T%C3%8DM.jpg",
                                         null,
                                         1,
@@ -144,7 +144,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_04,
                                         new BigDecimal("59000.00"),
-                                        "Hoạt ảnh pixel động nhiều khung hình với hiệu ứng chuyển động mượt mà và màu sắc nổi bật trên tấm LED.",
+                                        "Hoạt ảnh pixel động 12 khung hình chuyển động mượt mà với dải màu neon năng động, tạo điểm nhấn thu hút ánh nhìn trên tấm LED kính hậu ô tô. Vòng lặp liền mạch không giật khung, tối ưu tốc độ truyền Bluetooth từ ứng dụng Lumintra.",
                                         "https://cdn.lumintra.shop/characters/seed/GIF.gif",
                                         null,
                                         12,
@@ -155,7 +155,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_05,
                                         new BigDecimal("49000.00"),
-                                        "Tranh pixel Giờ Phiêu Lưu rực rỡ sắc màu, mang phong cách hoạt hình phiêu lưu vui nhộn.",
+                                        "Tranh pixel chủ đề Giờ Phiêu Lưu giàu màu sắc và mảng khối tươi vui, hiển thị rõ chi tiết ngay cả ở khoảng cách nhìn từ xe phía sau. Phù hợp chủ xe yêu phong cách hoạt hình trẻ trung muốn làm mới kính sau mỗi ngày.",
                                         "https://cdn.lumintra.shop/characters/seed/GI%E1%BB%9C%20PHI%C3%8AU%20L%C6%AFU.png",
                                         null,
                                         1,
@@ -166,7 +166,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_06,
                                         new BigDecimal("45000.00"),
-                                        "Khung cảnh ánh trăng thanh bình tỏa sáng phía sau dãy núi yên tĩnh, phù hợp thư giãn khi lái xe ban đêm.",
+                                        "Khung cảnh pixel ánh trăng dịu sáng phía sau dãy núi tĩnh lặng, tông màu cân bằng giúp kính sau ô tô nổi bật đầy tinh tế mà không gây chói mắt xe đi sau vào ban đêm. Tương thích mượt mà với cả tấm LED 64×64 và 64×32.",
                                         "https://cdn.lumintra.shop/characters/seed/M%E1%BA%B6T%20TR%C4%82NG%20SAU%20D%C3%83Y%20N%C3%9AI.png",
                                         null,
                                         1,
@@ -177,7 +177,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_07,
                                         new BigDecimal("55000.00"),
-                                        "Hoạt ảnh cô gái mặc kimono đỏ ngồi viết thơ bên khung cửa sổ nhìn ra đỉnh núi Phú Sĩ thanh bình.",
+                                        "Hoạt ảnh GIF 4 khung hình thiếu nữ mặc kimono đỏ ngồi viết thơ bên khung cửa sổ hướng về đỉnh Phú Sĩ thanh bình. Nhịp chuyển động chậm rãi đầy chất thiền Nhật Bản, hiển thị sắc nét và êm dịu trên tấm LED kính hậu ô tô.",
                                         "https://cdn.lumintra.shop/characters/seed/Haiku%20Day.gif",
                                         null,
                                         4,
@@ -188,7 +188,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_08,
                                         new BigDecimal("55000.00"),
-                                        "Khung cảnh đêm Halloween cổ điển với tòa lâu đài ánh cam ma mị, đèn bí ngô rực sáng và dơi bay lượn.",
+                                        "Hoạt ảnh GIF 4 khung hình đêm Halloween cổ điển với tòa lâu đài ánh cam rực rỡ, đèn bí ngô nhấp nháy và đàn dơi bay lượn trên nền trời đêm. Lý tưởng để trang trí kính sau ô tô dịp lễ hội với độ tương phản cao cực kỳ nổi bật.",
                                         "https://cdn.lumintra.shop/characters/seed/Haunted2026%20Halloween-Mansion.gif",
                                         null,
                                         4,
@@ -199,7 +199,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_09,
                                         new BigDecimal("45000.00"),
-                                        "Khung cảnh pixel thế giới Terraria sinh động với tán cây xanh và bầu trời cổ điển.",
+                                        "Bức tranh pixel khung cảnh thế giới Terraria sinh động với tán cây xanh mướt và bầu trời cổ điển, giữ nguyên nét vẽ điểm ảnh sắc sảo khi chiếu lên tấm LED kính xe Lumintra. Thích hợp cho tín đồ game pixel muốn thể hiện cá tính trên xe.",
                                         "https://cdn.lumintra.shop/characters/seed/TERRARIA.png",
                                         null,
                                         1,
@@ -210,7 +210,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_10,
                                         new BigDecimal("59000.00"),
-                                        "Hoạt ảnh pixel Sakura Miku tông hồng anh đào rạng rỡ kết hợp phụ kiện trái anh đào nổi bật trên nền trời xanh.",
+                                        "Hoạt ảnh pixel Sakura Miku tông hồng hoa anh đào rạng rỡ kết hợp chi tiết trái anh đào tươi sáng trên nền trời xanh. Hiệu ứng chuyển động 2 khung hình nhẹ nhàng, dễ thương và dễ nhận diện ngay từ xa trên kính sau ô tô.",
                                         "https://cdn.lumintra.shop/characters/seed/Sakura%20Miku.gif",
                                         null,
                                         2,
@@ -221,7 +221,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_11,
                                         new BigDecimal("39000.00"),
-                                        "Biểu tượng trái tim pixel đỏ rực rỡ nổi bật, mang thông điệp năng lượng tích cực trên kính sau ô tô.",
+                                        "Biểu tượng trái tim pixel đỏ rực có viền sáng sắc nét, truyền tải thông điệp thân thiện và năng lượng tích cực tới các phương tiện di chuyển phía sau. Hiển thị rõ ràng ngay cả trên tấm LED kích thước nhỏ gắn góc kính xe.",
                                         "https://cdn.lumintra.shop/characters/seed/TIM%20%C4%90%E1%BA%ACP%20B%E1%BB%8ACH%20B%E1%BB%8ACH.png",
                                         null,
                                         1,
@@ -232,7 +232,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_12,
                                         new BigDecimal("49000.00"),
-                                        "Bầu trời đêm đầy sao tông tím neon huyền ảo, độ tương phản cao trên màn hình LED.",
+                                        "Khung cảnh bầu trời đêm đầy sao tông tím neon huyền ảo với các điểm sáng lấp lánh tương phản mạnh trên nền tối. Tối ưu cho màn hình LED gắn kính hậu ô tô, tạo hiệu ứng chiều sâu sang trọng khi chạy xe ban đêm.",
                                         "https://cdn.lumintra.shop/characters/seed/%C4%90%C3%8AM%20%C4%90%E1%BA%A6Y%20SAO%20T%C3%8DM.jpg",
                                         null,
                                         1,
@@ -243,7 +243,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         new CharacterSeedSpec(
                                         PRODUCT_CHAR_13,
                                         new BigDecimal("49000.00"),
-                                        "Bức tranh bầu trời đêm đầy sao lấp lánh mang lại cảm giác sâu lắng và thư giãn.",
+                                        "Bức tranh pixel bầu trời đêm đầy sao xanh thẫm yên bình và giàu chiều sâu, dịu mắt khi trình chiếu liên tục trên kính sau ô tô trong những chuyến đi đêm dài. Hỗ trợ đẩy nhanh lên mọi mẫu tấm LED Lumintra qua app điện thoại.",
                                         "https://cdn.lumintra.shop/characters/seed/%C4%90%C3%8AM%20%C4%90%E1%BA%A6Y%20SAO.jpg",
                                         null,
                                         1,
@@ -284,36 +284,69 @@ public class StoreDataSeeder implements ApplicationRunner {
                 seedLedProduct(
                                 PRODUCT_LED_PRO,
                                 new BigDecimal("250000.00"),
-                                "Tấm LED 64x64 đủ màu cao cấp, điều khiển qua Bluetooth và Wi-Fi.",
+                                "Tấm LED ma trận 64×64 điểm ảnh (4.096 bóng LED RGB toàn dải) chuyên dụng dán kính sau hoặc kính hông ô tô SUV, MPV và sedan. Độ sáng cao 1.200 nits hiển thị rõ nét cả ban ngày xuyên qua phim cách nhiệt tối màu và tùy chỉnh dịu sáng ban đêm không gây chói xe phía sau. Kết nối Bluetooth & Wi-Fi qua ứng dụng Lumintra để đổi nhanh nhân vật pixel, ảnh động GIF, chữ chạy chào hỏi và tín hiệu cảm ơn; cấp nguồn 5V USB-C từ tẩu sạc ô tô với cáp dài 4m và lớp silicon bám kính không để lại keo.",
                                 "https://cdn.lumintra.shop/store/products/led/Led_64_64.webp",
                                 List.of("https://cdn.lumintra.shop/store/products/led/Led_64_64.webp"),
                                 ProductStatus.PUBLISHED,
                                 Set.of(matrixTag),
-                                buildLedSpec("64x64", "192x192x18mm", "P3", "5V USB-C", "Bluetooth + Wi-Fi", 1200),
+                                buildLedSpec(
+                                                "64x64",
+                                                "192 × 192 × 18 mm",
+                                                "P3 (3 mm)",
+                                                "5V / 3A USB-C (cắm tẩu sạc ô tô)",
+                                                "Bluetooth BLE + Wi-Fi (hỗ trợ OTA)",
+                                                1200,
+                                                "Kính hậu hoặc kính hông sau ô tô (SUV, MPV, Sedan)",
+                                                "Lớp dán silicon bám kính chịu nhiệt, tháo lắp không để lại keo",
+                                                "Rõ nét xuyên phim cách nhiệt ban ngày, chỉnh dịu sáng chống chói ban đêm",
+                                                "IP65 chống ẩm mặt LED, chịu nhiệt cabin -10°C đến 65°C",
+                                                "Tấm LED 64×64, cáp nguồn USB-C dài 4m, bộ dán kính, hướng dẫn sử dụng"),
                                 10L,
                                 seededAny);
 
                 long ledCompactModelId = seedLedProduct(
                                 PRODUCT_LED_COMPACT,
                                 new BigDecimal("190000.00"),
-                                "Tấm LED 64x32 gọn nhẹ cho kính sau ô tô và góc bàn làm việc.",
+                                "Tấm LED ma trận khung ngang 64×32 điểm ảnh (tỷ lệ 2:1) tối ưu cho kính hậu ô tô sedan, hatchback và crossover, thiết kế mảnh gọn không cản tầm nhìn gương chiếu hậu. Hiển thị mượt mà cả hoạt ảnh pixel, biểu cảm tương tác lẫn các dòng chữ chạy dài như lời cảm ơn hoặc xin nhường đường. Điều khiển trực tiếp qua Bluetooth & Wi-Fi trên ứng dụng Lumintra, cấp nguồn 5V USB-C tiện lợi từ cổng sạc trên xe và dán chắc chắn mặt trong kính bằng silicon chịu nhiệt.",
                                 "https://cdn.lumintra.shop/store/products/led/Led_64_32.webp",
                                 List.of("https://cdn.lumintra.shop/store/products/led/Led_64_32.webp"),
                                 ProductStatus.PUBLISHED,
                                 Set.of(matrixTag),
-                                buildLedSpec("64x32", "192x96x18mm", "P3", "5V USB-C", "Bluetooth + Wi-Fi", 1000),
+                                buildLedSpec(
+                                                "64x32",
+                                                "192 × 96 × 18 mm",
+                                                "P3 (3 mm)",
+                                                "5V / 2A USB-C (cắm tẩu sạc ô tô)",
+                                                "Bluetooth BLE + Wi-Fi (hỗ trợ OTA)",
+                                                1000,
+                                                "Kính hậu ô tô (Sedan, Hatchback, Crossover) — không khuất gương chiếu hậu",
+                                                "Lớp dán silicon chịu nhiệt mặt trong kính, không hại phim cách nhiệt",
+                                                "Tỷ lệ ngang 2:1 lý tưởng cho chữ chạy dài và hoạt ảnh pixel",
+                                                "IP65 chống ẩm mặt LED, chịu nhiệt cabin -10°C đến 65°C",
+                                                "Tấm LED 64×32, cáp nguồn USB-C dài 4m, bộ dán kính, hướng dẫn sử dụng"),
                                 10L,
                                 seededAny);
 
                 seedLedProduct(
                                 PRODUCT_LED_MINI,
                                 new BigDecimal("145000.00"),
-                                "Tấm LED 32x16 nhỏ gọn, dễ lắp đặt cho xe máy và bàn học.",
+                                "Tấm LED ma trận siêu gọn 32×16 điểm ảnh chuyên gắn góc kính lái, kính tam giác cửa sau hoặc kính hông ô tô mà hoàn toàn không ảnh hưởng tầm quan sát khi lái xe. Thiết kế tối ưu cho các biểu tượng cảm xúc pixel, số điện thoại đỗ xe tạm thời và thông điệp ngắn dễ đọc cả ngày lẫn đêm. Kết nối Bluetooth nhanh qua ứng dụng Lumintra, tiêu thụ điện năng thấp với nguồn 5V USB-C cắm trực tiếp vào cổng USB hoặc tẩu sạc trên xe.",
                                 "https://cdn.lumintra.shop/store/products/led/Led_32_16.webp",
                                 List.of("https://cdn.lumintra.shop/store/products/led/Led_32_16.webp"),
                                 ProductStatus.PUBLISHED,
                                 Set.of(matrixTag),
-                                buildLedSpec("32x16", "96x48x16mm", "P3", "5V USB-C", "Bluetooth", 900),
+                                buildLedSpec(
+                                                "32x16",
+                                                "96 × 48 × 16 mm",
+                                                "P3 (3 mm)",
+                                                "5V / 1.5A USB-C (cắm cổng USB / tẩu sạc ô tô)",
+                                                "Bluetooth BLE (ứng dụng Lumintra)",
+                                                900,
+                                                "Góc kính lái, kính hông sau hoặc kính tam giác ô tô",
+                                                "Lớp dán silicon mềm bám kính chịu nắng, dễ tháo lắp không để lại keo",
+                                                "Chuyên dụng cho biểu tượng pixel, số điện thoại đỗ xe và chữ ngắn dễ đọc",
+                                                "IP65 chống ẩm mặt LED, chịu nhiệt cabin -10°C đến 65°C",
+                                                "Tấm LED 32×16, cáp nguồn USB-C dài 3.5m, bộ dán kính, hướng dẫn sử dụng"),
                                 10L,
                                 seededAny);
 
@@ -344,7 +377,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_SUB_STANDARD_30D,
                                 SUBSCRIPTION_PLAN_CODE_STANDARD_30D,
                                 new BigDecimal("399999.00"),
-                                "Tối đa 5 mẫu chữ & 5 bản DIY tự vẽ trên ứng dụng điện thoại · Cộng thêm +3 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
+                                "Gói hội viên 30 ngày dành cho chủ xe muốn cá nhân hóa tấm LED kính xe linh hoạt hơn mỗi ngày. Mở rộng lên tối đa 5 mẫu chữ chạy (lời cảm ơn, xin nhường đường, số điện thoại đỗ xe) và 5 bản vẽ DIY tự thiết kế trên ứng dụng Lumintra, đồng thời tặng thêm +3 lượt chỉnh sửa miễn phí cho mỗi yêu cầu thiết kế nhân vật riêng.",
                                 "https://cdn.lumintra.shop/store/products/subscription/Vip_Standard.webp",
                                 false,
                                 30,
@@ -360,7 +393,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_SUB_PRO_30D,
                                 SUBSCRIPTION_PLAN_CODE_PRO_30D,
                                 new BigDecimal("599999.00"),
-                                "Tối đa 10 mẫu chữ & 10 bản DIY tự vẽ trên ứng dụng điện thoại · Cộng thêm +5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
+                                "Gói hội viên 30 ngày tối ưu cho người chơi xe thích thay đổi phong cách trình chiếu trên kính hậu theo từng chuyến đi và dịp lễ. Nâng giới hạn lên 10 mẫu chữ chạy và 10 bản DIY tự vẽ lưu sẵn trên ứng dụng Lumintra để chuyển đổi nhanh qua Bluetooth, kèm ưu đãi +5 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế nhân vật riêng.",
                                 "https://cdn.lumintra.shop/store/products/subscription/Vip_Extend.webp",
                                 false,
                                 30,
@@ -376,7 +409,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_SUB_ULTIMATE_LIFETIME,
                                 SUBSCRIPTION_PLAN_CODE_ULTIMATE_LIFETIME,
                                 new BigDecimal("1999999.00"),
-                                "Tối đa 20 mẫu chữ & 20 bản DIY tự vẽ trên ứng dụng điện thoại · Cộng thêm +10 lượt chỉnh sửa miễn phí cho mỗi đơn thiết kế riêng",
+                                "Gói hội viên trọn đời thanh toán một lần, mở khóa trọn vẹn trải nghiệm sáng tạo cho hệ sinh thái tấm LED gắn kính xe Lumintra. Lưu trữ tối đa 20 mẫu chữ chạy và 20 bản DIY tự vẽ trên ứng dụng Lumintra không giới hạn thời gian sử dụng, cùng đặc quyền +10 lượt chỉnh sửa miễn phí cho mọi đơn thiết kế nhân vật theo yêu cầu.",
                                 "https://cdn.lumintra.shop/store/products/subscription/Vip_Pro.webp",
                                 true,
                                 null,
@@ -517,10 +550,16 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 basePrice,
                                 description,
                                 previewUrl,
-                                List.of(previewUrl),
+                                List.of(),
                                 status,
                                 tags,
                                 seededAny);
+
+                if (product.getGalleryUrls() != null && !product.getGalleryUrls().isEmpty()) {
+                        product.setGalleryUrls(List.of());
+                        productRepository.save(product);
+                        seededAny.set(true);
+                }
 
                 return characterLookupService.findVersionIdByProductId(product.getProductId())
                                 .map(existingVersionId -> {
@@ -560,7 +599,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_BUNDLE_STARTER,
                                 ProductType.BUNDLE,
                                 new BigDecimal("209000.00"),
-                                "Bundle gồm tấm LED 64x32 Gọn Nhẹ cùng cặp nhân vật Heo Hồng Cổ Điển và Capybara Ôm Táo Đỏ.",
+                                "Gói trọn bộ khởi đầu cho xe hơi gồm 1 tấm LED Lumintra 64×32 Gọn Nhẹ gắn kính hậu ô tô cùng 2 nhân vật pixel nổi bật Heo Hồng Cổ Điển và Capybara Ôm Táo Đỏ. Mua trọn gói tiết kiệm ngay 36.000đ so với mua lẻ, đầy đủ phụ kiện cáp nguồn 5V USB-C và lớp dán kính để lắp đặt và trình chiếu ngay sau khi nhận hàng. Hệ thống tự động trừ phần giá nhân vật nếu tài khoản bạn đã sở hữu sẵn.",
                                 "https://cdn.lumintra.shop/store/products/bundle/Combo1.png",
                                 List.of("https://cdn.lumintra.shop/store/products/bundle/Combo1.png"),
                                 ProductStatus.PUBLISHED,
@@ -571,7 +610,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         BundleEntity bundle = bundleRepository.save(BundleEntity.create(
                                         product.getProductId(),
                                         PRODUCT_BUNDLE_STARTER,
-                                        "Bundle 1 tấm LED 64x32 Gọn Nhẹ, Heo Hồng Cổ Điển và Capybara Ôm Táo Đỏ",
+                                        "Gói trọn bộ 1 tấm LED kính xe 64×32 Gọn Nhẹ kèm cặp nhân vật Heo Hồng Cổ Điển và Capybara Ôm Táo Đỏ",
                                         new BigDecimal("245000.00"),
                                         new BigDecimal("209000.00"),
                                         ProductStatus.PUBLISHED.name(),
@@ -596,7 +635,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                 PRODUCT_BUNDLE_ANIME_TRIO,
                                 ProductType.BUNDLE,
                                 new BigDecimal("109000.00"),
-                                "Bundle 3 nhân vật: Mèo Tím Huyền Bí, Đêm Đầy Sao Tím và Đêm Đầy Sao.",
+                                "Bộ sưu tập 3 tác phẩm pixel tông đêm huyền ảo gồm Mèo Tím Huyền Bí, Đêm Đầy Sao Tím và Đêm Đầy Sao — được tinh chỉnh độ tương phản cao giúp kính sau ô tô nổi bật đầy cuốn hút khi di chuyển buổi tối. Mua trọn gói tiết kiệm ngay 24.000đ so với mua lẻ từng nhân vật, kích hoạt tức thì vào Thư viện tài khoản để chiếu lên mọi tấm LED kính xe Lumintra qua ứng dụng điện thoại.",
                                 "https://cdn.lumintra.shop/store/products/bundle/Bundle2.webp",
                                 List.of("https://cdn.lumintra.shop/store/products/bundle/Bundle2.webp"),
                                 ProductStatus.PUBLISHED,
@@ -607,7 +646,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                         BundleEntity bundle = bundleRepository.save(BundleEntity.create(
                                         product.getProductId(),
                                         PRODUCT_BUNDLE_ANIME_TRIO,
-                                        "Bundle 3 nhân vật: Mèo Tím Huyền Bí, Đêm Đầy Sao Tím và Đêm Đầy Sao",
+                                        "Bộ sưu tập 3 nhân vật pixel tông đêm chiếu kính xe: Mèo Tím Huyền Bí, Đêm Đầy Sao Tím và Đêm Đầy Sao",
                                         new BigDecimal("133000.00"),
                                         new BigDecimal("109000.00"),
                                         ProductStatus.PUBLISHED.name(),
@@ -689,7 +728,7 @@ public class StoreDataSeeder implements ApplicationRunner {
                                                 existingProduct.setProductName(productName);
                                                 existingProduct.setDescription(description);
                                                 existingProduct.setThumbnailUrl(thumbnailUrl);
-                                                existingProduct.setGalleryUrls(List.of(thumbnailUrl));
+                                                existingProduct.setGalleryUrls(List.of());
                                                 productRepository.save(existingProduct);
                                                 seededAny.set(true);
                                         });
@@ -706,13 +745,13 @@ public class StoreDataSeeder implements ApplicationRunner {
                                                 price,
                                                 description,
                                                 thumbnailUrl,
-                                                List.of(thumbnailUrl),
+                                                List.of(),
                                                 ProductStatus.PUBLISHED,
                                                 tags,
                                                 seededAny);
 
                 if (existingByName != null) {
-                        List<String> expectedGallery = List.of(thumbnailUrl);
+                        List<String> expectedGallery = List.of();
                         boolean mediaChanged = !thumbnailUrl.equals(existingByName.getThumbnailUrl())
                                         || !expectedGallery.equals(existingByName.getGalleryUrls());
                         if (mediaChanged) {
@@ -809,7 +848,12 @@ public class StoreDataSeeder implements ApplicationRunner {
                         String pixelPitch,
                         String voltage,
                         String connectivity,
-                        int brightnessNits) {
+                        int brightnessNits,
+                        String mountingPosition,
+                        String mountingMethod,
+                        String displayPerformance,
+                        String environmentResistance,
+                        String packageContents) {
                 Map<String, Object> spec = new LinkedHashMap<>();
                 spec.put("resolution", resolution);
                 spec.put("dimensionsMm", dimensionsMm);
@@ -817,6 +861,20 @@ public class StoreDataSeeder implements ApplicationRunner {
                 spec.put("voltage", voltage);
                 spec.put("connectivity", connectivity);
                 spec.put("brightnessNits", brightnessNits);
+                spec.put("attributes", List.of(
+                                Map.of("label", "Độ phân giải", "value", resolution + " điểm ảnh RGB"),
+                                Map.of("label", "Kích thước (mm)", "value", dimensionsMm),
+                                Map.of("label", "Khoảng cách điểm ảnh", "value", pixelPitch),
+                                Map.of("label", "Độ sáng (nits)", "value", brightnessNits + " nits"),
+                                Map.of("label", "Nguồn điện", "value", voltage),
+                                Map.of("label", "Kết nối", "value", connectivity),
+                                Map.of("label", "Vị trí lắp đặt", "value", mountingPosition),
+                                Map.of("label", "Cơ chế gắn kính", "value", mountingMethod),
+                                Map.of("label", "Khả năng hiển thị", "value", displayPerformance),
+                                Map.of("label", "Kháng ẩm & nhiệt độ", "value", environmentResistance),
+                                Map.of("label", "Bộ sản phẩm gồm", "value", packageContents),
+                                Map.of("label", "Bảo hành", "value", "12 tháng chính hãng Lumintra")
+                ));
                 return spec;
         }
 

@@ -213,6 +213,12 @@ class StoreDataSeederTest {
         assertThat(savedProducts)
                 .extracting(ProductEntity::getStatus)
                 .containsOnly(ProductStatus.PUBLISHED);
+        assertThat(savedProducts)
+                .filteredOn(p -> p.getProductType() == ProductType.CHARACTER || p.getProductType() == ProductType.SUBSCRIPTION)
+                .allSatisfy(p -> {
+                    assertThat(p.getThumbnailUrl()).isNotBlank();
+                    assertThat(p.getGalleryUrls()).isEmpty();
+                });
 
         // LED models linked to the 3 seeded LED products (101L, 102L, 103L)
         verify(ledModelCreationService).createForProduct(eq(101L), eq(StoreDataSeeder.PRODUCT_LED_PRO), anyMap(), eq(10L));
@@ -335,11 +341,11 @@ class StoreDataSeederTest {
         stubExistingProduct(StoreDataSeeder.PRODUCT_BUNDLE_STARTER, 117L, ProductType.BUNDLE, ProductStatus.PUBLISHED, "209000.00");
         stubExistingProduct(StoreDataSeeder.PRODUCT_BUNDLE_ANIME_TRIO, 118L, ProductType.BUNDLE, ProductStatus.PUBLISHED, "109000.00");
         stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_STANDARD_30D, 119L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "399999.00",
-                "https://cdn.lumintra.shop/store/products/subscription/Vip_Standard.webp", List.of("https://cdn.lumintra.shop/store/products/subscription/Vip_Standard.webp"));
+                "https://cdn.lumintra.shop/store/products/subscription/Vip_Standard.webp", List.of());
         stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_PRO_30D, 120L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "599999.00",
-                "https://cdn.lumintra.shop/store/products/subscription/Vip_Extend.webp", List.of("https://cdn.lumintra.shop/store/products/subscription/Vip_Extend.webp"));
+                "https://cdn.lumintra.shop/store/products/subscription/Vip_Extend.webp", List.of());
         stubExistingProduct(StoreDataSeeder.PRODUCT_SUB_ULTIMATE_LIFETIME, 121L, ProductType.SUBSCRIPTION, ProductStatus.PUBLISHED, "1999999.00",
-                "https://cdn.lumintra.shop/store/products/subscription/Vip_Pro.webp", List.of("https://cdn.lumintra.shop/store/products/subscription/Vip_Pro.webp"));
+                "https://cdn.lumintra.shop/store/products/subscription/Vip_Pro.webp", List.of());
 
         given(ledModelLookupService.findByProductId(101L))
                 .willReturn(Optional.of(new LedModelSnapshot(101L, StoreDataSeeder.PRODUCT_LED_PRO, Map.of(), 50L)));

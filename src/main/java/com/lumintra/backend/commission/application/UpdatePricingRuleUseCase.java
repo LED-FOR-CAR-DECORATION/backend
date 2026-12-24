@@ -364,7 +364,7 @@ public class UpdatePricingRuleUseCase {
             if (SystemPricingRules.MATRIX_SIZE.equals(rule.getRuleKey())) {
                 String dimensions = addition.matrixDimensions();
                 if (dimensions == null || !dimensions.trim().matches("[1-9][0-9]{0,3}[xX][1-9][0-9]{0,3}")) {
-                    throw new InvalidRuleConfigurationException("A matrix option requires dimensions such as 32x64.");
+                    throw new InvalidRuleConfigurationException("A matrix option requires dimensions such as 64x32.");
                 }
                 code = dimensions.trim().toLowerCase(Locale.ROOT);
             }

@@ -96,7 +96,10 @@ class IamDataSeederTest {
                         org.assertj.core.groups.Tuple.tuple("ADMIN", "Quản trị viên hệ thống"),
                         org.assertj.core.groups.Tuple.tuple("MANAGER", "Quản lý"),
                         org.assertj.core.groups.Tuple.tuple("STAFF", "Nhân viên"),
-                        org.assertj.core.groups.Tuple.tuple("DESIGNER", "Nhà thiết kế")
+                        org.assertj.core.groups.Tuple.tuple("DESIGNER", IamDataSeeder.SEED_DESIGNER_1_NAME),
+                        org.assertj.core.groups.Tuple.tuple("DESIGNER", IamDataSeeder.SEED_DESIGNER_2_NAME),
+                        org.assertj.core.groups.Tuple.tuple("DESIGNER", IamDataSeeder.SEED_DESIGNER_3_NAME),
+                        org.assertj.core.groups.Tuple.tuple("DESIGNER", IamDataSeeder.SEED_DESIGNER_4_NAME)
                 );
 
         verify(customerRepository, atLeastOnce()).save(customerCaptor.capture());
