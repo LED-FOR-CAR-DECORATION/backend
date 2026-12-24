@@ -94,7 +94,7 @@ public class ReviewCommissionSubmissionUseCase {
         } else {
             submission.setStatus(CommissionSubmissionStatus.STAFF_REJECTED);
             submission.setStaffReviewNote(request.staffReviewNote() != null ? request.staffReviewNote().trim() : "Staff yêu cầu chỉnh sửa bản vẽ.");
-            commission.setStatus(CommissionStatus.INTERNAL_REVISION_REQUIRED);
+            commission.requestInternalRevision(now);
 
             log.info("Staff requested revision for submission [commissionId={}] [submissionId={}] -> INTERNAL_REVISION_REQUIRED", commissionId, submissionId);
         }

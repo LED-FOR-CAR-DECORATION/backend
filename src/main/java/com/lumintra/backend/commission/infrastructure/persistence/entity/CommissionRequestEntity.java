@@ -1,5 +1,6 @@
 package com.lumintra.backend.commission.infrastructure.persistence.entity;
 
+import com.lumintra.backend.commission.domain.model.CommissionDeadlinePolicy;
 import com.lumintra.backend.commission.domain.model.CommissionRevisionEstimatePolicy;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
 import jakarta.persistence.Column;
@@ -127,6 +128,13 @@ public class CommissionRequestEntity {
     @Column(name = "sla_due_at")
     private Instant slaDueAt;
 
+    /**
+     * The deadline promised to the customer while the designer fixes a draft staff sent back; {@code slaDueAt} is then
+     * the designer's own, earlier one. Null in every other phase.
+     */
+    @Column(name = "customer_due_at")
+    private Instant customerDueAt;
+
     @Column(name = "auto_complete_at")
     private Instant autoCompleteAt;
 
@@ -227,6 +235,7 @@ public class CommissionRequestEntity {
     public void awaitRevisionEstimate(Instant now) {
         this.status = CommissionStatus.AWAITING_ESTIMATE;
         this.slaDueAt = now.plus(CommissionRevisionEstimatePolicy.ESTIMATE_WINDOW);
+        this.customerDueAt = null;
         this.isSlaOverdue = false;
         this.autoCompleteAt = null;
     }
@@ -248,7 +257,36 @@ public class CommissionRequestEntity {
     /** A new phase starts with its own deadline, so the previous overdue mark no longer applies. */
     public void moveDeadline(Instant dueAt) {
         this.slaDueAt = dueAt;
+        this.customerDueAt = null;
         this.isSlaOverdue = false;
+    }
+
+    /** Staff send a draft back: the designer gets an earlier deadline and the one promised to the customer stays. */
+    public void requestInternalRevision(Instant now) {
+        this.status = CommissionStatus.INTERNAL_REVISION_REQUIRED;
+        if (this.slaDueAt == null) {
+            return;
+        }
+        if (this.customerDueAt == null) {
+            this.customerDueAt = this.slaDueAt;
+        }
+        this.slaDueAt = CommissionDeadlinePolicy.fixDueAt(this.customerDueAt, now);
+        this.isSlaOverdue = !this.slaDueAt.isAfter(now);
+    }
+
+    /** The fix is handed in: staff review it against the deadline promised to the customer. */
+    public void submitInternalRevision() {
+        if (this.customerDueAt != null) {
+            moveDeadline(this.customerDueAt);
+        }
+    }
+
+    /** Another designer takes over the fix with a full day; the customer's deadline only moves if it has to. */
+    public void restartInternalRevision(Instant now) {
+        Instant promised = this.customerDueAt != null ? this.customerDueAt : this.slaDueAt;
+        moveDeadline(now.plus(CommissionDeadlinePolicy.REVIEW_WINDOW));
+        Instant earliest = this.slaDueAt.plus(CommissionDeadlinePolicy.REVIEW_WINDOW);
+        this.customerDueAt = promised != null && promised.isAfter(earliest) ? promised : earliest;
     }
 
     /** One free revision for the customer because the designer missed a drawing deadline. */

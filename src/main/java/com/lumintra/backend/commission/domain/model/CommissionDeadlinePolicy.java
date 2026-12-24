@@ -21,4 +21,17 @@ public final class CommissionDeadlinePolicy {
         Instant start = drawingDueAt != null && drawingDueAt.isAfter(submittedAt) ? drawingDueAt : submittedAt;
         return start.plus(REVIEW_WINDOW);
     }
+
+    /**
+     * When the designer must hand in a fix staff asked for: a day before the customer's deadline, which stays as
+     * promised, so staff can check it again. With less than two days left, the time left is split evenly instead.
+     */
+    public static Instant fixDueAt(Instant customerDueAt, Instant rejectedAt) {
+        if (!customerDueAt.isAfter(rejectedAt)) {
+            return customerDueAt;
+        }
+        Instant dayBefore = customerDueAt.minus(REVIEW_WINDOW);
+        Instant halfway = rejectedAt.plus(Duration.between(rejectedAt, customerDueAt).dividedBy(2));
+        return dayBefore.isAfter(halfway) ? dayBefore : halfway;
+    }
 }

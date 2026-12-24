@@ -278,7 +278,8 @@ public class CommissionRequestMapper {
 
     /**
      * The customer never sees the designer's own deadline: while a draft or revision is being drawn they see it
-     * plus the review day (BR-FL3-14). During the review sla_due_at already is that later deadline. In
+     * plus the review day (BR-FL3-14). During the review sla_due_at already is that later deadline; when staff send
+     * the draft back, customer_due_at keeps it while sla_due_at becomes the designer's own. In
      * AWAITING_ESTIMATE it is only the estimate deadline, so nothing is promised yet.
      */
     private Instant customerEstimatedDeliveryAt(CommissionRequestEntity entity) {
@@ -287,7 +288,10 @@ public class CommissionRequestMapper {
         }
         return switch (entity.getStatus()) {
             case IN_PROGRESS -> CommissionRevisionEstimatePolicy.customerDueAt(entity.getSlaDueAt());
-            case INTERNAL_REVIEW, INTERNAL_REVISION_REQUIRED -> entity.getSlaDueAt();
+            case INTERNAL_REVIEW -> entity.getSlaDueAt();
+            // Rows sent back before customer_due_at existed keep both deadlines in sla_due_at.
+            case INTERNAL_REVISION_REQUIRED ->
+                    entity.getCustomerDueAt() != null ? entity.getCustomerDueAt() : entity.getSlaDueAt();
             default -> null;
         };
     }

@@ -86,6 +86,8 @@ class RejectCommissionDraftUseCaseTest {
     @DisplayName("UTCID01 [N]: Assigned staff rejects latest pending draft (submissionId null) -> STAFF_REJECTED, 0 customer revision quota consumed, INTERNAL_REVISION_REQUIRED")
     void execute_WhenLatestPendingDraftAndAssignedStaff_RejectsInternallyWithoutConsumingQuota() {
         // Given
+        java.time.Instant promised = java.time.Instant.now().plus(java.time.Duration.ofDays(3));
+        sampleCommission.setSlaDueAt(promised);
         RejectCommissionDraftRequest request = new RejectCommissionDraftRequest(null, "  Increase neon edge brightness  ");
         when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
         when(commissionSubmissionRepository.findTopByCommissionIdAndStatusOrderByVersionNumberDesc(
@@ -119,6 +121,9 @@ class RejectCommissionDraftUseCaseTest {
         verify(commissionRequestRepository).save(commCaptor.capture());
         assertThat(commCaptor.getValue().getStatus()).isEqualTo(CommissionStatus.INTERNAL_REVISION_REQUIRED);
         assertThat(commCaptor.getValue().getRevisionsUsed()).isEqualTo(1);
+        // The designer fixes it a day before the deadline the customer still sees
+        assertThat(commCaptor.getValue().getSlaDueAt()).isEqualTo(promised.minus(java.time.Duration.ofDays(1)));
+        assertThat(commCaptor.getValue().getCustomerDueAt()).isEqualTo(promised);
     }
 
     @Test

@@ -141,7 +141,7 @@ public class ReassignCommissionUseCase {
         switch (commission.getStatus()) {
             case IN_PROGRESS -> drawingDeadlines.open(commission, CommissionDeadlinePolicy.drawingDueAt(now));
             // The fix belongs to the review day, so the new designer gets one day and cannot be flagged for it.
-            case INTERNAL_REVISION_REQUIRED -> commission.moveDeadline(now.plus(CommissionDeadlinePolicy.REVIEW_WINDOW));
+            case INTERNAL_REVISION_REQUIRED -> commission.restartInternalRevision(now);
             case AWAITING_ESTIMATE ->
                     commission.moveDeadline(now.plus(CommissionRevisionEstimatePolicy.ESTIMATE_WINDOW));
             default -> {

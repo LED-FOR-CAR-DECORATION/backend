@@ -43,9 +43,14 @@ public class CommissionDrawingDeadlineService {
 
     /**
      * The designer hands in a drawing: the commission's deadline becomes the review deadline. A fix after an internal
-     * rejection belongs to the review day, so it keeps the deadline it has. Call before the status changes.
+     * rejection belongs to the review day, so the review goes back to the deadline promised to the customer. Call
+     * before the status changes.
      */
     public void submit(CommissionRequestEntity commission, Instant now) {
+        if (commission.getStatus() == CommissionStatus.INTERNAL_REVISION_REQUIRED) {
+            commission.submitInternalRevision();
+            return;
+        }
         if (commission.getStatus() != CommissionStatus.IN_PROGRESS) {
             return;
         }
