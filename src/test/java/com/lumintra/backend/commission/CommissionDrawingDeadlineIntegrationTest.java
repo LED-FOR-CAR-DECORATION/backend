@@ -188,9 +188,12 @@ class CommissionDrawingDeadlineIntegrationTest {
         submit(id, submitted);
         assertSettled(id, 1);
 
-        locked(id, entity -> entity.setStatus(CommissionStatus.INTERNAL_REVISION_REQUIRED));
         Instant reviewDue = commissions.findById(id).orElseThrow().getSlaDueAt();
         assertThat(reviewDue).isEqualTo(submitted.plus(Duration.ofDays(1)));
+        locked(id, entity -> entity.requestInternalRevision(submitted.plus(Duration.ofHours(4))));
+        CommissionRequestEntity fixing = commissions.findById(id).orElseThrow();
+        assertThat(fixing.getSlaDueAt()).isEqualTo(submitted.plus(Duration.ofHours(14)));
+        assertThat(fixing.getCustomerDueAt()).isEqualTo(reviewDue);
         submit(id, reviewDue.plus(Duration.ofDays(2)));
         assertThat(commissions.findById(id).orElseThrow().getSlaDueAt()).isEqualTo(reviewDue);
         assertSettled(id, 1);

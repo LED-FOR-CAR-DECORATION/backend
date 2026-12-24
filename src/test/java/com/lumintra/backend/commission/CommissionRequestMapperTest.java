@@ -164,6 +164,12 @@ class CommissionRequestMapperTest {
             entity.setStatus(reviewing);
             assertThat(mapper.toCustomerDetailResponse(entity, null, null).estimatedDeliveryAt()).isEqualTo(slaDueAt);
         }
+
+        // Sent back by staff: the designer's deadline moves forward, the customer's stays where it was.
+        entity.setStatus(CommissionStatus.INTERNAL_REVIEW);
+        entity.requestInternalRevision(java.time.Instant.parse("2026-11-19T10:00:00Z"));
+        assertThat(entity.getSlaDueAt()).isEqualTo(java.time.Instant.parse("2026-11-20T10:00:00Z"));
+        assertThat(mapper.toCustomerDetailResponse(entity, null, null).estimatedDeliveryAt()).isEqualTo(slaDueAt);
         for (CommissionStatus idle : List.of(
                 CommissionStatus.AWAITING_ESTIMATE, CommissionStatus.PREVIEW_DELIVERED, CommissionStatus.COMPLETED)) {
             entity.setStatus(idle);

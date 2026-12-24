@@ -91,7 +91,7 @@ public class RejectCommissionDraftUseCase {
         submission.setReviewedAt(reviewedAt);
         CommissionSubmissionEntity savedSubmission = commissionSubmissionRepository.save(submission);
 
-        commission.setStatus(CommissionStatus.INTERNAL_REVISION_REQUIRED);
+        commission.requestInternalRevision(reviewedAt);
         CommissionRequestEntity savedCommission = commissionRequestRepository.save(commission);
 
         log.info("Commission draft rejected internally [commissionId={}] [submissionId={}] [versionNumber={}] [revisionsUsed={}] [commissionStatus={}]",
