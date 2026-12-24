@@ -82,17 +82,6 @@ public class CreateStoreProductUseCase {
                             linked.modelName(),
                             spec,
                             linked.stockQuantity());
-        } else if (request.ledDetails() != null) {
-            var details = request.ledDetails();
-            var spec = details.spec() == null ? Map.<String, Object>of() : details.spec();
-            long createdModelId = ledModels.createForProduct(
-                    product.getProductId(), details.modelName(), spec, details.stockQuantity());
-            createdLed =
-                    new CreatedStoreProductResponse.LedDetails(
-                            createdModelId,
-                            details.modelName(),
-                            spec,
-                            details.stockQuantity());
         }
 
         return new CreatedStoreProductResponse(

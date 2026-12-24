@@ -1,6 +1,7 @@
 package com.lumintra.backend.device.api.controller;
 
 import com.lumintra.backend.device.api.request.CreateLedModelRequest;
+import com.lumintra.backend.device.api.request.InitialFirmwareRequest;
 import com.lumintra.backend.device.api.request.LedModelFilterRequest;
 import com.lumintra.backend.device.api.request.UpdateLedModelRequest;
 import com.lumintra.backend.device.api.response.LedModelListResponse;
@@ -21,6 +22,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -34,6 +36,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -169,7 +172,7 @@ public class ManagedLedModelController {
 
     @Operation(
             summary = "Create an LED hardware model (DEV-02)",
-            description = "Creates a standalone LED hardware model in warehouse inventory before or independently of creating a Store listing. Restricted to internal MANAGER and ADMIN roles.",
+            description = "Creates a standalone LED hardware model together with its first ACTIVE firmware release. The multipart request carries the model as an application/json part named `model`, plus `file`, `version` and `changelog`; if the firmware cannot be stored the model is not created. Later releases are uploaded by ADMIN through the firmware endpoint. Restricted to internal MANAGER and ADMIN roles.",
             security = @SecurityRequirement(name = "bearerAuth")
     )
     @ApiResponses(value = {
@@ -183,7 +186,7 @@ public class ManagedLedModelController {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400",
-                    description = "Bad Request: invalid request body or validation failed",
+                    description = "Bad Request: VALIDATION_FAILED for invalid model or firmware fields, INVALID_FIRMWARE_BINARY when the file is not a valid ESP32 image",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ErrorResponse.class)
@@ -223,16 +226,17 @@ public class ManagedLedModelController {
             )
     })
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @PostMapping
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<LedModelListResponse.LedModelItem>> createLedModel(
             Authentication authentication,
-            @Valid @RequestBody CreateLedModelRequest request) {
+            @Valid @RequestPart("model") CreateLedModelRequest request,
+            @Valid @ModelAttribute InitialFirmwareRequest firmware) {
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) {
             throw new AuthenticationCredentialsNotFoundException("Authentication is required.");
         }
-        LedModelListResponse.LedModelItem item = createLedModelUseCase.execute(request);
+        LedModelListResponse.LedModelItem item = createLedModelUseCase.execute(authentication.getName(), request, firmware);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(item));
     }
 

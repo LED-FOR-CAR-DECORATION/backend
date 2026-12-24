@@ -15,23 +15,16 @@ import com.lumintra.backend.iam.domain.model.EmployeeProfileSnapshot;
 import com.lumintra.backend.iam.domain.service.EmployeeLookupService;
 import com.lumintra.backend.iam.domain.service.InternalEmployeeAccessService;
 import com.lumintra.backend.shared.exception.device.FirmwareVersionConflictException;
-import com.lumintra.backend.shared.exception.device.InvalidFirmwareBinaryException;
 import com.lumintra.backend.shared.exception.device.LedModelNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -46,9 +39,6 @@ public class UploadFirmwareUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(UploadFirmwareUseCase.class);
     private static final Set<String> ADMIN_ROLE = Set.of("ADMIN");
-    static final byte ESP_IMAGE_MAGIC = (byte) 0xE9;
-    /** The device firmware rejects images smaller than this (OtaManager: {@code size < 288}). */
-    static final int MIN_IMAGE_BYTES = 288;
 
     private final LedModelRepository ledModelRepository;
     private final FirmwareVersionRepository firmwareVersionRepository;
@@ -56,7 +46,7 @@ public class UploadFirmwareUseCase {
     private final FirmwareReleaseMapper mapper;
     private final InternalEmployeeAccessService employeeAccess;
     private final EmployeeLookupService employeeLookup;
-    private final long maxSizeBytes;
+    private final FirmwareImageReader imageReader;
 
     public UploadFirmwareUseCase(
             LedModelRepository ledModelRepository,
@@ -65,14 +55,14 @@ public class UploadFirmwareUseCase {
             FirmwareReleaseMapper mapper,
             InternalEmployeeAccessService employeeAccess,
             EmployeeLookupService employeeLookup,
-            @Value("${app.firmware.max-size-bytes:1966080}") long maxSizeBytes) {
+            FirmwareImageReader imageReader) {
         this.ledModelRepository = ledModelRepository;
         this.firmwareVersionRepository = firmwareVersionRepository;
         this.binaryStorage = binaryStorage;
         this.mapper = mapper;
         this.employeeAccess = employeeAccess;
         this.employeeLookup = employeeLookup;
-        this.maxSizeBytes = maxSizeBytes;
+        this.imageReader = imageReader;
     }
 
     @Transactional
@@ -80,8 +70,9 @@ public class UploadFirmwareUseCase {
         Long adminId = employeeAccess.requireActiveEmployeeId(subject, ADMIN_ROLE);
         FirmwareVersionNumber version = FirmwareVersionNumber.parse(request.version());
         String changelog = request.changelog().strip();
-        byte[] binary = readAndValidate(request.file());
-        String sha256 = sha256Hex(binary);
+        FirmwareImageReader.FirmwareImage image = imageReader.read(request.file());
+        byte[] binary = image.content();
+        String sha256 = image.sha256();
 
         LedModelEntity model = ledModelRepository.findByIdForUpdate(request.modelId())
                 .orElseThrow(() -> new LedModelNotFoundException(request.modelId()));
@@ -137,34 +128,6 @@ public class UploadFirmwareUseCase {
         return UploadFirmwareResponse.of(release, supersededId);
     }
 
-    private byte[] readAndValidate(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new InvalidFirmwareBinaryException("Firmware file is empty.");
-        }
-        if (file.getSize() > maxSizeBytes) {
-            throw new InvalidFirmwareBinaryException(
-                    "Firmware file exceeds the maximum size of " + maxSizeBytes + " bytes.");
-        }
-        byte[] binary;
-        try {
-            binary = file.getBytes();
-        } catch (IOException ex) {
-            throw new InvalidFirmwareBinaryException("Firmware file could not be read.");
-        }
-        if (binary.length > maxSizeBytes) {
-            throw new InvalidFirmwareBinaryException(
-                    "Firmware file exceeds the maximum size of " + maxSizeBytes + " bytes.");
-        }
-        if (binary.length < MIN_IMAGE_BYTES) {
-            throw new InvalidFirmwareBinaryException(
-                    "Firmware file is too small to be an ESP32 image (minimum " + MIN_IMAGE_BYTES + " bytes).");
-        }
-        if (binary[0] != ESP_IMAGE_MAGIC) {
-            throw new InvalidFirmwareBinaryException("Firmware file is not an ESP32 image (missing 0xE9 magic byte).");
-        }
-        return binary;
-    }
-
     private static void ensureVersionIncreases(
             Long modelId, FirmwareVersionNumber version, List<FirmwareVersionEntity> existing) {
         FirmwareVersionNumber highest = existing.stream()
@@ -192,13 +155,5 @@ public class UploadFirmwareUseCase {
                 }
             }
         });
-    }
-
-    static String sha256Hex(byte[] content) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is not available", ex);
-        }
     }
 }
