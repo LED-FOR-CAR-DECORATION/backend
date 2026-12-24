@@ -33,6 +33,13 @@ public class IamDataSeeder implements ApplicationRunner {
     public static final String SEED_CUSTOMER_2_EMAIL = "minhanh.nguyen@gmail.com";
     public static final String SEED_CUSTOMER_3_EMAIL = "quocbao.tran@gmail.com";
     public static final String SEED_CUSTOMER_4_EMAIL = "thaovy.le@gmail.com";
+    public static final String SEED_DESIGNER_2_EMAIL = "hoangnam.le@gmail.com";
+    public static final String SEED_DESIGNER_3_EMAIL = "khanhlinh.tran@gmail.com";
+    public static final String SEED_DESIGNER_4_EMAIL = "ducanh.vu@gmail.com";
+    public static final String SEED_DESIGNER_1_NAME = "Phạm Minh Khôi";
+    public static final String SEED_DESIGNER_2_NAME = "Lê Hoàng Nam";
+    public static final String SEED_DESIGNER_3_NAME = "Trần Khánh Linh";
+    public static final String SEED_DESIGNER_4_NAME = "Vũ Đức Anh";
     private static final String DEFAULT_EXTRA_CUSTOMER_PASSWORD = "Lumintra@123";
 
     private final UserAccountRepository userAccountRepository;
@@ -131,13 +138,20 @@ public class IamDataSeeder implements ApplicationRunner {
         seedCustomerAccount(SEED_CUSTOMER_4_EMAIL, extraCustomerPassword, "Lê Thảo Vy", "0904567890");
         seedEmployeeAccount(managerEmail, managerPassword, "MANAGER", "Quản lý");
         seedEmployeeAccount(staffEmail, staffPassword, "STAFF", "Nhân viên");
-        seedEmployeeAccount(designerEmail, designerPassword, "DESIGNER", "Nhà thiết kế");
+        String extraDesignerPassword = (designerPassword != null && !designerPassword.isBlank())
+                ? designerPassword
+                : DEFAULT_EXTRA_CUSTOMER_PASSWORD;
+        seedEmployeeAccount(designerEmail, designerPassword, "DESIGNER", SEED_DESIGNER_1_NAME);
+        seedEmployeeAccount(SEED_DESIGNER_2_EMAIL, extraDesignerPassword, "DESIGNER", SEED_DESIGNER_2_NAME);
+        seedEmployeeAccount(SEED_DESIGNER_3_EMAIL, extraDesignerPassword, "DESIGNER", SEED_DESIGNER_3_NAME);
+        seedEmployeeAccount(SEED_DESIGNER_4_EMAIL, extraDesignerPassword, "DESIGNER", SEED_DESIGNER_4_NAME);
     }
 
     private static final java.util.Set<String> LEGACY_SYSTEM_ACCOUNT_NAMES = java.util.Set.of(
             "Quản lý mẫu",
             "Nhân viên mẫu",
-            "Nhà thiết kế mẫu"
+            "Nhà thiết kế mẫu",
+            "Nhà thiết kế"
     );
 
     private void seedEmployeeAccount(String email, String password, String roleName, String fullName) {

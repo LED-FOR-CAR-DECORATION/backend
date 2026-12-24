@@ -52,6 +52,7 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (configRepository.count() > 0 && tierRepository.count() > 0) {
+            migrateLegacy32x64OptionIfNeeded();
             syncLegacyStarterPricesIfNeeded();
             migrateFrameRangeToPerFrameQuantity();
             log.info("Commission pricing data already seeded. Skipping starter blueprint creation.");
@@ -128,9 +129,9 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
                 .displayOrder(1)
                 .build();
 
-        CommissionPriceOptionEntity size32x64Option = CommissionPriceOptionEntity.builder()
-                .optionCode("32x64")
-                .optionLabel("32 x 64 điểm ảnh")
+        CommissionPriceOptionEntity size64x32Option = CommissionPriceOptionEntity.builder()
+                .optionCode("64x32")
+                .optionLabel("64 x 32 điểm ảnh")
                 .modifierType(ModifierType.FLAT_ADD)
                 .basePrice(STARTER_MEDIUM_PRICE)
                 .isDefault(false)
@@ -149,7 +150,7 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
                 .build();
 
         matrixSizeConfig.addOption(size32Option);
-        matrixSizeConfig.addOption(size32x64Option);
+        matrixSizeConfig.addOption(size64x32Option);
         matrixSizeConfig.addOption(size64Option);
         invariantValidator.validateRule(matrixSizeConfig);
         configRepository.save(matrixSizeConfig);
@@ -197,6 +198,35 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
         log.info("Commission pricing starter blueprint rules and CUSTOM tier seeded successfully.");
     }
 
+    private void migrateLegacy32x64OptionIfNeeded() {
+        configRepository.findByRuleKey("MATRIX_SIZE").ifPresent(config -> {
+            if (config.getOptions() == null) {
+                return;
+            }
+            boolean alreadyHas64x32 = config.getOptions().stream()
+                    .anyMatch(o -> o.getOptionCode() != null && "64x32".equalsIgnoreCase(o.getOptionCode()));
+            if (alreadyHas64x32) {
+                return;
+            }
+            boolean changed = false;
+            for (CommissionPriceOptionEntity option : config.getOptions()) {
+                if (option.getOptionCode() != null && "32x64".equalsIgnoreCase(option.getOptionCode())) {
+                    option.setOptionCode("64x32");
+                    if (option.getOptionLabel() == null
+                            || option.getOptionLabel().contains("32 x 64")
+                            || option.getOptionLabel().contains("32x64")) {
+                        option.setOptionLabel("64 x 32 điểm ảnh");
+                    }
+                    changed = true;
+                }
+            }
+            if (changed) {
+                configRepository.save(config);
+                log.info("Migrated legacy MATRIX_SIZE option 32x64 -> 64x32.");
+            }
+        });
+    }
+
     private void syncLegacyStarterPricesIfNeeded() {
         tierRepository.findByTierCode("CUSTOM").ifPresent(customTier -> {
             if (customTier.getBasePrice() != null
@@ -207,7 +237,7 @@ public class CommissionPricingDataSeeder implements ApplicationRunner {
             }
         });
 
-        updateRuleOptionPriceIfLegacy("MATRIX_SIZE", "32x64", LEGACY_MEDIUM_PRICE, STARTER_MEDIUM_PRICE);
+        updateRuleOptionPriceIfLegacy("MATRIX_SIZE", "64x32", LEGACY_MEDIUM_PRICE, STARTER_MEDIUM_PRICE);
         updateRuleOptionPriceIfLegacy("MATRIX_SIZE", "64x64", LEGACY_LARGE_PRICE, STARTER_LARGE_PRICE);
     }
 

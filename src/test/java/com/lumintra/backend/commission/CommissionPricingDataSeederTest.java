@@ -106,8 +106,12 @@ class CommissionPricingDataSeederTest {
         CommissionPriceConfigEntity matrixSize = savedConfigs.get(1);
         assertThat(matrixSize.isBasePrice()).isTrue();
         assertThat(matrixSize.getOptions())
-                .extracting(CommissionPriceOptionEntity::getOptionCode)
-                .containsExactly("32x32", "32x64", "64x64");
+                .extracting(CommissionPriceOptionEntity::getOptionCode, CommissionPriceOptionEntity::getOptionLabel)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("32x32", "32 x 32 điểm ảnh"),
+                        org.assertj.core.groups.Tuple.tuple("64x32", "64 x 32 điểm ảnh"),
+                        org.assertj.core.groups.Tuple.tuple("64x64", "64 x 64 điểm ảnh")
+                );
 
         CommissionPriceConfigEntity frameRange = savedConfigs.get(2);
         assertThat(frameRange.getDependsOnOptionId()).isEqualTo(2L);
