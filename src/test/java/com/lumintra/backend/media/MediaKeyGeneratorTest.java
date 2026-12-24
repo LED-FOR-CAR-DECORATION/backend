@@ -100,14 +100,14 @@ class MediaKeyGeneratorTest {
     }
 
     @Test
-    @DisplayName("MED-01 [N]: PROFILE_AVATAR and PROFILE_COVER are scoped to the caller's users folder and public")
+    @DisplayName("MED-01 [N]: PROFILE_AVATAR and PROFILE_COVER are scoped to the caller's folder under store/, which the CDN serves")
     void generateObjectKey_profileImages_shouldBeScopedToCaller() {
         String avatarKey = generator.generateObjectKey(MediaPurpose.PROFILE_AVATAR, "42", null, "me.png");
-        assertThat(avatarKey).startsWith("users/42/avatar/").endsWith("-me.png");
+        assertThat(avatarKey).startsWith("store/users/42/avatar/").endsWith("-me.png");
         assertThat(MediaKeyGenerator.isPrivateKey(avatarKey)).isFalse();
 
         String coverKey = generator.generateObjectKey(MediaPurpose.PROFILE_COVER, "42", null, "../../cover.webp");
-        assertThat(coverKey).startsWith("users/42/cover/").endsWith("-cover.webp");
+        assertThat(coverKey).startsWith("store/users/42/cover/").endsWith("-cover.webp");
         assertThat(MediaPurpose.PROFILE_COVER.isPrivate()).isFalse();
     }
 }

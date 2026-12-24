@@ -51,12 +51,12 @@ public enum MediaPurpose {
     PRODUCT_SUBSCRIPTION,
 
     /**
-     * Allowed for any authenticated account (its own profile avatar under users/{accountId}/avatar/).
+     * Allowed for any authenticated account (its own profile avatar under store/users/{accountId}/avatar/).
      */
     PROFILE_AVATAR,
 
     /**
-     * Allowed for any authenticated account (its own profile cover image under users/{accountId}/cover/).
+     * Allowed for any authenticated account (its own profile cover image under store/users/{accountId}/cover/).
      */
     PROFILE_COVER;
 
