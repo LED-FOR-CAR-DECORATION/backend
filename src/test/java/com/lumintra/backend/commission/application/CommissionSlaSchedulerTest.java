@@ -34,16 +34,21 @@ class CommissionSlaSchedulerTest {
         when(worker.autoComplete(7L, NOW)).thenThrow(new IllegalStateException("no delivered preview"));
         when(worker.autoComplete(8L, NOW)).thenReturn(true);
         when(worker.autoComplete(9L, NOW)).thenReturn(false);
+        when(worker.findMissedDrawingDeadlines(NOW)).thenReturn(List.of(11L, 12L, 13L));
+        when(worker.settleMissedDrawing(11L, NOW)).thenThrow(new IllegalStateException("database unavailable"));
+        when(worker.settleMissedDrawing(12L, NOW)).thenReturn(true);
+        when(worker.settleMissedDrawing(13L, NOW)).thenReturn(false);
         when(worker.flagOverdue(NOW)).thenReturn(5);
 
         CommissionSlaScheduler.RunResult result = scheduler.runAt(NOW);
 
-        assertThat(result).isEqualTo(new CommissionSlaScheduler.RunResult(2, 1, 1, 1, 5));
+        assertThat(result).isEqualTo(new CommissionSlaScheduler.RunResult(2, 1, 1, 1, 1, 1, 5));
         InOrder order = inOrder(worker);
         order.verify(worker).findExpiredEstimateWindows(NOW);
         order.verify(worker).applyDefaultEstimate(4L, NOW);
         order.verify(worker).findDueAutoCompletions(NOW);
         order.verify(worker).autoComplete(9L, NOW);
+        order.verify(worker).settleMissedDrawing(13L, NOW);
         order.verify(worker).flagOverdue(NOW);
     }
 
@@ -53,7 +58,7 @@ class CommissionSlaSchedulerTest {
         when(worker.findExpiredEstimateWindows(NOW)).thenReturn(List.of());
         when(worker.findDueAutoCompletions(NOW)).thenReturn(List.of());
 
-        assertThat(scheduler.runAt(NOW)).isEqualTo(new CommissionSlaScheduler.RunResult(0, 0, 0, 0, 0));
+        assertThat(scheduler.runAt(NOW)).isEqualTo(new CommissionSlaScheduler.RunResult(0, 0, 0, 0, 0, 0, 0));
         verify(worker).flagOverdue(NOW);
     }
 

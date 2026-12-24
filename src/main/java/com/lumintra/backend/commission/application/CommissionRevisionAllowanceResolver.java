@@ -7,7 +7,7 @@ import com.lumintra.backend.commission.infrastructure.persistence.entity.Commiss
 
 /**
  * Resolves the effective free revision allowance for a commission request using additive (SUM) semantics:
- * {@code baseTierMaxRevisions + subscriptionBonusRevisions}.
+ * {@code baseTierMaxRevisions + subscriptionBonusRevisions + lateBonusRevisions}.
  *
  * <p>Uses the immutable tier base {@code maxRevisions} recorded in {@code priceBreakdownJson} when available
  * so subsequent revision checks never double-count the subscription bonus that was already persisted on
@@ -33,8 +33,9 @@ final class CommissionRevisionAllowanceResolver {
         }
         Integer snapshotBaseMax =
                 extractSnapshotBaseMaxRevisions(commission.getPriceBreakdownJson(), objectMapper);
-        int baseMax = snapshotBaseMax != null ? Math.max(0, snapshotBaseMax) : currentMax;
-        return Math.max(currentMax, baseMax + safeBonus);
+        int lateBonus = commission.getLateBonusRevisions();
+        int baseMax = snapshotBaseMax != null ? Math.max(0, snapshotBaseMax) : currentMax - lateBonus;
+        return Math.max(currentMax, baseMax + safeBonus + lateBonus);
     }
 
     private static Integer extractSnapshotBaseMaxRevisions(

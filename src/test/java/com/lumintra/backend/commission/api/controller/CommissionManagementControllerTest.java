@@ -1757,7 +1757,7 @@ class CommissionManagementControllerTest {
     @DisplayName("Designer list [N/A]: criteria and page are passed on; DESIGNER is refused")
     void listDesigners_byCriteria() throws Exception {
         var anime = new com.lumintra.backend.iam.domain.model.DesignerCriterionSnapshot(1L, "Anime", 4);
-        var minh = new com.lumintra.backend.commission.api.response.DesignerOptionResponse(5L, "Minh", List.of(anime), 1, 4, 13, 2);
+        var minh = new com.lumintra.backend.commission.api.response.DesignerOptionResponse(5L, "Minh", List.of(anime), 1, 4, 13, 2, 8, 7, 87, 1);
         when(rankDesignersUseCase.execute(null, List.of(1L, 4L), org.springframework.data.domain.PageRequest.of(0, 3)))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(minh)));
 
@@ -1771,6 +1771,8 @@ class CommissionManagementControllerTest {
                 .andExpect(jsonPath("$.data[0].matchedPoints").value(4))
                 .andExpect(jsonPath("$.data[0].totalPoints").value(13))
                 .andExpect(jsonPath("$.data[0].activeCommissions").value(2))
+                .andExpect(jsonPath("$.data[0].onTimeRate").value(87))
+                .andExpect(jsonPath("$.data[0].lateFlags").value(1))
                 .andExpect(jsonPath("$.meta.totalElements").value(1));
         mockMvc.perform(get("/api/management/commissions/designers")
                         .with(SecurityMockMvcRequestPostProcessors.user("5").roles("DESIGNER")))

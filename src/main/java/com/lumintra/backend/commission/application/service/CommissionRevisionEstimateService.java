@@ -49,6 +49,7 @@ public class CommissionRevisionEstimateService {
     private final CommissionMessageMapper messageMapper;
     private final CommissionChatBroadcastPort broadcast;
     private final ObjectMapper json;
+    private final CommissionDrawingDeadlineService drawingDeadlines;
 
     public AppliedEstimate apply(
             CommissionRequestEntity commission,
@@ -74,6 +75,7 @@ public class CommissionRevisionEstimateService {
         Instant customerDueAt = CommissionRevisionEstimatePolicy.customerDueAt(designerDueAt);
         revision.startWork(estimatedHours, source, now, designerDueAt, customerDueAt);
         commission.startRevisionWork(designerDueAt);
+        drawingDeadlines.open(commission, designerDueAt);
         CommissionRevisionRequestEntity savedRevision = revisionRequests.save(revision);
         CommissionRequestEntity savedCommission = commissions.save(commission);
 

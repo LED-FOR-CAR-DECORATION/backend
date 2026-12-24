@@ -1,5 +1,10 @@
 package com.lumintra.backend.commission;
 
+import com.lumintra.backend.commission.api.response.DesignerDeadlineRecordResponse;
+import com.lumintra.backend.commission.application.GetDesignerDeadlineRecordUseCase;
+import java.time.Instant;
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionDrawingDeadlineEntity;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
 import com.lumintra.backend.commission.api.response.DesignerOptionResponse;
 import com.lumintra.backend.commission.application.RankDesignersUseCase;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
@@ -60,6 +65,7 @@ class RankDesignersUseCaseTest {
 
     @Autowired CommissionRequestRepository commissions;
     @Autowired CommissionCriterionRepository commissionCriteria;
+    @Autowired CommissionDrawingDeadlineRepository deadlines;
 
     private final EmployeeLookupService employees = mock(EmployeeLookupService.class);
     private final DesignCriterionLookupService criteria = mock(DesignCriterionLookupService.class);
@@ -67,7 +73,7 @@ class RankDesignersUseCaseTest {
 
     @BeforeEach
     void setUp() {
-        useCase = new RankDesignersUseCase(employees, criteria, commissions);
+        useCase = new RankDesignersUseCase(employees, criteria, commissions, deadlines);
         when(employees.findActiveDesigners(any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
                 new EmployeeProfileSnapshot(5L, "An", "an@example.com"),
                 new EmployeeProfileSnapshot(6L, "Binh", "binh@example.com"),
@@ -100,6 +106,67 @@ class RankDesignersUseCaseTest {
         assertThat(ranked).extracting(DesignerOptionResponse::matchedPoints).containsExactly(3, 3, 2, 0);
         assertThat(ranked).extracting(DesignerOptionResponse::matchedCriteria).containsExactly(1, 1, 2, 0);
         assertThat(ranked).extracting(DesignerOptionResponse::activeCommissions).containsExactly(1L, 2L, 0L, 0L);
+    }
+
+    private static final Instant DUE = Instant.parse("2026-12-20T00:00:00Z");
+
+    /** One finished commission, so it does not change the workload. */
+    private Long drawn(Long designerId, boolean late) {
+        Long id = assign(designerId, CommissionStatus.COMPLETED).getCommissionId();
+        addDeadline(id, designerId, late, true);
+        return id;
+    }
+
+    private void addDeadline(Long commissionId, Long designerId, boolean late, boolean submitted) {
+        var deadline = CommissionDrawingDeadlineEntity.open(commissionId, designerId, DUE);
+        if (late) {
+            deadline.markLateIfMissed(DUE.plusSeconds(1));
+        }
+        if (submitted) {
+            deadline.submit(DUE.plusSeconds(2));
+        }
+        deadlines.saveAndFlush(deadline);
+    }
+
+    @Test
+    @DisplayName("N: the on-time rate only decides between equal skill and workload; no data ranks like 100%")
+    void onTimeRateBreaksTies() {
+        // An and Chi are both free and without a requested skill.
+        drawn(5L, false);
+        drawn(5L, true);
+        // Dung and Binh have the same skill; Binh is busier, so a perfect rate does not lift them.
+        drawn(6L, false);
+        drawn(8L, true);
+
+        assertThat(useCase.execute(null, List.of(1L), Pageable.unpaged()).getContent())
+                .extracting(DesignerOptionResponse::fullName).containsExactly("Dung", "Binh", "Chi", "An");
+        assertThat(useCase.execute(null, null, Pageable.unpaged()).getContent())
+                .extracting(DesignerOptionResponse::fullName).containsExactly("Chi", "An", "Dung", "Binh");
+    }
+
+    @Test
+    @DisplayName("N/B: rate = on-time / rated commissions; a commission late twice counts once but keeps both flags")
+    void onTimeRateFigures() {
+        drawn(5L, false);
+        drawn(5L, false);
+        Long lateTwice = drawn(5L, true);
+        addDeadline(lateTwice, 5L, true, false);
+        // Still being drawn and not late: not rated yet.
+        addDeadline(assign(7L, CommissionStatus.IN_PROGRESS).getCommissionId(), 7L, false, false);
+
+        var options = useCase.execute(null, null, Pageable.unpaged()).getContent();
+        var an = options.stream().filter(option -> option.designerId() == 5L).findFirst().orElseThrow();
+        assertThat(an.ratedCommissions()).isEqualTo(3);
+        assertThat(an.onTimeCommissions()).isEqualTo(2);
+        assertThat(an.onTimeRate()).isEqualTo(66);
+        assertThat(an.lateFlags()).isEqualTo(2);
+        var chi = options.stream().filter(option -> option.designerId() == 7L).findFirst().orElseThrow();
+        assertThat(chi.ratedCommissions()).isZero();
+        assertThat(chi.onTimeRate()).isNull();
+
+        var own = new GetDesignerDeadlineRecordUseCase(deadlines);
+        assertThat(own.execute(5L)).isEqualTo(new DesignerDeadlineRecordResponse(3, 2, 66, 2));
+        assertThat(own.execute(7L)).isEqualTo(new DesignerDeadlineRecordResponse(0, 0, null, 0));
     }
 
     @Test

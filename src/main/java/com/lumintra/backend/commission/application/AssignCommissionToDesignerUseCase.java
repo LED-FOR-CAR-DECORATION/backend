@@ -1,5 +1,7 @@
 package com.lumintra.backend.commission.application;
 
+import com.lumintra.backend.commission.domain.model.CommissionDeadlinePolicy;
+import com.lumintra.backend.commission.application.service.CommissionDrawingDeadlineService;
 import com.lumintra.backend.commission.api.request.AssignCommissionRequest;
 import com.lumintra.backend.commission.api.response.AssignCommissionResponse;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
@@ -19,7 +21,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -28,19 +29,19 @@ import java.util.List;
 public class AssignCommissionToDesignerUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(AssignCommissionToDesignerUseCase.class);
-    public static final Duration DEFAULT_DRAFT_SLA = Duration.ofHours(72);
 
     private final CommissionRequestRepository commissionRequestRepository;
     private final EmployeeDirectoryService employeeDirectoryService;
     private final DesignCriterionLookupService designCriterionLookupService;
     private final CommissionCriterionRepository commissionCriterionRepository;
+    private final CommissionDrawingDeadlineService drawingDeadlines;
 
     @Transactional
     public AssignCommissionResponse execute(Long commissionId, AssignCommissionRequest request, Long callerStaffId, boolean isPrivilegedManagement) {
         log.info("Processing assign commission request [commissionId={}] [designerId={}] [callerStaffId={}] [isPrivileged={}]",
                 commissionId, request.designerId(), callerStaffId, isPrivilegedManagement);
 
-        CommissionRequestEntity commission = commissionRequestRepository.findById(commissionId)
+        CommissionRequestEntity commission = commissionRequestRepository.findByIdForUpdate(commissionId)
                 .orElseThrow(() -> new CommissionNotFoundException("Commission request not found with id: " + commissionId));
 
         // AC01: Restrict access to STAFF role and enforce assigned_staff_id lock
@@ -80,11 +81,10 @@ public class AssignCommissionToDesignerUseCase {
             commission.setAssignedStaffId(callerStaffId);
         }
 
-        // AC02: Set assigned_designer_id and sla_due_at (+72h)
+        // AC02: Set assigned_designer_id and sla_due_at (+2 days to draw)
         Instant now = Instant.now();
-        Instant slaDueAt = now.plus(DEFAULT_DRAFT_SLA);
         commission.setAssignedDesignerId(designerId);
-        commission.setSlaDueAt(slaDueAt);
+        drawingDeadlines.open(commission, CommissionDeadlinePolicy.drawingDueAt(now));
 
         // AC03: Transition status from PAID to IN_PROGRESS
         commission.setStatus(CommissionStatus.IN_PROGRESS);

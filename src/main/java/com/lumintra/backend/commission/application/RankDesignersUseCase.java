@@ -1,5 +1,8 @@
 package com.lumintra.backend.commission.application;
 
+import com.lumintra.backend.commission.infrastructure.persistence.repository.DesignerPunctualityRow;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
+import com.lumintra.backend.commission.domain.model.DesignerPunctuality;
 import com.lumintra.backend.commission.api.response.DesignerOptionResponse;
 import com.lumintra.backend.commission.domain.model.CommissionStatus;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionRequestRepository;
@@ -27,7 +30,8 @@ import java.util.stream.Collectors;
 
 /**
  * Orders active designers for an assignment: most skill points in the requested criteria first, then the fewest unfinished
- * commissions, then by name. Designers without a match stay at the end so staff can still choose them.
+ * commissions, then the highest on-time rate; full ties are listed by name. Designers without a match stay at the
+ * end so staff can still choose them.
  */
 @Service
 @RequiredArgsConstructor
@@ -46,6 +50,7 @@ public class RankDesignersUseCase {
     private final EmployeeLookupService employeeLookupService;
     private final DesignCriterionLookupService criterionLookupService;
     private final CommissionRequestRepository commissionRequestRepository;
+    private final CommissionDrawingDeadlineRepository drawingDeadlineRepository;
 
     public Page<DesignerOptionResponse> execute(String search, Collection<Long> criterionIds, Pageable pageable) {
         List<EmployeeProfileSnapshot> designers =
@@ -59,11 +64,17 @@ public class RankDesignersUseCase {
         Map<Long, Long> workload = countByDesigner(designerIds, UNFINISHED);
         Map<Long, Long> completed = countByDesigner(designerIds, Set.of(CommissionStatus.COMPLETED));
 
+        Map<Long, DesignerPunctuality> punctuality = drawingDeadlineRepository.summarizeByDesigner(designerIds).stream()
+                .collect(Collectors.toMap(DesignerPunctualityRow::designerId, row -> new DesignerPunctuality(
+                        row.ratedCommissions(), row.lateCommissions(), row.lateFlags())));
+
         // The lookup already sorts by name and this sort is stable.
         List<DesignerOptionResponse> ranked = designers.stream()
-                .map(designer -> toOption(designer, criteria, workload, completed, requested))
+                .map(designer -> toOption(designer, criteria, workload, completed, punctuality, requested))
                 .sorted(Comparator.comparingInt(DesignerOptionResponse::matchedPoints).reversed()
-                        .thenComparingLong(DesignerOptionResponse::activeCommissions))
+                        .thenComparingLong(DesignerOptionResponse::activeCommissions)
+                        .thenComparing(Comparator.comparingDouble((DesignerOptionResponse option) -> punctuality
+                                .getOrDefault(option.designerId(), DesignerPunctuality.NO_DATA).rankingRate()).reversed()))
                 .toList();
         if (pageable.isUnpaged()) {
             return new PageImpl<>(ranked);
@@ -83,14 +94,17 @@ public class RankDesignersUseCase {
             Map<Long, List<DesignerCriterionSnapshot>> criteria,
             Map<Long, Long> workload,
             Map<Long, Long> completed,
+            Map<Long, DesignerPunctuality> punctuality,
             Set<Long> requested) {
         List<DesignerCriterionSnapshot> own = criteria.getOrDefault(designer.employeeId(), List.of());
         List<DesignerCriterionSnapshot> matched =
                 own.stream().filter(item -> requested.contains(item.criterionId())).toList();
+        DesignerPunctuality record = punctuality.getOrDefault(designer.employeeId(), DesignerPunctuality.NO_DATA);
         return new DesignerOptionResponse(
                 designer.employeeId(), designer.fullName(), own, matched.size(),
                 matched.stream().mapToInt(DesignerCriterionSnapshot::points).sum(),
                 SkillPointRules.totalPoints(completed.getOrDefault(designer.employeeId(), 0L)),
-                workload.getOrDefault(designer.employeeId(), 0L));
+                workload.getOrDefault(designer.employeeId(), 0L),
+                record.ratedCommissions(), record.onTimeCommissions(), record.onTimePercent(), record.lateFlags());
     }
 }

@@ -1,5 +1,7 @@
 package com.lumintra.backend.commission.application;
 
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
+import com.lumintra.backend.commission.application.service.CommissionDrawingDeadlineService;
 import com.lumintra.backend.character.domain.model.CharacterType;
 import com.lumintra.backend.character.domain.model.CharacterVersionCommissionTarget;
 import com.lumintra.backend.character.domain.service.CharacterLookupService;
@@ -75,6 +77,10 @@ class UploadCommissionDraftUseCaseTest {
 
     private com.lumintra.backend.commission.RevisionRequestFakes revisions;
 
+    @Spy
+    private CommissionDrawingDeadlineService drawingDeadlines = new CommissionDrawingDeadlineService(
+            org.mockito.Mockito.mock(CommissionDrawingDeadlineRepository.class), null, null, null);
+
     @InjectMocks
     private UploadCommissionDraftUseCase useCase;
 
@@ -113,7 +119,7 @@ class UploadCommissionDraftUseCaseTest {
                 "Initial animated neon cat draft",
                 VALID_CHARACTER_VERSION_ID
         );
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
         stubValidCommissionVersion();
         when(mediaReferenceValidator.requireOwnedObjectKey(eq(VALID_DRAFT_URL), eq(MediaPurpose.COMMISSION_DRAFT), anyLong())).thenReturn(VALID_DRAFT_URL);
         when(commissionSubmissionRepository.findTopByCommissionIdOrderByVersionNumberDesc(105L))
@@ -150,6 +156,7 @@ class UploadCommissionDraftUseCaseTest {
         ArgumentCaptor<CommissionRequestEntity> commissionCaptor = ArgumentCaptor.forClass(CommissionRequestEntity.class);
         verify(commissionRequestRepository).save(commissionCaptor.capture());
         assertThat(commissionCaptor.getValue().getStatus()).isEqualTo(CommissionStatus.INTERNAL_REVIEW);
+        verify(drawingDeadlines).submit(eq(sampleCommission), any(Instant.class));
     }
 
     @Test
@@ -169,7 +176,7 @@ class UploadCommissionDraftUseCaseTest {
         String v2Url = "https://cdn.lumintra.shop/commissions/105/drafts/v2-neon-cat.gif";
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(v2Url, WATERMARK_URL, "Adjusted contrast per QA feedback", VALID_CHARACTER_VERSION_ID);
 
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
         stubValidCommissionVersion();
         when(mediaReferenceValidator.requireOwnedObjectKey(eq(v2Url), eq(MediaPurpose.COMMISSION_DRAFT), anyLong())).thenReturn(v2Url);
         when(commissionSubmissionRepository.findTopByCommissionIdOrderByVersionNumberDesc(105L))
@@ -197,7 +204,7 @@ class UploadCommissionDraftUseCaseTest {
     void execute_WhenDesignerNoteIsBlank_PersistsNullNoteSuccessfully() {
         // Given
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(VALID_DRAFT_URL, WATERMARK_URL, "   ", VALID_CHARACTER_VERSION_ID);
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
         stubValidCommissionVersion();
         when(mediaReferenceValidator.requireOwnedObjectKey(eq(VALID_DRAFT_URL), eq(MediaPurpose.COMMISSION_DRAFT), anyLong())).thenReturn(VALID_DRAFT_URL);
         when(commissionSubmissionRepository.findTopByCommissionIdOrderByVersionNumberDesc(105L))
@@ -223,7 +230,7 @@ class UploadCommissionDraftUseCaseTest {
     void execute_WhenCommissionNotFound_ThrowsCommissionNotFoundException() {
         // Given
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(VALID_DRAFT_URL, WATERMARK_URL, "Note", VALID_CHARACTER_VERSION_ID);
-        when(commissionRequestRepository.findById(999L)).thenReturn(Optional.empty());
+        when(commissionRequestRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
 
         // When & Then
         assertThatThrownBy(() -> useCase.execute(999L, request, 5L))
@@ -239,7 +246,7 @@ class UploadCommissionDraftUseCaseTest {
     void execute_WhenCallerIsNotAssignedDesigner_ThrowsCommissionOwnershipMismatchException() {
         // Given - assigned to designer 5, caller is designer 8
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(VALID_DRAFT_URL, WATERMARK_URL, "Note", VALID_CHARACTER_VERSION_ID);
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
 
         // When & Then
         assertThatThrownBy(() -> useCase.execute(105L, request, 8L))
@@ -256,7 +263,7 @@ class UploadCommissionDraftUseCaseTest {
         // Given
         sampleCommission.setStatus(CommissionStatus.INTERNAL_REVIEW);
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(VALID_DRAFT_URL, WATERMARK_URL, "Note", VALID_CHARACTER_VERSION_ID);
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
 
         // When & Then
         assertThatThrownBy(() -> useCase.execute(105L, request, 5L))
@@ -270,7 +277,7 @@ class UploadCommissionDraftUseCaseTest {
     @Test
     @DisplayName("Watermark [A]: sending the clean file as the watermarked copy is refused")
     void execute_WhenWatermarkedCopyIsTheOriginal_Throws() {
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
         stubValidCommissionVersion();
         when(mediaReferenceValidator.requireOwnedObjectKey(eq(VALID_DRAFT_URL), eq(MediaPurpose.COMMISSION_DRAFT), anyLong()))
                 .thenReturn(VALID_DRAFT_URL);
@@ -287,7 +294,7 @@ class UploadCommissionDraftUseCaseTest {
         // Given
         String untrustedUrl = "https://evil.example.com/malicious.gif";
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(untrustedUrl, WATERMARK_URL, "Note", VALID_CHARACTER_VERSION_ID);
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
         stubValidCommissionVersion();
         doThrow(new InvalidMediaUrlException("Submitted media URL is invalid or does not belong to authorized CDN / storage domains."))
                 .when(mediaReferenceValidator).requireOwnedObjectKey(eq(untrustedUrl), eq(MediaPurpose.COMMISSION_DRAFT), anyLong());
@@ -308,7 +315,7 @@ class UploadCommissionDraftUseCaseTest {
                 com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRevisionRequestEntity
                         .open(105L, 402L, 1, "Brighter outline", true, BigDecimal.ZERO));
         revision.confirmFree(1, Instant.now());
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
         stubValidCommissionVersion();
         when(commissionSubmissionRepository.findTopByCommissionIdOrderByVersionNumberDesc(105L))
                 .thenReturn(Optional.empty());
@@ -328,7 +335,7 @@ class UploadCommissionDraftUseCaseTest {
     @DisplayName("CHR-09 Option A: Submitting without characterVersionId throws InvalidCharacterTypeForCommissionException")
     void execute_WhenCharacterVersionIdIsNull_ThrowsInvalidCharacterType() {
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(VALID_DRAFT_URL, WATERMARK_URL, "Direct file", null);
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
 
         assertThatThrownBy(() -> useCase.execute(105L, request, 5L))
                 .isInstanceOf(InvalidCharacterTypeForCommissionException.class)
@@ -341,7 +348,7 @@ class UploadCommissionDraftUseCaseTest {
     @DisplayName("CHR-09: Assigned designer links an unbound COMMISSION characterVersionId -> binds commissionId and persists link")
     void execute_WhenCommissionCharacterVersionProvided_BindsCommissionAndSavesVersionId() {
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(VALID_DRAFT_URL, WATERMARK_URL, "Studio draft", 77L);
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
         when(characterLookupService.findCommissionSubmissionTarget(77L)).thenReturn(Optional.of(
                 new CharacterVersionCommissionTarget(77L, 30L, 5L, CharacterType.COMMISSION, null)));
         when(mediaReferenceValidator.requireOwnedObjectKey(eq(VALID_DRAFT_URL), eq(MediaPurpose.COMMISSION_DRAFT), anyLong()))
@@ -363,7 +370,7 @@ class UploadCommissionDraftUseCaseTest {
     @DisplayName("CHR-09: Submitting STORE characterVersionId into commission throws InvalidCharacterTypeForCommissionException")
     void execute_WhenStoreCharacterVersionSubmittedToCommission_ThrowsInvalidCharacterType() {
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(VALID_DRAFT_URL, WATERMARK_URL, "Store draft", 88L);
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
         when(characterLookupService.findCommissionSubmissionTarget(88L)).thenReturn(Optional.of(
                 new CharacterVersionCommissionTarget(88L, 31L, 5L, CharacterType.STORE, null)));
 
@@ -378,7 +385,7 @@ class UploadCommissionDraftUseCaseTest {
     @DisplayName("CHR-09: Submitting characterVersionId owned by another designer throws AccessDeniedException")
     void execute_WhenCharacterVersionOwnedByAnotherDesigner_ThrowsAccessDenied() {
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(VALID_DRAFT_URL, WATERMARK_URL, "Not mine", 89L);
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
         when(characterLookupService.findCommissionSubmissionTarget(89L)).thenReturn(Optional.of(
                 new CharacterVersionCommissionTarget(89L, 32L, 99L, CharacterType.COMMISSION, 105L)));
 
@@ -392,7 +399,7 @@ class UploadCommissionDraftUseCaseTest {
     @DisplayName("CHR-09: Submitting characterVersionId bound to another commission throws InvalidCharacterTypeForCommissionException")
     void execute_WhenCharacterBoundToDifferentCommission_ThrowsInvalidCharacterType() {
         UploadCommissionDraftRequest request = new UploadCommissionDraftRequest(VALID_DRAFT_URL, WATERMARK_URL, "Wrong commission", 90L);
-        when(commissionRequestRepository.findById(105L)).thenReturn(Optional.of(sampleCommission));
+        when(commissionRequestRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(sampleCommission));
         when(characterLookupService.findCommissionSubmissionTarget(90L)).thenReturn(Optional.of(
                 new CharacterVersionCommissionTarget(90L, 33L, 5L, CharacterType.COMMISSION, 200L)));
 

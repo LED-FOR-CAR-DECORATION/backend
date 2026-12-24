@@ -148,7 +148,7 @@ class CommissionRequestMapperTest {
     }
 
     @Test
-    @DisplayName("CMS-24 Mapper: customer sees designer deadline + 24h buffer only while work is in progress")
+    @DisplayName("CMS-24 Mapper: customer sees the drawing deadline + 1 review day while drawing, then the review deadline itself")
     void toCustomerDetailResponse_exposesBufferedDeliveryDeadlineOnlyDuringWork() {
         CommissionRequestEntity entity = CommissionRequestEntity.createPendingReview(
                 10L, "Simple Star", null, "BASIC", "32x32", null, new BigDecimal("150000.00"), 1, 20L
@@ -156,11 +156,13 @@ class CommissionRequestMapperTest {
         java.time.Instant slaDueAt = java.time.Instant.parse("2026-11-21T10:00:00Z");
         entity.setSlaDueAt(slaDueAt);
 
-        for (CommissionStatus working : List.of(
-                CommissionStatus.IN_PROGRESS, CommissionStatus.INTERNAL_REVIEW, CommissionStatus.INTERNAL_REVISION_REQUIRED)) {
-            entity.setStatus(working);
-            assertThat(mapper.toCustomerDetailResponse(entity, null, null).estimatedDeliveryAt())
-                    .isEqualTo(java.time.Instant.parse("2026-11-22T10:00:00Z"));
+        entity.setStatus(CommissionStatus.IN_PROGRESS);
+        assertThat(mapper.toCustomerDetailResponse(entity, null, null).estimatedDeliveryAt())
+                .isEqualTo(java.time.Instant.parse("2026-11-22T10:00:00Z"));
+        for (CommissionStatus reviewing : List.of(
+                CommissionStatus.INTERNAL_REVIEW, CommissionStatus.INTERNAL_REVISION_REQUIRED)) {
+            entity.setStatus(reviewing);
+            assertThat(mapper.toCustomerDetailResponse(entity, null, null).estimatedDeliveryAt()).isEqualTo(slaDueAt);
         }
         for (CommissionStatus idle : List.of(
                 CommissionStatus.AWAITING_ESTIMATE, CommissionStatus.PREVIEW_DELIVERED, CommissionStatus.COMPLETED)) {

@@ -1,5 +1,6 @@
 package com.lumintra.backend.commission.application;
 
+import com.lumintra.backend.commission.application.service.CommissionDrawingDeadlineService;
 import com.lumintra.backend.character.domain.model.CharacterType;
 import com.lumintra.backend.character.domain.model.CharacterVersionCommissionTarget;
 import com.lumintra.backend.character.domain.service.CharacterLookupService;
@@ -42,6 +43,7 @@ public class UploadCommissionDraftUseCase {
     private final PrivateMediaReferenceValidator privateMediaReferenceValidator;
     private final CharacterLookupService characterLookupService;
     private final CommissionRequestMapper commissionRequestMapper;
+    private final CommissionDrawingDeadlineService drawingDeadlines;
 
     @Transactional
     public UploadCommissionDraftResponse execute(
@@ -51,7 +53,7 @@ public class UploadCommissionDraftUseCase {
         log.info("Processing commission draft upload [commissionId={}] [callerDesignerId={}]",
                 commissionId, callerDesignerId);
 
-        CommissionRequestEntity commission = commissionRequestRepository.findById(commissionId)
+        CommissionRequestEntity commission = commissionRequestRepository.findByIdForUpdate(commissionId)
                 .orElseThrow(() -> new CommissionNotFoundException(
                         "Commission request not found with id: " + commissionId));
 
@@ -114,6 +116,7 @@ public class UploadCommissionDraftUseCase {
         CommissionSubmissionEntity savedDraft = commissionSubmissionRepository.save(draft);
 
         // AC03: Transition status to INTERNAL_REVIEW
+        drawingDeadlines.submit(commission, Instant.now());
         commission.setStatus(CommissionStatus.INTERNAL_REVIEW);
         CommissionRequestEntity savedCommission = commissionRequestRepository.save(commission);
 

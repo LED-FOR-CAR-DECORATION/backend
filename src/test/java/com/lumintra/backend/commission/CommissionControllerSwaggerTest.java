@@ -100,7 +100,7 @@ class CommissionControllerSwaggerTest {
                 "commissionId", "customerId", "title", "description",
                 "tierCode", "targetMatrixDimensions", "priceBreakdownJson",
                 "initialPrice", "extraRevisionFee", "totalPrice",
-                "revisionsUsed", "maxRevisions", "status", "activePaymentCode",
+                "revisionsUsed", "maxRevisions", "lateBonusRevisions", "status", "activePaymentCode",
                 "approvedSubmissionId", "rejectionReason", "chatActive",
                 "quoteExpiresAt", "estimatedDeliveryAt", "autoCompleteAt",
                 "createdAt", "updatedAt", "attachments", "deliveredPreviews"

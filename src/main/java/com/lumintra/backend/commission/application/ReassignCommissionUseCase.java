@@ -1,5 +1,7 @@
 package com.lumintra.backend.commission.application;
 
+import com.lumintra.backend.commission.domain.model.CommissionDeadlinePolicy;
+import com.lumintra.backend.commission.application.service.CommissionDrawingDeadlineService;
 import com.lumintra.backend.commission.api.request.ReassignCommissionRequest;
 import com.lumintra.backend.commission.api.response.ReassignCommissionResponse;
 import com.lumintra.backend.commission.domain.model.CommissionRevisionEstimatePolicy;
@@ -55,6 +57,7 @@ public class ReassignCommissionUseCase {
     private final CommissionMessageRepository commissionMessageRepository;
     private final CommissionMessageMapper commissionMessageMapper;
     private final CommissionChatBroadcastPort chatBroadcastPort;
+    private final CommissionDrawingDeadlineService drawingDeadlines;
 
     @Transactional
     public ReassignCommissionResponse execute(Long commissionId, ReassignCommissionRequest request, Long callerId) {
@@ -101,6 +104,7 @@ public class ReassignCommissionUseCase {
             commission.setAssignedStaffId(newStaffId);
         }
         if (newDesignerId != null) {
+            drawingDeadlines.release(commission, now);
             commission.setAssignedDesignerId(newDesignerId);
             resetDesignerDeadline(commission, now);
         }
@@ -133,16 +137,13 @@ public class ReassignCommissionUseCase {
      * AC05: the new designer gets a fresh deadline and the overdue flag is cleared while they owe work;
      * in other statuses the deadline is left as it is.
      */
-    private static void resetDesignerDeadline(CommissionRequestEntity commission, Instant now) {
+    private void resetDesignerDeadline(CommissionRequestEntity commission, Instant now) {
         switch (commission.getStatus()) {
-            case IN_PROGRESS, INTERNAL_REVISION_REQUIRED -> {
-                commission.setSlaDueAt(now.plus(AssignCommissionToDesignerUseCase.DEFAULT_DRAFT_SLA));
-                commission.setSlaOverdue(false);
-            }
-            case AWAITING_ESTIMATE -> {
-                commission.setSlaDueAt(now.plus(CommissionRevisionEstimatePolicy.ESTIMATE_WINDOW));
-                commission.setSlaOverdue(false);
-            }
+            case IN_PROGRESS -> drawingDeadlines.open(commission, CommissionDeadlinePolicy.drawingDueAt(now));
+            // The fix belongs to the review day, so the new designer gets one day and cannot be flagged for it.
+            case INTERNAL_REVISION_REQUIRED -> commission.moveDeadline(now.plus(CommissionDeadlinePolicy.REVIEW_WINDOW));
+            case AWAITING_ESTIMATE ->
+                    commission.moveDeadline(now.plus(CommissionRevisionEstimatePolicy.ESTIMATE_WINDOW));
             default -> {
                 // INTERNAL_REVIEW, PREVIEW_DELIVERED, AWAITING_EXTRA_PAYMENT: deadline unchanged
             }

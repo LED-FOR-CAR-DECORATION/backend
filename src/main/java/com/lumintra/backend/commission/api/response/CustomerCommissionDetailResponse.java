@@ -48,6 +48,9 @@ public record CustomerCommissionDetailResponse(
         @Schema(description = "Free revision quota included in the selected tier", example = "3", requiredMode = Schema.RequiredMode.REQUIRED)
         int maxRevisions,
 
+        @Schema(description = "Free revisions granted because a drawing was late; already included in maxRevisions", example = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+        int lateBonusRevisions,
+
         @Schema(description = "Current commission lifecycle status", example = "PREVIEW_DELIVERED", requiredMode = Schema.RequiredMode.REQUIRED)
         CommissionStatus status,
 

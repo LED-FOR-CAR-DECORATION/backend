@@ -102,7 +102,7 @@ public class CommissionManagementController {
     @PreAuthorize("hasAnyRole('STAFF', 'MANAGER', 'ADMIN')")
     @Operation(
             summary = "List active designers for Commission assignment, best match first",
-            description = "Ordered by number of matching criteria, then by fewest unfinished commissions, then by name. Without page and size every designer is returned.")
+            description = "Ordered by skill points in the requested criteria, then by fewest unfinished commissions, then by on-time rate (no data ranks like 100%), then by name. Without page and size every designer is returned.")
     public ResponseEntity<ApiResponse<List<DesignerOptionResponse>>> listDesigners(
             @RequestParam(required = false) String search,
             @Parameter(description = "Criteria the commission needs; designers without them are listed last")
@@ -413,7 +413,7 @@ public class CommissionManagementController {
 
     @Operation(
             summary = "Assign a paid commission ticket to an internal Designer (CMS-13)",
-            description = "Allows assigned staff or manager/admin to assign a PAID commission to an active DESIGNER. Sets sla_due_at (+72h) and transitions status to IN_PROGRESS.",
+            description = "Allows assigned staff or manager/admin to assign a PAID commission to an active DESIGNER. Sets sla_due_at to the drawing deadline (+2 days) and transitions status to IN_PROGRESS.",
             security = @SecurityRequirement(name = "bearerAuth")
     )
     @ApiResponses({

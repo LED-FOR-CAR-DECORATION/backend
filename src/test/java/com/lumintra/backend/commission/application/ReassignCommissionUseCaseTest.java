@@ -1,5 +1,8 @@
 package com.lumintra.backend.commission.application;
 
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionDrawingDeadlineEntity;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
+import com.lumintra.backend.commission.application.service.CommissionDrawingDeadlineService;
 import com.lumintra.backend.commission.api.request.ReassignCommissionRequest;
 import com.lumintra.backend.commission.api.response.CommissionMessageResponse;
 import com.lumintra.backend.commission.api.response.ReassignCommissionResponse;
@@ -47,6 +50,7 @@ class ReassignCommissionUseCaseTest {
     private EmployeeDirectoryService directory;
     private CommissionMessageRepository messages;
     private CommissionChatBroadcastPort broadcast;
+    private final CommissionDrawingDeadlineRepository deadlines = mock(CommissionDrawingDeadlineRepository.class);
     private ReassignCommissionUseCase useCase;
 
     @BeforeEach
@@ -55,7 +59,8 @@ class ReassignCommissionUseCaseTest {
         directory = mock(EmployeeDirectoryService.class);
         messages = mock(CommissionMessageRepository.class);
         broadcast = mock(CommissionChatBroadcastPort.class);
-        useCase = new ReassignCommissionUseCase(commissions, directory, messages, new CommissionMessageMapper(), broadcast);
+        useCase = new ReassignCommissionUseCase(commissions, directory, messages, new CommissionMessageMapper(), broadcast,
+                new CommissionDrawingDeadlineService(deadlines, messages, new CommissionMessageMapper(), broadcast));
         when(commissions.save(any(CommissionRequestEntity.class))).thenAnswer(inv -> inv.getArgument(0));
         when(messages.save(any(CommissionMessageEntity.class))).thenAnswer(inv -> {
             CommissionMessageEntity message = inv.getArgument(0);
@@ -91,7 +96,7 @@ class ReassignCommissionUseCaseTest {
     // ---------------------------------------------------------------- designer, AC05 deadlines
 
     @Test
-    @DisplayName("AC05 [N]: new designer while IN_PROGRESS gets now + 72h and the overdue flag cleared")
+    @DisplayName("AC05 [N]: new designer while IN_PROGRESS gets 2 days to draw and the overdue flag cleared")
     void designerInProgressGetsFreshDraftDeadline() {
         CommissionRequestEntity entity = commission(CommissionStatus.IN_PROGRESS, 3L, 5L);
 
@@ -100,7 +105,7 @@ class ReassignCommissionUseCaseTest {
         assertThat(entity.getAssignedDesignerId()).isEqualTo(6L);
         assertThat(entity.getAssignedStaffId()).isEqualTo(3L);
         assertThat(entity.getStatus()).isEqualTo(CommissionStatus.IN_PROGRESS);
-        assertThat(entity.getSlaDueAt()).isCloseTo(Instant.now().plus(Duration.ofHours(72)), within(Duration.ofSeconds(5)));
+        assertThat(entity.getSlaDueAt()).isCloseTo(Instant.now().plus(Duration.ofDays(2)), within(Duration.ofSeconds(5)));
         assertThat(entity.isSlaOverdue()).isFalse();
         assertThat(response.assignedDesignerId()).isEqualTo(6L);
         assertThat(response.isSlaOverdue()).isFalse();
@@ -109,14 +114,33 @@ class ReassignCommissionUseCaseTest {
     }
 
     @Test
-    @DisplayName("AC05 [N]: new designer while INTERNAL_REVISION_REQUIRED also gets now + 72h")
+    @DisplayName("AC05 [N]: new designer while INTERNAL_REVISION_REQUIRED gets one day for the fix and no drawing deadline")
     void designerInRevisionRequiredGetsFreshDraftDeadline() {
         CommissionRequestEntity entity = commission(CommissionStatus.INTERNAL_REVISION_REQUIRED, 3L, 5L);
 
         useCase.execute(ID, request(null, 6L), 2L);
 
-        assertThat(entity.getSlaDueAt()).isCloseTo(Instant.now().plus(Duration.ofHours(72)), within(Duration.ofSeconds(5)));
+        assertThat(entity.getSlaDueAt()).isCloseTo(Instant.now().plus(Duration.ofHours(24)), within(Duration.ofSeconds(5)));
         assertThat(entity.isSlaOverdue()).isFalse();
+        verify(deadlines, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Late [N]: replacing a designer who already missed the deadline still flags them once, not the new one")
+    void lateDesignerIsFlaggedBeforeBeingReplaced() {
+        CommissionRequestEntity entity = commission(CommissionStatus.IN_PROGRESS, 3L, 5L);
+        CommissionDrawingDeadlineEntity missed = CommissionDrawingDeadlineEntity.open(ID, 5L, OLD_DEADLINE);
+        when(deadlines.findByCommissionIdAndSubmittedAtIsNullAndReleasedAtIsNull(ID)).thenReturn(Optional.of(missed));
+
+        useCase.execute(ID, request(null, 6L), 2L);
+
+        assertThat(missed.getLateAt()).isNotNull();
+        assertThat(missed.getReleasedAt()).isNotNull();
+        assertThat(entity.getLateBonusRevisions()).isEqualTo(1);
+        ArgumentCaptor<CommissionDrawingDeadlineEntity> opened = ArgumentCaptor.forClass(CommissionDrawingDeadlineEntity.class);
+        verify(deadlines, org.mockito.Mockito.atLeastOnce()).save(opened.capture());
+        assertThat(opened.getValue().getDesignerId()).isEqualTo(6L);
+        assertThat(opened.getValue().getLateAt()).isNull();
     }
 
     @Test

@@ -1,5 +1,8 @@
 package com.lumintra.backend.commission.application;
 
+import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionDrawingDeadlineEntity;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
+import com.lumintra.backend.commission.application.service.CommissionDrawingDeadlineService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
@@ -48,10 +51,12 @@ class InputRevisionEstimateUseCaseTest {
     private final CommissionChatBroadcastPort broadcast = mock(CommissionChatBroadcastPort.class);
     private final ObjectMapper json = new ObjectMapper();
     private final RevisionRequestFakes revisions = new RevisionRequestFakes();
+    private final CommissionDrawingDeadlineRepository deadlines = mock(CommissionDrawingDeadlineRepository.class);
     private final InputRevisionEstimateUseCase useCase = new InputRevisionEstimateUseCase(
             commissions,
             new CommissionRevisionEstimateService(
-                    commissions, revisions.repository, messages, new CommissionMessageMapper(), broadcast, json));
+                    commissions, revisions.repository, messages, new CommissionMessageMapper(), broadcast, json,
+                    new CommissionDrawingDeadlineService(deadlines, messages, new CommissionMessageMapper(), broadcast)));
 
     private CommissionRequestEntity commission;
     private CommissionRevisionRequestEntity revision;
@@ -89,6 +94,10 @@ class InputRevisionEstimateUseCaseTest {
         assertThat(designerDue).isCloseTo(before.plus(Duration.ofHours(36)), within(Duration.ofSeconds(5)));
         assertThat(commission.getStatus()).isEqualTo(CommissionStatus.IN_PROGRESS);
         assertThat(commission.isSlaOverdue()).isFalse();
+        var deadline = ArgumentCaptor.forClass(CommissionDrawingDeadlineEntity.class);
+        verify(deadlines).save(deadline.capture());
+        assertThat(deadline.getValue().getDueAt()).isEqualTo(designerDue);
+        assertThat(deadline.getValue().getDesignerId()).isEqualTo(5L);
 
         assertThat(revision.getStatus()).isEqualTo(CommissionRevisionRequestStatus.IN_PROGRESS);
         assertThat(revision.getEstimatedHours()).isEqualTo(36);
