@@ -21,7 +21,8 @@ public record CreatedStoreProductResponse(
         ProductStatus status,
         List<Long> tagIds,
         Long characterVersionId,
-        LedDetails ledDetails) {
+        LedDetails ledDetails,
+        String reviewVideoUrl) {
 
     public record LedDetails(
             Long modelId, String modelName, Map<String, Object> spec, Long stockQuantity) {}

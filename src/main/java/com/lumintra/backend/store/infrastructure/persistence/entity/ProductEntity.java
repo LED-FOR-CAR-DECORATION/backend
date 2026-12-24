@@ -48,6 +48,9 @@ public class ProductEntity {
     @Column(name = "gallery_urls")
     private List<String> galleryUrls = new ArrayList<>();
 
+    @Column(name = "review_video_url", length = 100)
+    private String reviewVideoUrl;
+
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 

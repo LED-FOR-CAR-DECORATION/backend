@@ -9,6 +9,7 @@ import com.lumintra.backend.iam.domain.service.TokenBlacklistService;
 import com.lumintra.backend.iam.infrastructure.security.JwtTokenProvider;
 import com.lumintra.backend.shared.exception.GlobalExceptionHandler;
 import com.lumintra.backend.shared.exception.store.ProductNotFoundException;
+import com.lumintra.backend.shared.exception.store.ReviewVideoNotAllowedException;
 import com.lumintra.backend.shared.exception.store.StoreProductTagNotFoundException;
 import com.lumintra.backend.shared.security.JwtAuthenticationFilter;
 import com.lumintra.backend.shared.security.SecurityConfig;
@@ -55,7 +56,8 @@ class UpdateStoreProductControllerTest {
                                 null,
                                 List.of(),
                                 ProductStatus.PUBLISHED,
-                                List.of()));
+                                List.of(),
+                                null));
         for (String role : List.of("MANAGER", "ADMIN")) {
             mvc.perform(
                             put(PATH)
@@ -82,7 +84,8 @@ class UpdateStoreProductControllerTest {
 
     @Test
     void rejectsInvalidPriceTagsAndGallery() throws Exception {
-        for (String ending : List.of(":-1}", ":0,\"tagIds\":[0]}", ":0,\"galleryUrls\":[null]}")) {
+        for (String ending : List.of(":-1}", ":0,\"tagIds\":[0]}", ":0,\"galleryUrls\":[null]}",
+                ":0,\"reviewVideoUrl\":\"https://vimeo.com/123456789\"}")) {
             mvc.perform(
                             put(PATH)
                                     .with(user("1").roles("ADMIN"))
@@ -91,6 +94,18 @@ class UpdateStoreProductControllerTest {
                     .andExpect(status().isBadRequest());
         }
         verifyNoInteractions(useCase);
+    }
+
+    @Test
+    void mapsReviewVideoOnNonLedTo400() throws Exception {
+        when(useCase.execute(eq(42L), any())).thenThrow(new ReviewVideoNotAllowedException());
+        mvc.perform(
+                        put(PATH)
+                                .with(user("1").roles("ADMIN"))
+                                .contentType("application/json")
+                                .content(BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REVIEW_VIDEO_NOT_ALLOWED"));
     }
 
     @Test

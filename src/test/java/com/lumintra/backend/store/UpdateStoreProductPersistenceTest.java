@@ -9,6 +9,7 @@ import com.lumintra.backend.commerce.domain.model.OrderType;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderEntity;
 import com.lumintra.backend.commerce.infrastructure.persistence.entity.OrderItemEntity;
 import com.lumintra.backend.shared.exception.store.ProductNotFoundException;
+import com.lumintra.backend.shared.exception.store.ReviewVideoNotAllowedException;
 import com.lumintra.backend.shared.exception.store.StoreProductTagNotFoundException;
 import com.lumintra.backend.store.api.request.UpdateStoreProductRequest;
 import com.lumintra.backend.store.application.UpdateStoreProductUseCase;
@@ -91,7 +92,8 @@ class UpdateStoreProductPersistenceTest {
                                 "New description",
                                 "https://example.com/thumb.png",
                                 List.of("https://example.com/gallery.png"),
-                                List.of(replacementId, replacementId)));
+                                List.of(replacementId, replacementId),
+                                null));
         em.flush();
         em.clear();
 
@@ -144,6 +146,37 @@ class UpdateStoreProductPersistenceTest {
         verifyNoInteractions(cacheEvictor);
     }
 
+    @Test
+    void keepsReplacesAndClearsReviewVideoOfLed() {
+        var led = ProductEntity.create("LED", ProductType.LED, BigDecimal.TEN, null, null, List.of(),
+                ProductStatus.PUBLISHED, new HashSet<>());
+        em.persist(led);
+        long id = led.getProductId();
+
+        assertThat(useCase.execute(id, videoRequest("https://youtu.be/3AVt0jK6KXk")).reviewVideoUrl())
+                .isEqualTo("https://www.youtube.com/watch?v=3AVt0jK6KXk");
+        assertThat(useCase.execute(id, videoRequest(null)).reviewVideoUrl())
+                .isEqualTo("https://www.youtube.com/watch?v=3AVt0jK6KXk");
+        em.flush();
+        em.clear();
+        assertThat(em.find(ProductEntity.class, id).getReviewVideoUrl())
+                .isEqualTo("https://www.youtube.com/watch?v=3AVt0jK6KXk");
+        assertThat(useCase.execute(id, videoRequest("")).reviewVideoUrl()).isNull();
+    }
+
+    @Test
+    void rejectsReviewVideoOnNonLed() {
+        long id = insertProduct(ProductStatus.PUBLISHED, Set.of()).getProductId();
+
+        assertThatThrownBy(() -> useCase.execute(id, videoRequest("https://youtu.be/3AVt0jK6KXk")))
+                .isInstanceOf(ReviewVideoNotAllowedException.class);
+        assertThat(useCase.execute(id, videoRequest("")).reviewVideoUrl()).isNull();
+    }
+
+    private static UpdateStoreProductRequest videoRequest(String url) {
+        return new UpdateStoreProductRequest("LED", BigDecimal.TEN, null, null, null, null, url);
+    }
+
     private ProductEntity insertProduct(ProductStatus status, Set<TagEntity> tags) {
         var product =
                 ProductEntity.create(
@@ -160,6 +193,6 @@ class UpdateStoreProductPersistenceTest {
     }
 
     private UpdateStoreProductRequest request(List<Long> tagIds) {
-        return new UpdateStoreProductRequest("Updated", BigDecimal.ZERO, null, null, null, tagIds);
+        return new UpdateStoreProductRequest("Updated", BigDecimal.ZERO, null, null, null, tagIds, null);
     }
 }

@@ -2,6 +2,7 @@ package com.lumintra.backend.store.api.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.lumintra.backend.store.domain.model.ProductType;
+import com.lumintra.backend.store.domain.model.YoutubeVideoLink;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -25,7 +26,16 @@ public record CreateStoreProductRequest(
         List<@NotNull @Positive Long> tagIds,
         @Positive Long characterVersionId,
         @Valid LedDetails ledDetails,
-        @Positive Long ledModelId) {
+        @Positive Long ledModelId,
+        @Schema(
+                        description =
+                                "YouTube review video, LED products only",
+                        example = "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+                @Size(max = 500)
+                @Pattern(
+                        regexp = YoutubeVideoLink.OPTIONAL_LINK_REGEX,
+                        message = "reviewVideoUrl must be a YouTube video link")
+                String reviewVideoUrl) {
 
     public CreateStoreProductRequest(
             String productName,
@@ -47,11 +57,13 @@ public record CreateStoreProductRequest(
                 tagIds,
                 characterVersionId,
                 ledDetails,
+                null,
                 null);
     }
 
     public CreateStoreProductRequest {
         productName = productName == null ? null : productName.strip();
+        reviewVideoUrl = reviewVideoUrl == null ? null : reviewVideoUrl.strip();
     }
 
     @JsonIgnore
@@ -76,6 +88,15 @@ public record CreateStoreProductRequest(
                         + " then link it with ledModelId.")
     public boolean isLedModelCreatedWithFirmware() {
         return productType != ProductType.LED || ledDetails == null;
+    }
+
+    @JsonIgnore
+    @AssertTrue(message = "reviewVideoUrl is only accepted for LED products.")
+    public boolean isReviewVideoAllowed() {
+        return productType == null
+                || productType == ProductType.LED
+                || reviewVideoUrl == null
+                || reviewVideoUrl.isEmpty();
     }
 
     @Schema(description = "No longer accepted; use ledModelId", deprecated = true)

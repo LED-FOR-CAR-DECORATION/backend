@@ -15,4 +15,5 @@ public record UpdatedStoreProductResponse(
         String thumbnailUrl,
         List<String> galleryUrls,
         ProductStatus status,
-        List<Long> tagIds) {}
+        List<Long> tagIds,
+        String reviewVideoUrl) {}

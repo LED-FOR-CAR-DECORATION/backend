@@ -42,6 +42,10 @@ public record ProductDetailResponse(
         @Schema(description = "Supplementary gallery slider image URLs", requiredMode = Schema.RequiredMode.REQUIRED)
         List<String> galleryUrls,
 
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(description = "YouTube review video of an LED product", example = "https://www.youtube.com/watch?v=dQw4w9WgXcQ", nullable = true, requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+        String reviewVideoUrl,
+
         @Schema(description = "Assigned catalog category tags", requiredMode = Schema.RequiredMode.REQUIRED)
         List<TagItem> tags,
 

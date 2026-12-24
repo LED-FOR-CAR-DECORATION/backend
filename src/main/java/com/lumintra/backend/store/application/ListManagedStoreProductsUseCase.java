@@ -133,6 +133,7 @@ public class ListManagedStoreProductsUseCase {
                 .galleryUrls(entity.getGalleryUrls() != null
                         ? List.copyOf(entity.getGalleryUrls())
                         : Collections.emptyList())
+                .reviewVideoUrl(entity.getReviewVideoUrl())
                 .tags(productMapper.toTagItemList(entity.getTags()))
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
