@@ -138,7 +138,7 @@ class CreateStoreProductIntegrationTest {
                                     useCase.execute(new CreateStoreProductRequest(
                                             "Product", ProductType.LED, BigDecimal.ZERO, null, null, null,
                                             List.of(tag.getTagId(), tag.getTagId()), null, null,
-                                            existing.getModelId()));
+                                            existing.getModelId(), null));
 
                             em.flush();
                             em.clear();
@@ -265,7 +265,8 @@ class CreateStoreProductIntegrationTest {
                                     null,
                                     null,
                                     null,
-                                    modelId));
+                                    modelId,
+                                    " https://youtu.be/3AVt0jK6KXk?t=5 "));
                             em.flush();
                             em.clear();
 
@@ -276,6 +277,9 @@ class CreateStoreProductIntegrationTest {
                                     .get()
                                     .extracting(LedModelEntity::getModelId)
                                     .isEqualTo(modelId);
+                            assertThat(result.reviewVideoUrl()).isEqualTo("https://www.youtube.com/watch?v=3AVt0jK6KXk");
+                            assertThat(em.find(ProductEntity.class, result.productId()).getReviewVideoUrl())
+                                    .isEqualTo("https://www.youtube.com/watch?v=3AVt0jK6KXk");
                             assertThat(result.ledDetails()).isNotNull();
                             assertThat(result.ledDetails().modelId()).isEqualTo(modelId);
                             assertThat(result.ledDetails().stockQuantity()).isEqualTo(25L);
@@ -290,7 +294,8 @@ class CreateStoreProductIntegrationTest {
                                     null,
                                     null,
                                     null,
-                                    modelId)))
+                                    modelId,
+                                    null)))
                                     .isInstanceOfSatisfying(
                                             StoreProductReferenceException.class,
                                             ex -> assertThat(ex.getReason())
@@ -312,7 +317,8 @@ class CreateStoreProductIntegrationTest {
                 null,
                 null,
                 null,
-                Long.MAX_VALUE)))
+                Long.MAX_VALUE,
+                null)))
                 .isInstanceOfSatisfying(
                         StoreProductReferenceException.class,
                         ex -> assertThat(ex.getReason()).isEqualTo(Reason.LED_MODEL_NOT_FOUND));

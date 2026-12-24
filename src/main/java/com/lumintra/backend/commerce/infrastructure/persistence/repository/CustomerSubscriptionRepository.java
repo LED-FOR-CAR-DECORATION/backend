@@ -53,4 +53,11 @@ public interface CustomerSubscriptionRepository extends JpaRepository<CustomerSu
             @Param("customerId") Long customerId,
             @Param("orderItemIds") Collection<Long> orderItemIds,
             @Param("updatedAt") Instant updatedAt);
+
+    /** Bootstrap data only: {@code activated_at} is not updatable through the entity. */
+    @Modifying
+    @Query(value = "UPDATE customer_subscription SET activated_at = :activatedAt WHERE subscription_id = :subscriptionId",
+            nativeQuery = true)
+    int updateActivatedAtForSeed(
+            @Param("subscriptionId") Long subscriptionId, @Param("activatedAt") Instant activatedAt);
 }

@@ -2,8 +2,12 @@ package com.lumintra.backend.commission.infrastructure.persistence.repository;
 
 import com.lumintra.backend.commission.domain.model.CommissionSubmissionStatus;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionSubmissionEntity;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -28,4 +32,9 @@ public interface CommissionSubmissionRepository extends JpaRepository<Commission
     Optional<CommissionSubmissionEntity> findTopByCommissionIdAndStatusOrderByVersionNumberDesc(
             Long commissionId,
             CommissionSubmissionStatus status);
+
+    /** Bootstrap data only: {@code created_at} is not updatable through the entity. */
+    @Modifying
+    @Query(value = "UPDATE commission_submission SET created_at = :createdAt WHERE submission_id = :submissionId", nativeQuery = true)
+    int updateCreatedAtForSeed(@Param("submissionId") Long submissionId, @Param("createdAt") Instant createdAt);
 }

@@ -20,6 +20,7 @@ import com.lumintra.backend.shared.exception.store.InvalidPriceRangeException;
 import com.lumintra.backend.shared.exception.store.ProductNotFoundException;
 import com.lumintra.backend.shared.exception.store.ProductNotPurchasedException;
 import com.lumintra.backend.shared.exception.store.ProductReviewNotFoundException;
+import com.lumintra.backend.shared.exception.store.ReviewVideoNotAllowedException;
 import com.lumintra.backend.shared.exception.store.StoreProductReferenceException;
 import com.lumintra.backend.shared.exception.store.StoreProductTagNotFoundException;
 import com.lumintra.backend.shared.exception.store.TagAlreadyExistsException;
@@ -161,6 +162,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(StoreProductTagNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleStoreProductTagNotFound(StoreProductTagNotFoundException ex) {
         return buildErrorResponse("TAG_NOT_FOUND", ex.getMessage(), HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(ReviewVideoNotAllowedException.class)
+    public ResponseEntity<ErrorResponse> handleReviewVideoNotAllowed(ReviewVideoNotAllowedException ex) {
+        return buildErrorResponse("REVIEW_VIDEO_NOT_ALLOWED", ex.getMessage(), HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(TagAlreadyExistsException.class)

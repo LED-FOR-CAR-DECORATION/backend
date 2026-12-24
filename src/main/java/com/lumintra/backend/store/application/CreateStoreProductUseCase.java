@@ -8,6 +8,7 @@ import com.lumintra.backend.store.api.request.CreateStoreProductRequest;
 import com.lumintra.backend.store.api.response.CreatedStoreProductResponse;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
+import com.lumintra.backend.store.domain.model.YoutubeVideoLink;
 import com.lumintra.backend.store.infrastructure.persistence.entity.ProductEntity;
 import com.lumintra.backend.store.infrastructure.persistence.entity.TagEntity;
 import com.lumintra.backend.store.infrastructure.persistence.repository.ProductRepository;
@@ -54,8 +55,7 @@ public class CreateStoreProductUseCase {
             throw new StoreProductReferenceException(
                     Reason.TAG_NOT_FOUND, "One or more tags were not found.");
         }
-        var product =
-                products.save(
+        var draft =
                         ProductEntity.create(
                                 request.productName(),
                                 request.productType(),
@@ -64,7 +64,9 @@ public class CreateStoreProductUseCase {
                                 request.thumbnailUrl(),
                                 request.galleryUrls(),
                                 ProductStatus.UNPUBLISHED,
-                                new HashSet<>(selectedTags)));
+                                new HashSet<>(selectedTags));
+        draft.setReviewVideoUrl(YoutubeVideoLink.normalize(request.reviewVideoUrl()));
+        var product = products.save(draft);
 
         CreatedStoreProductResponse.LedDetails createdLed = null;
         if (product.getProductType() == ProductType.CHARACTER) {
@@ -95,6 +97,7 @@ public class CreateStoreProductUseCase {
                 product.getStatus(),
                 ids,
                 request.characterVersionId(),
-                createdLed);
+                createdLed,
+                product.getReviewVideoUrl());
     }
 }

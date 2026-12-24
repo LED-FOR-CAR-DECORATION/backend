@@ -26,6 +26,7 @@ import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
 import com.lumintra.backend.store.domain.service.BundleLookupService;
 import com.lumintra.backend.store.domain.service.ProductLookupService;
+import com.lumintra.backend.store.domain.service.SubscriptionLookupService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -87,6 +88,9 @@ class CommerceDataSeederTest {
 
     @Mock
     private BundleLookupService bundleLookupService;
+
+    @Mock
+    private SubscriptionLookupService subscriptionLookupService;
 
     @Mock
     private ApplicationArguments applicationArguments;
@@ -239,7 +243,7 @@ class CommerceDataSeederTest {
         );
 
         // Verify payments: 13 transactions
-        verify(paymentTransactionRepository, times(13)).save(paymentCaptor.capture());
+        verify(paymentTransactionRepository, times(13)).saveAndFlush(paymentCaptor.capture());
         List<PaymentTransactionEntity> payments = paymentCaptor.getAllValues();
         assertThat(payments).hasSize(13);
         assertThat(payments.get(0).getTransactionCode()).isEqualTo("LMTORD100SEED0001");
@@ -247,7 +251,7 @@ class CommerceDataSeederTest {
         assertThat(payments.get(1).getTransactionCode()).isEqualTo("LMTORD100SEED0002");
         assertThat(payments.get(1).getStatus()).isEqualTo(PaymentStatus.SUCCESS);
         assertThat(payments.get(7).getTransactionCode()).isEqualTo("LMTORD100SEED0008");
-        assertThat(payments.get(7).getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(payments.get(7).getStatus()).isEqualTo(PaymentStatus.EXPIRED);
         assertThat(payments.get(9).getTransactionCode()).isEqualTo("LMTORD100SEED0010");
         assertThat(payments.get(9).getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(payments.get(10).getTransactionCode()).isEqualTo("LMTORD100SEED0011");
@@ -263,7 +267,7 @@ class CommerceDataSeederTest {
                 assertThat(item.getProductId()).isIn(101L, 202L));
 
         // Verify digital ownership and subscription reference real seeded entities
-        verify(customerSubscriptionRepository).save(subscriptionCaptor.capture());
+        verify(customerSubscriptionRepository).saveAndFlush(subscriptionCaptor.capture());
         assertThat(subscriptionCaptor.getValue().getProductId()).isEqualTo(303L);
         verify(ownedCharacterRepository, org.mockito.Mockito.atLeastOnce()).save(ownedCharacterCaptor.capture());
         assertThat(ownedCharacterCaptor.getAllValues())
@@ -321,8 +325,8 @@ class CommerceDataSeederTest {
 
         verify(orderRepository, never()).save(any(OrderEntity.class));
         verify(orderDeliveryRepository, never()).save(any(OrderDeliveryEntity.class));
-        verify(paymentTransactionRepository, never()).save(any(PaymentTransactionEntity.class));
-        verify(customerSubscriptionRepository, never()).save(any(CustomerSubscriptionEntity.class));
+        verify(paymentTransactionRepository, never()).saveAndFlush(any(PaymentTransactionEntity.class));
+        verify(customerSubscriptionRepository, never()).saveAndFlush(any(CustomerSubscriptionEntity.class));
         verify(ownedCharacterRepository, never()).save(any(OwnedCharacterEntity.class));
     }
 
@@ -467,7 +471,7 @@ class CommerceDataSeederTest {
         verify(orderItemRepository, times(1)).save(orderItemCaptor.capture());
         assertThat(orderItemCaptor.getValue().getProductId()).isEqualTo(101L);
 
-        verify(paymentTransactionRepository, times(1)).save(paymentCaptor.capture());
+        verify(paymentTransactionRepository, times(1)).saveAndFlush(paymentCaptor.capture());
         PaymentTransactionEntity seededPayment = paymentCaptor.getValue();
         assertThat(seededPayment.getTransactionCode()).isEqualTo("LMTORD111SEED0011");
         assertThat(seededPayment.getAmount()).isEqualByComparingTo("10000.00");
@@ -636,7 +640,8 @@ class CommerceDataSeederTest {
 
         java.time.ZoneId vnZone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
         java.time.LocalDate todayVn = java.time.LocalDate.now(vnZone);
-        java.time.YearMonth decYm = java.time.YearMonth.of(todayVn.getYear(), 12);
+        java.time.YearMonth decYm = java.time.YearMonth.of(
+                todayVn.getMonthValue() == 12 ? todayVn.getYear() : todayVn.getYear() - 1, 12);
         int maxDay = todayVn.getMonthValue() == 12 ? todayVn.getDayOfMonth() : decYm.lengthOfMonth();
 
         verify(orderRepository, times(maxDay * 2)).save(orderCaptor.capture());

@@ -1,5 +1,6 @@
 package com.lumintra.backend.commerce.infrastructure.bootstrap;
 
+import com.lumintra.backend.character.domain.model.CharacterVersionSnapshot;
 import com.lumintra.backend.character.domain.service.CharacterLookupService;
 import com.lumintra.backend.commerce.domain.model.DeliveryStatus;
 import com.lumintra.backend.commerce.domain.model.OrderStatus;
@@ -26,8 +27,10 @@ import com.lumintra.backend.store.domain.model.BundleSnapshot;
 import com.lumintra.backend.store.domain.model.ProductSnapshot;
 import com.lumintra.backend.store.domain.model.ProductStatus;
 import com.lumintra.backend.store.domain.model.ProductType;
+import com.lumintra.backend.store.domain.model.SubscriptionDetailSnapshot;
 import com.lumintra.backend.store.domain.service.BundleLookupService;
 import com.lumintra.backend.store.domain.service.ProductLookupService;
+import com.lumintra.backend.store.domain.service.SubscriptionLookupService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +42,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -51,6 +55,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 @Order(3)
@@ -68,6 +73,8 @@ public class CommerceDataSeeder implements ApplicationRunner {
     private static final String DASHBOARD_SALES_SEED_MARKER_SUFFIX = "SALES001";
     private static final String DECEMBER_DAILY_SEED_MARKER_SUFFIX = "DEC26D01";
     private static final ZoneId REPORTING_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    /** Same payment window as a real checkout, so a seeded order always expires 15 minutes after it was placed. */
+    private static final Duration PAYMENT_WINDOW = Duration.ofMinutes(15);
     private static final String LEGACY_SEED_TRACKING_URL_PREFIX = "https://ahamove.com/tracking/";
     private static final String AHAMOVE_TRACKING_URL_PREFIX = "https://expressstg.ahamove.com/s/";
 
@@ -85,6 +92,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
     private final ProductLookupService productLookupService;
     private final CharacterLookupService characterLookupService;
     private final BundleLookupService bundleLookupService;
+    private final SubscriptionLookupService subscriptionLookupService;
 
     @Value("${app.seed.test-customer-email:customer123@gmail.com}")
     private String customerEmail;
@@ -112,8 +120,11 @@ public class CommerceDataSeeder implements ApplicationRunner {
         seedOrders(customerId, customer, products);
         seedWebhookTestOrder(customerId, customer, products);
         seedWarrantyAndAdditionalOrders(customerId, customer, products);
-        seedDashboardSalesHistory(customer, products);
-        seedDecemberDailyOrders(customer, products);
+        // One map for both histories: a customer never buys the same digital product twice.
+        Map<Long, Set<Long>> usedDigitalByCustomer =
+                buildUsedDigitalByCustomer(customer, resolveSalesCustomerPool(customer), products);
+        seedDashboardSalesHistory(customer, products, usedDigitalByCustomer);
+        seedDecemberDailyOrders(customer, products, usedDigitalByCustomer);
         normalizeLegacySeedTrackingUrls();
         seedSubscriptionAndOwnership(customerId, products);
 
@@ -262,7 +273,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 OrderType.PHYSICAL,
                 OrderStatus.PENDING_PAYMENT,
                 products.physicalPrice(),
-                now.plus(15, ChronoUnit.MINUTES),
+                now,
                 products.physicalId(),
                 1,
                 products.physicalPrice(),
@@ -289,7 +300,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 OrderType.PHYSICAL,
                 OrderStatus.PROCESSING,
                 procTotal,
-                now.minus(1, ChronoUnit.HOURS),
+                now.minus(2, ChronoUnit.HOURS),
                 products.physicalId(),
                 2,
                 products.physicalPrice(),
@@ -305,7 +316,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 new PaymentSeed(
                         "SEED0002",
                         PaymentStatus.SUCCESS,
-                        now.minus(2, ChronoUnit.HOURS)
+                        now.minus(2, ChronoUnit.HOURS).plus(5, ChronoUnit.MINUTES)
                 )
         );
 
@@ -320,7 +331,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 now.minus(1, ChronoUnit.DAYS),
                 List.of(
                         new ItemSeed(products.physicalId(), 1, products.physicalPrice()),
-                        new ItemSeed(order3Char.productId(), 1, order3Char.basePrice(), true)
+                        new ItemSeed(order3Char.productId(), 1, order3Char.basePrice(), ProductType.CHARACTER)
                 ),
                 new ShippingSeed(
                         "Lê Văn C",
@@ -334,7 +345,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 new PaymentSeed(
                         "SEED0003",
                         PaymentStatus.SUCCESS,
-                        now.minus(1, ChronoUnit.DAYS)
+                        now.minus(1, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES)
                 )
         );
 
@@ -364,7 +375,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 new PaymentSeed(
                         "SEED0004",
                         PaymentStatus.SUCCESS,
-                        now.minus(2, ChronoUnit.DAYS)
+                        now.minus(2, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES)
                 )
         );
 
@@ -394,7 +405,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 new PaymentSeed(
                         "SEED0005",
                         PaymentStatus.SUCCESS,
-                        now.minus(3, ChronoUnit.DAYS)
+                        now.minus(3, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES)
                 )
         );
 
@@ -424,7 +435,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 new PaymentSeed(
                         "SEED0006",
                         PaymentStatus.SUCCESS,
-                        now.minus(4, ChronoUnit.DAYS)
+                        now.minus(4, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES)
                 )
         );
 
@@ -446,15 +457,15 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         new BigDecimal("106.6882000"),
                         DeliveryStatus.DELIVERED,
                         "AHA-LMT-TRACK-COMP-01",
-                        null,
-                        null,
+                        AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-TRACK-COMP-01",
+                        new BigDecimal("25000.00"),
                         null,
                         now.minus(2, ChronoUnit.DAYS)
                 ),
                 new PaymentSeed(
                         "SEED0007",
                         PaymentStatus.SUCCESS,
-                        now.minus(5, ChronoUnit.DAYS)
+                        now.minus(5, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES)
                 )
         );
 
@@ -479,7 +490,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 ),
                 new PaymentSeed(
                         "SEED0008",
-                        PaymentStatus.FAILED,
+                        PaymentStatus.EXPIRED,
                         null
                 )
         );
@@ -492,12 +503,12 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 OrderStatus.COMPLETED,
                 order9Char.basePrice(),
                 now.minus(7, ChronoUnit.DAYS),
-                List.of(new ItemSeed(order9Char.productId(), 1, order9Char.basePrice(), true)),
+                List.of(new ItemSeed(order9Char.productId(), 1, order9Char.basePrice(), ProductType.CHARACTER)),
                 null, // No delivery record for digital goods
                 new PaymentSeed(
                         "SEED0009",
                         PaymentStatus.SUCCESS,
-                        now.minus(7, ChronoUnit.DAYS)
+                        now.minus(7, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES)
                 )
         );
 
@@ -507,7 +518,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 OrderType.PHYSICAL,
                 OrderStatus.PENDING_PAYMENT,
                 products.physicalPrice(),
-                now.minus(2, ChronoUnit.HOURS),
+                now.minus(2, ChronoUnit.HOURS).minus(PAYMENT_WINDOW),
                 products.physicalId(),
                 1,
                 products.physicalPrice(),
@@ -548,7 +559,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 OrderType.PHYSICAL,
                 OrderStatus.PENDING_PAYMENT,
                 WEBHOOK_TEST_ORDER_AMOUNT,
-                now.plus(15, ChronoUnit.MINUTES),
+                now,
                 products.physicalId(),
                 1,
                 WEBHOOK_TEST_ORDER_AMOUNT,
@@ -602,7 +613,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 now.minus(12, ChronoUnit.DAYS),
                 List.of(
                         new ItemSeed(products.physicalId(), 1, products.physicalPrice()),
-                        new ItemSeed(order12Char.productId(), 1, order12Char.basePrice(), true)
+                        new ItemSeed(order12Char.productId(), 1, order12Char.basePrice(), ProductType.CHARACTER)
                 ),
                 new ShippingSeed(
                         primaryName,
@@ -617,7 +628,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         null,
                         now.minus(10, ChronoUnit.DAYS)
                 ),
-                new PaymentSeed("SEED0012", PaymentStatus.SUCCESS, now.minus(12, ChronoUnit.DAYS))
+                new PaymentSeed("SEED0012", PaymentStatus.SUCCESS, now.minus(12, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES))
         );
         seededOrders++;
 
@@ -644,7 +655,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         null,
                         now.minus(200, ChronoUnit.DAYS)
                 ),
-                new PaymentSeed("SEED0013", PaymentStatus.SUCCESS, now.minus(202, ChronoUnit.DAYS))
+                new PaymentSeed("SEED0013", PaymentStatus.SUCCESS, now.minus(202, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES))
         );
         seededOrders++;
 
@@ -674,7 +685,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                             null,
                             now.minus(15, ChronoUnit.DAYS)
                     ),
-                    new PaymentSeed("SEED0014", PaymentStatus.SUCCESS, now.minus(17, ChronoUnit.DAYS))
+                    new PaymentSeed("SEED0014", PaymentStatus.SUCCESS, now.minus(17, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES))
             );
             seededOrders++;
 
@@ -689,7 +700,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                     now.minus(27, ChronoUnit.DAYS),
                     List.of(
                             new ItemSeed(products.secondaryPhysicalId(), 1, products.secondaryPhysicalPrice()),
-                            new ItemSeed(c2OrderChar.productId(), 1, c2OrderChar.basePrice(), true)
+                            new ItemSeed(c2OrderChar.productId(), 1, c2OrderChar.basePrice(), ProductType.CHARACTER)
                     ),
                     new ShippingSeed(
                             customer2.fullName(),
@@ -704,7 +715,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                             null,
                             now.minus(25, ChronoUnit.DAYS)
                     ),
-                    new PaymentSeed("SEED0015", PaymentStatus.SUCCESS, now.minus(27, ChronoUnit.DAYS))
+                    new PaymentSeed("SEED0015", PaymentStatus.SUCCESS, now.minus(27, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES))
             );
             seededOrders++;
         }
@@ -736,7 +747,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                             null,
                             now.minus(40, ChronoUnit.DAYS)
                     ),
-                    new PaymentSeed("SEED0016", PaymentStatus.SUCCESS, now.minus(42, ChronoUnit.DAYS))
+                    new PaymentSeed("SEED0016", PaymentStatus.SUCCESS, now.minus(42, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES))
             );
             seededOrders++;
         }
@@ -767,7 +778,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                             null,
                             now.minus(12, ChronoUnit.DAYS)
                     ),
-                    new PaymentSeed("SEED0017", PaymentStatus.SUCCESS, now.minus(14, ChronoUnit.DAYS))
+                    new PaymentSeed("SEED0017", PaymentStatus.SUCCESS, now.minus(14, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES))
             );
             seededOrders++;
 
@@ -794,7 +805,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                             null,
                             now.minus(7, ChronoUnit.DAYS)
                     ),
-                    new PaymentSeed("SEED0018", PaymentStatus.SUCCESS, now.minus(9, ChronoUnit.DAYS))
+                    new PaymentSeed("SEED0018", PaymentStatus.SUCCESS, now.minus(9, ChronoUnit.DAYS).plus(5, ChronoUnit.MINUTES))
             );
             seededOrders++;
         }
@@ -815,7 +826,8 @@ public class CommerceDataSeeder implements ApplicationRunner {
 
     private void seedDashboardSalesHistory(
             CustomerProfileSnapshot primaryCustomer,
-            ProductSeedContext products) {
+            ProductSeedContext products,
+            Map<Long, Set<Long>> usedDigitalByCustomer) {
         if (paymentTransactionRepository.existsByTransactionCodeEndingWith(DASHBOARD_SALES_SEED_MARKER_SUFFIX)) {
             log.info("Dashboard multi-month sales history already seeded [marker=*{}]. Skipping.",
                     DASHBOARD_SALES_SEED_MARKER_SUFFIX);
@@ -842,55 +854,52 @@ public class CommerceDataSeeder implements ApplicationRunner {
         ProductSnapshot sub0 = pickAt(subs, 0);
         ProductSnapshot sub1 = subs.size() > 1 ? subs.get(1) : sub0;
 
-        // Track digital/bundle products already bought per customer so no customer ever buys duplicates.
-        Map<Long, Set<Long>> usedDigitalByCustomer = buildUsedDigitalByCustomer(primaryCustomer, customerPool, products);
-
         int seq = 1;
 
         // ==================== CURRENT MONTH (8 orders, distributed up to today for MTD) ====================
         // Order 1: Primary LED + 1 unique character (MIXED)
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 0),
-                resolveCurrentMonthInstant(today, 0.12, 9), OrderType.MIXED,
+                resolveCurrentMonthInstant(today, 0.12, 9),
                 buildSalesItems(pickCustomer(customerPool, 0), usedDigitalByCustomer, led0,
                         item(led0, 2),
                         uniqueDigitalItem(pickCustomer(customerPool, 0), chars, 7, usedDigitalByCustomer)));
         // Order 2: Multiple distinct characters qty=1 (DIGITAL)
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 1),
-                resolveCurrentMonthInstant(today, 0.24, 11), OrderType.DIGITAL,
+                resolveCurrentMonthInstant(today, 0.24, 11),
                 buildSalesItems(pickCustomer(customerPool, 1), usedDigitalByCustomer, led0,
                         uniqueDigitalItem(pickCustomer(customerPool, 1), chars, 0, usedDigitalByCustomer),
                         uniqueDigitalItem(pickCustomer(customerPool, 1), chars, 3, usedDigitalByCustomer)));
         // Order 3: Bundle + unique character qty=1 (MIXED)
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 2),
-                resolveCurrentMonthInstant(today, 0.36, 14), OrderType.MIXED,
+                resolveCurrentMonthInstant(today, 0.36, 14),
                 buildSalesItems(pickCustomer(customerPool, 2), usedDigitalByCustomer, led1,
                         uniqueSingleProduct(pickCustomer(customerPool, 2), bundle0, usedDigitalByCustomer, led1),
                         uniqueDigitalItem(pickCustomer(customerPool, 2), chars, 5, usedDigitalByCustomer)));
         // Order 4: Secondary LED (PHYSICAL)
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 3),
-                resolveCurrentMonthInstant(today, 0.48, 10), OrderType.PHYSICAL,
+                resolveCurrentMonthInstant(today, 0.48, 10),
                 buildItems(item(led1, 2)));
         // Order 5: Subscription qty=1 + unique characters qty=1 (DIGITAL)
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 1),
-                resolveCurrentMonthInstant(today, 0.60, 15), OrderType.DIGITAL,
+                resolveCurrentMonthInstant(today, 0.60, 15),
                 buildSalesItems(pickCustomer(customerPool, 1), usedDigitalByCustomer, led0,
                         uniqueSingleProduct(pickCustomer(customerPool, 1), sub0, usedDigitalByCustomer, null),
                         uniqueDigitalItem(pickCustomer(customerPool, 1), chars, 6, usedDigitalByCustomer),
                         uniqueDigitalItem(pickCustomer(customerPool, 1), chars, 7, usedDigitalByCustomer)));
         // Order 6: Primary LED + unique characters qty=1 (MIXED)
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 2),
-                resolveCurrentMonthInstant(today, 0.72, 16), OrderType.MIXED,
+                resolveCurrentMonthInstant(today, 0.72, 16),
                 buildSalesItems(pickCustomer(customerPool, 2), usedDigitalByCustomer, led0,
                         item(led0, 1),
                         uniqueDigitalItem(pickCustomer(customerPool, 2), chars, 1, usedDigitalByCustomer),
                         uniqueDigitalItem(pickCustomer(customerPool, 2), chars, 2, usedDigitalByCustomer)));
         // Order 7: LEDs for primary customer (PHYSICAL)
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 0),
-                resolveCurrentMonthInstant(today, 0.84, 13), OrderType.PHYSICAL,
+                resolveCurrentMonthInstant(today, 0.84, 13),
                 buildItems(item(led2, 1), item(led1, 1)));
         // Order 8: Digital characters qty=1 + Subscription qty=1 (DIGITAL)
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 3),
-                resolveCurrentMonthInstant(today, 0.94, 17), OrderType.DIGITAL,
+                resolveCurrentMonthInstant(today, 0.94, 17),
                 buildSalesItems(pickCustomer(customerPool, 3), usedDigitalByCustomer, led0,
                         uniqueDigitalItem(pickCustomer(customerPool, 3), chars, 0, usedDigitalByCustomer),
                         uniqueDigitalItem(pickCustomer(customerPool, 3), chars, 3, usedDigitalByCustomer),
@@ -898,75 +907,75 @@ public class CommerceDataSeeder implements ApplicationRunner {
 
         // ==================== 1 MONTH AGO (7 orders) ====================
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 1),
-                resolvePastMonthInstant(prev1Ym, 2, 10), OrderType.MIXED,
+                resolvePastMonthInstant(prev1Ym, 2, 10),
                 buildSalesItems(pickCustomer(customerPool, 1), usedDigitalByCustomer, led0,
                         item(led0, 1),
                         uniqueDigitalItem(pickCustomer(customerPool, 1), chars, 1, usedDigitalByCustomer),
                         uniqueDigitalItem(pickCustomer(customerPool, 1), chars, 4, usedDigitalByCustomer)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 2),
-                resolvePastMonthInstant(prev1Ym, 5, 14), OrderType.DIGITAL,
+                resolvePastMonthInstant(prev1Ym, 5, 14),
                 buildSalesItems(pickCustomer(customerPool, 2), usedDigitalByCustomer, led0,
                         uniqueDigitalItem(pickCustomer(customerPool, 2), chars, 3, usedDigitalByCustomer),
                         uniqueDigitalItem(pickCustomer(customerPool, 2), chars, 4, usedDigitalByCustomer),
                         uniqueSingleProduct(pickCustomer(customerPool, 2), sub0, usedDigitalByCustomer, null)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 3),
-                resolvePastMonthInstant(prev1Ym, 9, 11), OrderType.PHYSICAL,
+                resolvePastMonthInstant(prev1Ym, 9, 11),
                 buildItems(item(led1, 2)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 0),
-                resolvePastMonthInstant(prev1Ym, 13, 15), OrderType.MIXED,
+                resolvePastMonthInstant(prev1Ym, 13, 15),
                 buildSalesItems(pickCustomer(customerPool, 0), usedDigitalByCustomer, led0,
                         item(led0, 1),
                         uniqueDigitalItem(pickCustomer(customerPool, 0), chars, 2, usedDigitalByCustomer)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 1),
-                resolvePastMonthInstant(prev1Ym, 17, 9), OrderType.DIGITAL,
+                resolvePastMonthInstant(prev1Ym, 17, 9),
                 buildSalesItems(pickCustomer(customerPool, 1), usedDigitalByCustomer, led0,
                         uniqueDigitalItem(pickCustomer(customerPool, 1), chars, 5, usedDigitalByCustomer),
                         uniqueDigitalItem(pickCustomer(customerPool, 1), chars, 8, usedDigitalByCustomer)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 2),
-                resolvePastMonthInstant(prev1Ym, 21, 16), OrderType.PHYSICAL,
+                resolvePastMonthInstant(prev1Ym, 21, 16),
                 buildItems(item(led0, 1), item(led1, 1)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 3),
-                resolvePastMonthInstant(prev1Ym, 25, 13), OrderType.DIGITAL,
+                resolvePastMonthInstant(prev1Ym, 25, 13),
                 buildSalesItems(pickCustomer(customerPool, 3), usedDigitalByCustomer, led0,
                         uniqueDigitalItem(pickCustomer(customerPool, 3), chars, 8, usedDigitalByCustomer),
                         uniqueSingleProduct(pickCustomer(customerPool, 3), sub1, usedDigitalByCustomer, null)));
 
         // ==================== 2 MONTHS AGO (5 orders) ====================
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 0),
-                resolvePastMonthInstant(prev2Ym, 3, 10), OrderType.PHYSICAL,
+                resolvePastMonthInstant(prev2Ym, 3, 10),
                 buildItems(item(led0, 1), item(led2, 1)));
-        seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 2),
-                resolvePastMonthInstant(prev2Ym, 8, 14), OrderType.PHYSICAL,
-                buildSalesItems(pickCustomer(customerPool, 2), usedDigitalByCustomer, led1,
-                        uniqueSingleProduct(pickCustomer(customerPool, 2), bundle1, usedDigitalByCustomer, led1)));
+        seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 3),
+                resolvePastMonthInstant(prev2Ym, 8, 14),
+                buildSalesItems(pickCustomer(customerPool, 3), usedDigitalByCustomer, led1,
+                        uniqueSingleProduct(pickCustomer(customerPool, 3), bundle1, usedDigitalByCustomer, led1)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 1),
-                resolvePastMonthInstant(prev2Ym, 14, 11), OrderType.DIGITAL,
+                resolvePastMonthInstant(prev2Ym, 14, 11),
                 buildSalesItems(pickCustomer(customerPool, 1), usedDigitalByCustomer, led0,
                         uniqueDigitalItem(pickCustomer(customerPool, 1), chars, 9, usedDigitalByCustomer),
                         uniqueSingleProduct(pickCustomer(customerPool, 1), sub1, usedDigitalByCustomer, null)));
-        seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 3),
-                resolvePastMonthInstant(prev2Ym, 19, 15), OrderType.PHYSICAL,
+        seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 2),
+                resolvePastMonthInstant(prev2Ym, 19, 15),
                 buildItems(item(led1, 1)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 0),
-                resolvePastMonthInstant(prev2Ym, 24, 12), OrderType.PHYSICAL,
+                resolvePastMonthInstant(prev2Ym, 24, 12),
                 buildItems(item(led2, 2)));
 
         // ==================== 3 MONTHS AGO (4 orders) ====================
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 1),
-                resolvePastMonthInstant(prev3Ym, 4, 10), OrderType.PHYSICAL,
+                resolvePastMonthInstant(prev3Ym, 4, 10),
                 buildItems(item(led0, 1)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 3),
-                resolvePastMonthInstant(prev3Ym, 11, 14), OrderType.DIGITAL,
+                resolvePastMonthInstant(prev3Ym, 11, 14),
                 buildSalesItems(pickCustomer(customerPool, 3), usedDigitalByCustomer, led0,
                         uniqueDigitalItem(pickCustomer(customerPool, 3), chars, 1, usedDigitalByCustomer),
                         uniqueDigitalItem(pickCustomer(customerPool, 3), chars, 4, usedDigitalByCustomer)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 2),
-                resolvePastMonthInstant(prev3Ym, 18, 11), OrderType.MIXED,
+                resolvePastMonthInstant(prev3Ym, 18, 11),
                 buildSalesItems(pickCustomer(customerPool, 2), usedDigitalByCustomer, led1,
                         item(led1, 1),
                         uniqueDigitalItem(pickCustomer(customerPool, 2), chars, 6, usedDigitalByCustomer)));
         seq = seedHistoricalSalesOrder(seq, pickCustomer(customerPool, 0),
-                resolvePastMonthInstant(prev3Ym, 23, 16), OrderType.PHYSICAL,
+                resolvePastMonthInstant(prev3Ym, 23, 16),
                 buildItems(item(led0, 1), item(led1, 1)));
 
         log.info("Seeded {} multi-month dashboard sales orders spanning {} through {}.",
@@ -975,7 +984,8 @@ public class CommerceDataSeeder implements ApplicationRunner {
 
     private void seedDecemberDailyOrders(
             CustomerProfileSnapshot primaryCustomer,
-            ProductSeedContext products) {
+            ProductSeedContext products,
+            Map<Long, Set<Long>> usedDigitalByCustomer) {
         if (paymentTransactionRepository.existsByTransactionCodeEndingWith(DECEMBER_DAILY_SEED_MARKER_SUFFIX)) {
             log.info("December daily sales orders already seeded [marker=*{}]. Skipping.",
                     DECEMBER_DAILY_SEED_MARKER_SUFFIX);
@@ -984,8 +994,10 @@ public class CommerceDataSeeder implements ApplicationRunner {
 
         List<CustomerProfileSnapshot> customerPool = resolveSalesCustomerPool(primaryCustomer);
         LocalDate todayVn = LocalDate.now(REPORTING_ZONE);
-        YearMonth decYm = YearMonth.of(todayVn.getYear(), 12);
-        int maxDay = todayVn.getMonthValue() == 12 ? todayVn.getDayOfMonth() : decYm.lengthOfMonth();
+        // Outside December the latest December is last year's; this year's would lie in the future.
+        boolean isDecember = todayVn.getMonthValue() == 12;
+        YearMonth decYm = YearMonth.of(isDecember ? todayVn.getYear() : todayVn.getYear() - 1, 12);
+        int maxDay = isDecember ? todayVn.getDayOfMonth() : decYm.lengthOfMonth();
 
         List<ProductSnapshot> leds = products.ledProducts();
         List<ProductSnapshot> chars = products.characterProducts();
@@ -1000,19 +1012,13 @@ public class CommerceDataSeeder implements ApplicationRunner {
         ProductSnapshot sub0 = pickAt(subs, 0);
         ProductSnapshot sub1 = subs.size() > 1 ? subs.get(1) : sub0;
 
-        Map<Long, Set<Long>> usedDigitalByCustomer = buildUsedDigitalByCustomer(primaryCustomer, customerPool, products);
-        Set<Long> physicalProductIds = new HashSet<>();
-        for (ProductSnapshot led : leds) {
-            if (led != null && led.productId() != null) {
-                physicalProductIds.add(led.productId());
-            }
-        }
 
         int seq = 1;
         for (int day = 1; day <= maxDay; day++) {
             // Morning order (10:15 +07:00): steady hardware or mixed LED + digital/bundle
             CustomerProfileSnapshot morningCustomer = pickCustomer(customerPool, day);
-            Instant morningAt = decYm.atDay(day).atTime(10, 15).atZone(REPORTING_ZONE).toInstant();
+            Instant dayStart = decYm.atDay(day).atStartOfDay(REPORTING_ZONE).toInstant();
+            Instant morningAt = notInFuture(dayStart, dayStart.plus(Duration.ofMinutes(10 * 60 + 15)), 0.35);
             ProductSnapshot morningLed = pickAt(leds, day - 1);
             int morningQty = (day % 2 == 0) ? 2 : 1;
 
@@ -1035,13 +1041,12 @@ public class CommerceDataSeeder implements ApplicationRunner {
                     morningCode,
                     morningCustomer,
                     morningAt,
-                    resolveOrderTypeFromItems(morningItems, physicalProductIds),
                     morningItems
             );
 
             // Afternoon order (15:45 +07:00): rotating character, subscription, bundle, or secondary LED
             CustomerProfileSnapshot afternoonCustomer = pickCustomer(customerPool, day + 1);
-            Instant afternoonAt = decYm.atDay(day).atTime(15, 45).atZone(REPORTING_ZONE).toInstant();
+            Instant afternoonAt = notInFuture(dayStart, dayStart.plus(Duration.ofMinutes(15 * 60 + 45)), 0.7);
             ProductSnapshot afternoonLed = pickAt(leds, day);
 
             List<ItemSeed> afternoonItems;
@@ -1062,7 +1067,6 @@ public class CommerceDataSeeder implements ApplicationRunner {
                     afternoonCode,
                     afternoonCustomer,
                     afternoonAt,
-                    resolveOrderTypeFromItems(afternoonItems, physicalProductIds),
                     afternoonItems
             );
         }
@@ -1071,13 +1075,40 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 seq - 1, maxDay, decYm);
     }
 
-    private OrderType resolveOrderTypeFromItems(List<ItemSeed> items, Set<Long> physicalProductIds) {
-        boolean hasPhysical = items.stream().anyMatch(i -> physicalProductIds.contains(i.productId()));
-        boolean hasNonPhysical = items.stream().anyMatch(i -> !physicalProductIds.contains(i.productId()));
-        if (hasPhysical && hasNonPhysical) {
+    /** Same rule as checkout: one product type gives its own order type, several give MIXED. */
+    private OrderType resolveOrderType(List<ItemSeed> items) {
+        Set<ProductType> types = items.stream().map(ItemSeed::type).collect(Collectors.toSet());
+        if (types.size() > 1) {
             return OrderType.MIXED;
         }
-        return hasPhysical ? OrderType.PHYSICAL : OrderType.DIGITAL;
+        return switch (types.iterator().next()) {
+            case LED -> OrderType.PHYSICAL;
+            case CHARACTER -> OrderType.DIGITAL;
+            case BUNDLE -> OrderType.BUNDLE;
+            case SUBSCRIPTION -> OrderType.SUBSCRIPTION;
+        };
+    }
+
+    /** Only LEDs, sold alone or inside a bundle, are delivered. */
+    private boolean needsDelivery(List<ItemSeed> items) {
+        return items.stream().anyMatch(item -> item.type() == ProductType.LED
+                || (item.type() == ProductType.BUNDLE && bundleLookupService.findByProductId(item.productId())
+                        .map(BundleSnapshot::items)
+                        .orElse(List.of()).stream()
+                        .anyMatch(content -> content.itemType() == BundleItemType.LED)));
+    }
+
+    /**
+     * Keeps a planned time of today from lying in the future: it then falls at {@code ratio} of the part of the day
+     * that has already passed.
+     */
+    private static Instant notInFuture(Instant dayStart, Instant planned, double ratio) {
+        Instant now = Instant.now();
+        if (!planned.isAfter(now)) {
+            return planned;
+        }
+        long elapsedMillis = Math.max(0L, Duration.between(dayStart, now).toMillis());
+        return dayStart.plusMillis((long) (elapsedMillis * ratio));
     }
 
     private Map<Long, Set<Long>> buildUsedDigitalByCustomer(
@@ -1149,10 +1180,8 @@ public class CommerceDataSeeder implements ApplicationRunner {
         if (product == null || product.productId() == null || product.basePrice() == null || quantity <= 0) {
             return null;
         }
-        boolean isCharacter = product.productType() == ProductType.CHARACTER;
-        boolean isBundle = product.productType() == ProductType.BUNDLE;
         int effectiveQty = (product.productType() != ProductType.LED) ? 1 : quantity;
-        return new ItemSeed(product.productId(), effectiveQty, product.basePrice(), isCharacter, isBundle);
+        return new ItemSeed(product.productId(), effectiveQty, product.basePrice(), product.productType());
     }
 
     private ItemSeed uniqueSingleProduct(
@@ -1162,11 +1191,33 @@ public class CommerceDataSeeder implements ApplicationRunner {
             ProductSnapshot fallbackPhysical) {
         if (product != null && product.productId() != null && product.basePrice() != null) {
             Set<Long> used = usedDigitalByCustomer.computeIfAbsent(customer.customerId(), ignored -> new HashSet<>());
-            if (used.add(product.productId())) {
+            Set<Long> contents = bundledCharacterProductIds(product);
+            // A bundle holding a character the customer already bought would sell that character twice.
+            if (contents.stream().noneMatch(used::contains) && used.add(product.productId())) {
+                used.addAll(contents);
                 return item(product, 1);
             }
         }
         return item(fallbackPhysical, 1);
+    }
+
+    private Set<Long> bundledCharacterProductIds(ProductSnapshot product) {
+        if (product.productType() != ProductType.BUNDLE) {
+            return Set.of();
+        }
+        Set<Long> versionIds = bundleLookupService.findByProductId(product.productId())
+                .map(BundleSnapshot::items)
+                .orElse(List.of()).stream()
+                .filter(content -> content.itemType() == BundleItemType.CHARACTER && content.versionId() != null)
+                .map(BundleSnapshot.BundleItemSnapshot::versionId)
+                .collect(Collectors.toSet());
+        if (versionIds.isEmpty()) {
+            return Set.of();
+        }
+        return characterLookupService.findDetailsByVersionIds(versionIds).values().stream()
+                .map(CharacterVersionSnapshot::productId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
     }
 
     private ItemSeed uniqueDigitalItem(
@@ -1182,7 +1233,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
             ProductSnapshot candidate = chars.get((preferredIndex + offset) % chars.size());
             if (candidate != null && candidate.productId() != null && candidate.basePrice() != null
                     && used.add(candidate.productId())) {
-                return new ItemSeed(candidate.productId(), 1, candidate.basePrice(), true);
+                return new ItemSeed(candidate.productId(), 1, candidate.basePrice(), ProductType.CHARACTER);
             }
         }
         return null;
@@ -1216,7 +1267,8 @@ public class CommerceDataSeeder implements ApplicationRunner {
     private Instant resolveCurrentMonthInstant(LocalDate today, double ratio, int hourUtc) {
         int maxDay = Math.max(1, today.getDayOfMonth());
         int day = Math.max(1, Math.min(maxDay, (int) Math.round(1 + (maxDay - 1) * ratio)));
-        return YearMonth.from(today).atDay(day).atTime(hourUtc, 15).toInstant(ZoneOffset.UTC);
+        Instant dayStart = YearMonth.from(today).atDay(day).atStartOfDay().toInstant(ZoneOffset.UTC);
+        return notInFuture(dayStart, dayStart.plus(Duration.ofMinutes(hourUtc * 60L + 15)), ratio);
     }
 
     private Instant resolvePastMonthInstant(YearMonth ym, int dayOfMonth, int hourUtc) {
@@ -1228,12 +1280,11 @@ public class CommerceDataSeeder implements ApplicationRunner {
             int seq,
             CustomerProfileSnapshot customer,
             Instant orderCreatedAt,
-            OrderType orderType,
             List<ItemSeed> items) {
         if (items.isEmpty()) {
             return seq;
         }
-        seedTimedCompletedOrder(String.format("SALES%03d", seq), customer, orderCreatedAt, orderType, items);
+        seedTimedCompletedOrder(String.format("SALES%03d", seq), customer, orderCreatedAt, items);
         return seq + 1;
     }
 
@@ -1241,7 +1292,6 @@ public class CommerceDataSeeder implements ApplicationRunner {
             String codeSuffix,
             CustomerProfileSnapshot customer,
             Instant orderCreatedAt,
-            OrderType orderType,
             List<ItemSeed> items) {
         if (items.isEmpty()) {
             return;
@@ -1255,7 +1305,13 @@ public class CommerceDataSeeder implements ApplicationRunner {
         String recipientPhone = customer.phone() != null && !customer.phone().isBlank()
                 ? customer.phone() : "0901234567";
 
-        ShippingSeed shipping = (orderType == OrderType.DIGITAL)
+        Instant now = Instant.now();
+        Instant paidAt = earlier(orderCreatedAt.plus(10, ChronoUnit.MINUTES), now);
+        // Delivered two days later; a more recent order arrived the same day, never in the future.
+        Instant deliveredAt = earlier(
+                orderCreatedAt.plus(2, ChronoUnit.DAYS), paidAt.plus(Duration.between(paidAt, now).dividedBy(2)));
+
+        ShippingSeed shipping = !needsDelivery(items)
                 ? null
                 : new ShippingSeed(
                         recipientName,
@@ -1268,20 +1324,23 @@ public class CommerceDataSeeder implements ApplicationRunner {
                         AHAMOVE_TRACKING_URL_PREFIX + "AHA-LMT-" + codeSuffix,
                         new BigDecimal("25000.00"),
                         null,
-                        orderCreatedAt.plus(2, ChronoUnit.DAYS)
+                        deliveredAt
                 );
 
-        OrderEntity savedOrder = createOrderWithMultipleItems(
+        createOrderWithMultipleItems(
                 customer.customerId(),
-                orderType,
+                resolveOrderType(items),
                 OrderStatus.COMPLETED,
                 totalAmount,
-                orderCreatedAt.plus(1, ChronoUnit.HOURS),
+                orderCreatedAt,
                 items,
                 shipping,
-                new PaymentSeed(codeSuffix, PaymentStatus.SUCCESS, orderCreatedAt.plus(10, ChronoUnit.MINUTES))
+                new PaymentSeed(codeSuffix, PaymentStatus.SUCCESS, paidAt)
         );
-        orderRepository.updateTimestampsForSeed(savedOrder.getOrderId(), orderCreatedAt);
+    }
+
+    private static Instant earlier(Instant first, Instant second) {
+        return first.isBefore(second) ? first : second;
     }
 
     private void migrateLegacySeedTransactionCodes() {
@@ -1313,9 +1372,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 .orElse(customerId);
 
         if (!customerSubscriptionRepository.existsByCustomerIdAndStatus(subscriptionRecipientId, "ACTIVE")) {
-            CustomerSubscriptionEntity subscription = CustomerSubscriptionEntity.createActive(
-                    subscriptionRecipientId, products.subscriptionId(), null);
-            customerSubscriptionRepository.save(subscription);
+            grantSubscription(subscriptionRecipientId, products.subscriptionId(), null, null);
             log.info("Seeded active customer subscription [customerId={}] [productId={}]",
                     subscriptionRecipientId, products.subscriptionId());
         }
@@ -1333,12 +1390,24 @@ public class CommerceDataSeeder implements ApplicationRunner {
         }
     }
 
+    /** Grants the plan with its own validity and free revisions, as paying for it would. */
+    private void grantSubscription(Long customerId, Long productId, Long orderItemId, Instant activatedAt) {
+        SubscriptionDetailSnapshot detail = subscriptionLookupService.findByProductId(productId).orElse(null);
+        CustomerSubscriptionEntity subscription = CustomerSubscriptionEntity.createActive(
+                customerId, productId, orderItemId, detail != null ? detail.maxCommissionRevisions() : 0);
+        subscription.setLifetime(detail == null || detail.isLifetime());
+        CustomerSubscriptionEntity saved = customerSubscriptionRepository.saveAndFlush(subscription);
+        if (saved != null && activatedAt != null) {
+            customerSubscriptionRepository.updateActivatedAtForSeed(saved.getSubscriptionId(), activatedAt);
+        }
+    }
+
     private OrderEntity createOrder(
             Long customerId,
             OrderType orderType,
             OrderStatus status,
             BigDecimal totalAmount,
-            Instant expiresAt,
+            Instant placedAt,
             Long productId,
             int quantity,
             BigDecimal unitPrice,
@@ -1349,8 +1418,8 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 orderType,
                 status,
                 totalAmount,
-                expiresAt,
-                List.of(new ItemSeed(productId, quantity, unitPrice, false)),
+                placedAt,
+                List.of(new ItemSeed(productId, quantity, unitPrice)),
                 shipping,
                 payment
         );
@@ -1361,7 +1430,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
             OrderType orderType,
             OrderStatus status,
             BigDecimal totalAmount,
-            Instant expiresAt,
+            Instant placedAt,
             List<ItemSeed> items,
             ShippingSeed shipping,
             PaymentSeed payment) {
@@ -1373,7 +1442,7 @@ public class CommerceDataSeeder implements ApplicationRunner {
                 BigDecimal.ZERO,
                 totalAmount,
                 orderType,
-                expiresAt
+                placedAt.plus(PAYMENT_WINDOW)
         );
         order.setStatus(status);
         OrderEntity savedOrder = orderRepository.save(order);
@@ -1385,14 +1454,17 @@ public class CommerceDataSeeder implements ApplicationRunner {
         for (ItemSeed item : items) {
             OrderItemEntity savedItem = orderItemRepository.save(OrderItemEntity.create(
                     savedOrder, item.productId(), item.quantity(), item.unitPrice()));
-            if (shouldGrantDigital && item.isCharacter()) {
+            if (shouldGrantDigital && item.type() == ProductType.CHARACTER) {
                 characterLookupService.findVersionIdByProductId(item.productId()).ifPresent(versionId -> {
                     if (!ownedCharacterRepository.existsByCustomerIdAndVersionIdAndIsRevokedFalse(customerId, versionId)) {
                         Long orderItemId = savedItem != null ? savedItem.getOrderItemId() : null;
                         ownedCharacterRepository.save(OwnedCharacterEntity.create(customerId, versionId, orderItemId));
                     }
                 });
-            } else if (shouldGrantDigital && item.isBundle() && bundleLookupService != null) {
+            } else if (shouldGrantDigital && item.type() == ProductType.SUBSCRIPTION) {
+                grantSubscription(customerId, item.productId(),
+                        savedItem != null ? savedItem.getOrderItemId() : null, payment.paidAt());
+            } else if (shouldGrantDigital && item.type() == ProductType.BUNDLE) {
                 bundleLookupService.findByProductId(item.productId()).ifPresent(bundle -> {
                     if (bundle.items() == null) {
                         return;
@@ -1456,9 +1528,13 @@ public class CommerceDataSeeder implements ApplicationRunner {
             if (payment.paidAt() != null) {
                 transaction.setPaidAt(payment.paidAt());
             }
-            paymentTransactionRepository.save(transaction);
+            PaymentTransactionEntity savedPayment = paymentTransactionRepository.saveAndFlush(transaction);
+            if (savedPayment != null) {
+                paymentTransactionRepository.updateCreatedAtForSeed(savedPayment.getPaymentId(), placedAt);
+            }
         }
 
+        orderRepository.updateTimestampsForSeed(savedOrder.getOrderId(), placedAt);
         return savedOrder;
     }
 
@@ -1474,13 +1550,9 @@ public class CommerceDataSeeder implements ApplicationRunner {
             List<ProductSnapshot> subscriptionProducts
     ) {}
 
-    private record ItemSeed(Long productId, int quantity, BigDecimal unitPrice, boolean isCharacter, boolean isBundle) {
+    private record ItemSeed(Long productId, int quantity, BigDecimal unitPrice, ProductType type) {
         private ItemSeed(Long productId, int quantity, BigDecimal unitPrice) {
-            this(productId, quantity, unitPrice, false, false);
-        }
-
-        private ItemSeed(Long productId, int quantity, BigDecimal unitPrice, boolean isCharacter) {
-            this(productId, quantity, unitPrice, isCharacter, false);
+            this(productId, quantity, unitPrice, ProductType.LED);
         }
     }
 

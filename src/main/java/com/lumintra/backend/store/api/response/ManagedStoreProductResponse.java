@@ -25,6 +25,7 @@ public record ManagedStoreProductResponse(
             BigDecimal basePrice,
             String thumbnailUrl,
             List<String> galleryUrls,
+            String reviewVideoUrl,
             List<ProductListResponse.ProductItem.TagItem> tags,
             Instant createdAt,
             Instant updatedAt,

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -46,4 +47,10 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
               AND pt.status = com.lumintra.backend.commerce.domain.model.PaymentStatus.SUCCESS
             """)
     int markRefundedByOrderId(@Param("orderId") Long orderId);
+
+    /** Bootstrap data only: {@code created_at} is not updatable through the entity. */
+    @Modifying
+    @Query(value = "UPDATE payment_transaction SET created_at = :createdAt WHERE payment_id = :paymentId",
+            nativeQuery = true)
+    int updateCreatedAtForSeed(@Param("paymentId") Long paymentId, @Param("createdAt") Instant createdAt);
 }

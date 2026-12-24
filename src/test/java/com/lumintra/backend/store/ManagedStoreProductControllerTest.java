@@ -117,6 +117,20 @@ class ManagedStoreProductControllerTest {
     }
 
     @Test
+    void rejectsReviewVideoThatIsNotYoutubeOrNotForAnLed() throws Exception {
+        String led = "{\"productName\":\"LED\",\"productType\":\"LED\",\"basePrice\":0,\"ledModelId\":1,"
+                + "\"reviewVideoUrl\":\"%s\"}";
+        String character = "{\"productName\":\"Cat\",\"productType\":\"CHARACTER\",\"basePrice\":0,\"characterVersionId\":1,"
+                + "\"reviewVideoUrl\":\"https://youtu.be/3AVt0jK6KXk\"}";
+        for (String body : List.of(
+                led.formatted("https://vimeo.com/123456789"), led.formatted("javascript:alert(1)"), character)) {
+            mvc.perform(post(PATH).with(user("1").roles("MANAGER")).contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(useCase);
+    }
+
+    @Test
     void managerAndAdminReceiveCreatedProduct() throws Exception {
         when(useCase.execute(any()))
                 .thenReturn(
@@ -130,6 +144,7 @@ class ManagedStoreProductControllerTest {
                                 List.of(),
                                 ProductStatus.UNPUBLISHED,
                                 List.of(),
+                                null,
                                 null,
                                 null));
         for (String role : List.of("MANAGER", "ADMIN", "DESIGNER")) {

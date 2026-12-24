@@ -10,6 +10,7 @@ import com.lumintra.backend.commission.infrastructure.persistence.entity.Commiss
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionSubmissionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionAttachmentRepository;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionMessageRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPriceConfigRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPricingTierRepository;
@@ -91,6 +92,12 @@ class CommissionFlowSeederIntegrationTest {
     @Autowired
     private CommissionMessageRepository messageRepository;
 
+    @Autowired
+    private CommissionDrawingDeadlineRepository drawingDeadlineRepository;
+
+    @Autowired
+    private jakarta.persistence.EntityManager entityManager;
+
     @MockitoBean
     private CustomerLookupService customerLookupService;
 
@@ -124,6 +131,9 @@ class CommissionFlowSeederIntegrationTest {
         DefaultApplicationArguments args = new DefaultApplicationArguments();
         pricingDataSeeder.run(args);
         flowDataSeeder.run(args);
+        entityManager.flush();
+        entityManager.clear();
+        assertBelievableTimelines();
 
         assertThat(configRepository.findActiveWithActiveOptions())
                 .extracting(CommissionPriceConfigEntity::getRuleKey)
@@ -195,5 +205,56 @@ class CommissionFlowSeederIntegrationTest {
         assertThat(attachmentRepository.count()).isEqualTo(attachmentCount);
         assertThat(submissionRepository.count()).isEqualTo(submissionCount);
         assertThat(messageRepository.count()).isEqualTo(messageCount);
+    }
+
+    /** Nothing seeded may have happened in the future, out of order, or against the pricing and deadline rules. */
+    private void assertBelievableTimelines() {
+        Instant now = Instant.now();
+        for (CommissionRequestEntity commission : commissionRequestRepository.findAll()) {
+            String title = commission.getTitle();
+            Long id = commission.getCommissionId();
+            assertThat(commission.getCreatedAt()).as(title).isBefore(now);
+            assertThat(commission.getUpdatedAt()).as(title).isBetween(commission.getCreatedAt(), now);
+
+            Instant previous = commission.getCreatedAt();
+            var messages = messageRepository.findAllByCommissionIdOrderByCreatedAtAsc(id);
+            assertThat(messages).as(title).isSortedAccordingTo(
+                    java.util.Comparator.comparing(message -> message.getMessageId()));
+            assertThat(messages).as(title)
+                    .allSatisfy(message -> assertThat(message.getCreatedAt()).isBetween(commission.getCreatedAt(), now));
+
+            var submissions = submissionRepository.findAllByCommissionIdOrderByVersionNumberAscSubmissionIdAsc(id);
+            for (CommissionSubmissionEntity submission : submissions) {
+                assertThat(submission.getCreatedAt()).as(title).isBetween(previous, now);
+                if (submission.getReviewedAt() != null) {
+                    assertThat(submission.getReviewedAt()).as(title).isBetween(submission.getCreatedAt(), now);
+                    previous = submission.getReviewedAt();
+                }
+            }
+
+            if (commission.getStatus() == CommissionStatus.IN_PROGRESS) {
+                assertThat(commission.getSlaDueAt()).as(title).isAfter(now);
+                assertThat(drawingDeadlineRepository.findByCommissionIdAndSubmittedAtIsNullAndReleasedAtIsNull(id))
+                        .as(title).get().satisfies(open -> assertThat(open.getDueAt()).isEqualTo(commission.getSlaDueAt()));
+            } else {
+                assertThat(drawingDeadlineRepository.findByCommissionIdAndSubmittedAtIsNullAndReleasedAtIsNull(id))
+                        .as(title).isEmpty();
+            }
+            if (commission.getStatus() == CommissionStatus.INTERNAL_REVISION_REQUIRED) {
+                assertThat(commission.getSlaDueAt()).as(title).isBetween(now, commission.getCustomerDueAt());
+            }
+            if (commission.getStatus() == CommissionStatus.PREVIEW_DELIVERED) {
+                assertThat(commission.getAutoCompleteAt()).as(title).isAfter(now);
+            }
+            if (commission.getStatus() == CommissionStatus.COMPLETED) {
+                assertThat(submissions).as(title).hasSize(commission.getRevisionsUsed() + 1);
+                int paid = Math.max(0, commission.getRevisionsUsed() - commission.getMaxRevisions());
+                assertThat(commission.getExtraRevisionFee()).as(title).isEqualByComparingTo(
+                        commission.getInitialPrice().multiply(new java.math.BigDecimal("0.10"))
+                                .multiply(java.math.BigDecimal.valueOf(paid)));
+                assertThat(commission.getTotalPrice()).as(title).isEqualByComparingTo(
+                        commission.getInitialPrice().add(commission.getExtraRevisionFee()));
+            }
+        }
     }
 }

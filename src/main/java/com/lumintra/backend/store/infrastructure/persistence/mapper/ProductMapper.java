@@ -240,6 +240,7 @@ public class ProductMapper {
                 .status(entity.getStatus())
                 .thumbnailUrl(entity.getThumbnailUrl())
                 .galleryUrls(entity.getGalleryUrls() != null ? List.copyOf(entity.getGalleryUrls()) : Collections.emptyList())
+                .reviewVideoUrl(entity.getReviewVideoUrl())
                 .tags(toDetailTagItems(entity.getTags()))
                 .stockQuantity(stockQuantity)
                 .ledDetails(type == ProductType.LED ? toLedDetail(ledModel) : null)

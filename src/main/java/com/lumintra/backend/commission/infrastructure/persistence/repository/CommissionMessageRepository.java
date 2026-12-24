@@ -3,12 +3,14 @@ package com.lumintra.backend.commission.infrastructure.persistence.repository;
 import com.lumintra.backend.commission.domain.model.CommissionMessageType;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionMessageEntity;
 
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -43,4 +45,9 @@ public interface CommissionMessageRepository extends JpaRepository<CommissionMes
     /** PERF-04: messages older than {@code beforeMessageId}, newest first (caller reverses for display). */
     List<CommissionMessageEntity> findByCommissionIdAndMessageIdLessThanOrderByMessageIdDesc(
             Long commissionId, Long beforeMessageId, Limit limit);
+
+    /** Bootstrap data only: {@code created_at} is not updatable through the entity. */
+    @Modifying
+    @Query(value = "UPDATE commission_message SET created_at = :createdAt WHERE message_id = :messageId", nativeQuery = true)
+    int updateCreatedAtForSeed(@Param("messageId") Long messageId, @Param("createdAt") Instant createdAt);
 }

@@ -19,6 +19,7 @@ import com.lumintra.backend.commission.infrastructure.persistence.entity.Commiss
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionRequestEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.entity.CommissionSubmissionEntity;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionAttachmentRepository;
+import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionDrawingDeadlineRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionMessageRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPriceConfigRepository;
 import com.lumintra.backend.commission.infrastructure.persistence.repository.CommissionPricingTierRepository;
@@ -77,6 +78,9 @@ class CommissionFlowDataSeederTest {
     private CommissionMessageRepository messageRepository;
 
     @Mock
+    private CommissionDrawingDeadlineRepository drawingDeadlineRepository;
+
+    @Mock
     private CustomerLookupService customerLookupService;
 
     @Mock
@@ -103,6 +107,7 @@ class CommissionFlowDataSeederTest {
                 attachmentRepository,
                 submissionRepository,
                 messageRepository,
+                drawingDeadlineRepository,
                 new PricingInvariantValidator(),
                 customerLookupService,
                 employeeLookupService,
@@ -319,6 +324,10 @@ class CommissionFlowDataSeederTest {
                         CommissionSubmissionStatus.CUSTOMER_ACCEPTED
                 );
 
+        // The draft staff sent back: the designer has to hand it in before the date the customer sees
+        CommissionRequestEntity sentBack = createdCommissions.get(6);
+        assertThat(sentBack.getSlaDueAt()).isAfter(Instant.now()).isBefore(sentBack.getCustomerDueAt());
+
         CommissionRequestEntity completed = createdCommissions.get(8);
         assertThat(completed.getApprovedSubmissionId()).isEqualTo(subCaptor.getAllValues().get(4).getSubmissionId());
 
@@ -461,7 +470,8 @@ class CommissionFlowDataSeederTest {
 
         java.time.ZoneId vnZone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
         java.time.LocalDate todayVn = java.time.LocalDate.now(vnZone);
-        java.time.YearMonth decYm = java.time.YearMonth.of(todayVn.getYear(), 12);
+        java.time.YearMonth decYm = java.time.YearMonth.of(
+                todayVn.getMonthValue() == 12 ? todayVn.getYear() : todayVn.getYear() - 1, 12);
         int maxDay = todayVn.getMonthValue() == 12 ? todayVn.getDayOfMonth() : decYm.lengthOfMonth();
 
         assertThat(createdCommissions).hasSize(maxDay);
